@@ -39,10 +39,11 @@ await xynolog.frame.addEntityTypes([
 
 ## Sign in
 
-`XynologSession.signInDevice(...)` signs a person in at the knowledge base's issuer with the device authorization grant (RFC 8628): the issuer mints a code, `onCode` shows the person where to approve it, and no password passes through the script. The sign-in is kept in `kept`, a `MemorySignIn` here, so the script signs in again each time it starts; `XynologSession.fromKept(...)` then opens the session over it, which keeps the token fresh. An access token is short-lived (five minutes from the Keycloak a launcher stack runs), so a session, not a bare client, is what keeps a script working past that. `fromKept` gives the session with the client it was built with, which end together. Sign in once, use `opened.session.client` for every call, and `opened.dispose()` when done: that closes its client, then ends the session.
+`XynologSession.signInDevice(...)` signs a person in at the knowledge base's issuer with the device authorization grant (RFC 8628): the issuer mints a code, `onCode` shows the person where to approve it, and no password passes through the script. The sign-in is kept in `kept`, a `MemorySignIn` here, so the script signs in again each time it starts; `XynologSession.fromKept(...)` then opens the session over it, which keeps the token fresh. An access token is short-lived (five minutes from the Keycloak a launcher stack runs), so a session, not a bare client, is what keeps a script working past that. `fromKept` gives the session with the client it was built with, which end together. Sign in once, use `opened.session.client` for every call, and `opened.dispose()` when done: that closes its client, then ends the session. Both take the timing they wait: the grant waits `transportTiming`, and the session's client and stream wait `clientTiming` and `transportTiming`. `DEFAULT_CLIENT_TIMING` and `DEFAULT_TRANSPORT_TIMING`, from `@xynolog/core`, are the bounds Protocol gives (`client/timing.json`); a script that means other bounds builds its own record.
 
 ```typescript
 import { XynologSession, MemorySignIn, httpKb } from '@xynolog/sdk';
+import { DEFAULT_CLIENT_TIMING, DEFAULT_TRANSPORT_TIMING } from '@xynolog/core';
 
 const url = new URL(process.env.XYNOLOG_API_URL ?? 'http://localhost:4000');
 const kb = httpKb({
@@ -54,12 +55,18 @@ const kept = new MemorySignIn();
 await XynologSession.signInDevice({
   kb,
   kept,
+  transportTiming: DEFAULT_TRANSPORT_TIMING,
   onCode: ({ verificationUri, verificationUriComplete, userCode }) => {
     console.error(`Approve this script at ${verificationUriComplete ?? verificationUri}`);
     if (!verificationUriComplete) console.error(`Code: ${userCode}`);
   },
 });
-const opened = await XynologSession.fromKept({ kb, kept });
+const opened = await XynologSession.fromKept({
+  kb,
+  kept,
+  clientTiming: DEFAULT_CLIENT_TIMING,
+  transportTiming: DEFAULT_TRANSPORT_TIMING,
+});
 const xynolog = opened.session.client;
 ```
 
@@ -105,6 +112,7 @@ One resource for each pair and type, however many passages establish it. Its nam
 
 ```typescript
 import type { ResourceDescriptor, ResourceId } from '@xynolog/sdk';
+import { byteSourceOf } from '@xynolog/sdk';
 
 async function relationshipResource(
   type: string, a: ResourceDescriptor, b: ResourceDescriptor,
@@ -118,7 +126,7 @@ async function relationshipResource(
   const text = `# ${name}\n\n- From: ${a.name}\n- To: ${b.name}\n`;
   const { resourceId: relationshipId } = await xynolog.yield.resource({
     name,
-    file: Buffer.from(text, 'utf-8'),
+    file: byteSourceOf(Buffer.from(text, 'utf-8')),
     format: 'text/markdown',
     entityTypes: ['Relationship', type],
     storageUri: `file://generated/relationships/${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.md`,
@@ -163,9 +171,10 @@ It reads the decisions from a JSON file shaped like step 2's and records each on
 import { readFileSync } from 'node:fs';
 
 import {
-  XynologSession, MemorySignIn, httpKb, resourceId,
+  XynologSession, MemorySignIn, byteSourceOf, httpKb, resourceId,
   type ResourceDescriptor, type ResourceId, type XynologClient,
 } from '@xynolog/sdk';
+import { DEFAULT_CLIENT_TIMING, DEFAULT_TRANSPORT_TIMING } from '@xynolog/core';
 
 interface Statement {
   passage: string;
@@ -187,7 +196,7 @@ async function relationshipResource(
   const text = `# ${name}\n\n- From: ${a.name}\n- To: ${b.name}\n`;
   const { resourceId: relationshipId } = await xynolog.yield.resource({
     name,
-    file: Buffer.from(text, 'utf-8'),
+    file: byteSourceOf(Buffer.from(text, 'utf-8')),
     format: 'text/markdown',
     entityTypes: ['Relationship', type],
     storageUri: `file://generated/relationships/${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.md`,
@@ -216,12 +225,18 @@ async function relate(statementsPath: string): Promise<void> {
   await XynologSession.signInDevice({
     kb,
     kept,
+    transportTiming: DEFAULT_TRANSPORT_TIMING,
     onCode: ({ verificationUri, verificationUriComplete, userCode }) => {
       console.error(`Approve this script at ${verificationUriComplete ?? verificationUri}`);
       if (!verificationUriComplete) console.error(`Code: ${userCode}`);
     },
   });
-  const opened = await XynologSession.fromKept({ kb, kept });
+  const opened = await XynologSession.fromKept({
+    kb,
+    kept,
+    clientTiming: DEFAULT_CLIENT_TIMING,
+    transportTiming: DEFAULT_TRANSPORT_TIMING,
+  });
   const xynolog = opened.session.client;
 
   try {

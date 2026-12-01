@@ -29,11 +29,12 @@ Use the `TranslationProvider` with a `locale` prop to use built-in translations:
 
 ```tsx
 import { XynologProvider, TranslationProvider, Toolbar } from '@xynolog/react-ui';
+import { DEFAULT_CLIENT_TIMING, DEFAULT_TRANSPORT_TIMING } from '@xynolog/core';
 
 function App() {
   return (
     <TranslationProvider locale="es">
-      <XynologProvider>
+      <XynologProvider clientTiming={DEFAULT_CLIENT_TIMING} transportTiming={DEFAULT_TRANSPORT_TIMING}>
         <Toolbar context="simple" activePanel={null} />
       </XynologProvider>
     </TranslationProvider>
@@ -50,6 +51,7 @@ Provide your own translation system via `TranslationManager`. This is especially
 ```tsx
 import { XynologProvider, TranslationProvider, Toolbar } from '@xynolog/react-ui';
 import type { TranslationManager } from '@xynolog/react-ui';
+import { DEFAULT_CLIENT_TIMING, DEFAULT_TRANSPORT_TIMING } from '@xynolog/core';
 
 declare const myTranslations: Record<string, Record<string, string>>; // your app's messages
 
@@ -64,7 +66,7 @@ const myTranslationManager: TranslationManager = {
 function App() {
   return (
     <TranslationProvider translationManager={myTranslationManager}>
-      <XynologProvider>
+      <XynologProvider clientTiming={DEFAULT_CLIENT_TIMING} transportTiming={DEFAULT_TRANSPORT_TIMING}>
         <Toolbar context="simple" activePanel={null} />
       </XynologProvider>
     </TranslationProvider>

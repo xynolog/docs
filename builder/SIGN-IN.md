@@ -49,6 +49,7 @@ The script asks the identity provider for a code and shows the person where to a
 
 ```typescript
 import { MemorySignIn, XynologSession, httpKb } from '@xynolog/sdk';
+import { DEFAULT_CLIENT_TIMING, DEFAULT_TRANSPORT_TIMING } from '@xynolog/core';
 
 const url = new URL(process.env.XYNOLOG_API_URL ?? 'http://localhost:4000');
 const kb = httpKb({
@@ -61,13 +62,21 @@ const kept = new MemorySignIn();
 await XynologSession.signInDevice({
   kb,
   kept,
+  transportTiming: DEFAULT_TRANSPORT_TIMING,
   onCode: ({ verificationUri, verificationUriComplete, userCode }) => {
     console.error(`Approve this script at ${verificationUriComplete ?? verificationUri}`);
     if (!verificationUriComplete) console.error(`Code: ${userCode}`);
   },
 });
-const opened = await XynologSession.fromKept({ kb, kept });
+const opened = await XynologSession.fromKept({
+  kb,
+  kept,
+  clientTiming: DEFAULT_CLIENT_TIMING,
+  transportTiming: DEFAULT_TRANSPORT_TIMING,
+});
 ```
+
+- **Every request waits the timing the script gives.** `DEFAULT_CLIENT_TIMING` and `DEFAULT_TRANSPORT_TIMING` are Protocol's table; a script that wants other bounds builds its own from them (`{ ...DEFAULT_TRANSPORT_TIMING, httpRequestTimeoutMs: 5_000 }`).
 
 - **The device grant keeps the sign-in, and `XynologSession.fromKept` gives an `OpenedSession`**, which holds the session and its client. Call `opened.dispose()` to close the client and then end the session.
 - **It needs a person each time the script starts**, unless the script keeps its sign-in. A pipeline of several scripts asks once per script.

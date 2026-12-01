@@ -263,10 +263,11 @@ applies it — the bar holds no pref state, emits no bus events, and touches no 
 Composed for you by `ResourceViewer`; use it directly only for a custom annotate surface.
 
 ```tsx
-import { AnnotateToolbar, ANNOTATORS, type SelectionMotivation, type ClickAction } from '@xynolog/react-ui';
+import { AnnotateToolbar, ANNOTATORS, type ClickAction } from '@xynolog/react-ui';
+import type { Motivation } from '@xynolog/sdk';
 
 function AnnotateBar() {
-  const [selectedMotivation, setSelectedMotivation] = useState<SelectionMotivation | null>(null);
+  const [selectedMotivation, setSelectedMotivation] = useState<Motivation | null>(null);
   const [selectedClick, setSelectedClick] = useState<ClickAction>('detail');
   const [annotateMode, setAnnotateMode] = useState(true);
 
@@ -648,7 +649,7 @@ import { useXynolog, useObservable } from '@xynolog/react-ui';
 
 function MyComponent() {
   const client = useObservable(useXynolog().activeSession$)?.client;
-  // Emissions are CacheState<ResourceList>: pending → ready | failed.
+  // Emissions are CacheState<ListResourcesResponse>: pending → ready | failed.
   const state = useObservable(client?.browse.resources());
 
   if (!state || state.status === 'pending') return <p>Loading…</p>;

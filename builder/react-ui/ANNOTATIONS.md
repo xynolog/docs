@@ -407,14 +407,14 @@ never supplied by the emitter.
 
 ### Bodies
 
-Each body is a `BodyItem`: a `TextualBody` states text, a `SpecificResource` points at a resource.
+Each body is an `AnnotationBody`: a `TextualBody` states text, a `SpecificResource` points at a resource.
 
 ```typescript
 // Tagging
-const tag: BodyItem = { type: 'TextualBody', value: 'Person', purpose: 'tagging' };
+const tag: AnnotationBody = { type: 'TextualBody', value: 'Person', purpose: 'tagging' };
 
 // Commenting
-const comment: BodyItem = {
+const comment: AnnotationBody = {
   type: 'TextualBody',
   value: 'Great point!',
   format: 'text/plain',
@@ -422,7 +422,7 @@ const comment: BodyItem = {
 };
 
 // Linking: the target resource's id
-const link: BodyItem = { type: 'SpecificResource', source: resourceId, purpose: 'linking' };
+const link: AnnotationBody = { type: 'SpecificResource', source: resourceId, purpose: 'linking' };
 ```
 
 ---

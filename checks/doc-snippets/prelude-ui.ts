@@ -21,6 +21,7 @@ import type {
   LinkComponentProps as _LinkComponentProps,
   RouteBuilder as _RouteBuilder,
 } from '@xynolog/react-ui';
+import type { TestTiming as _TestTiming } from '@xynolog/react-ui/test-utils';
 
 type Translate = (key: string, params?: Record<string, unknown>) => string;
 
@@ -69,6 +70,10 @@ declare global {
   const tNav: Translate;
   const tHome: Translate;
   const children: ReactNode;
+
+  // ── the host's test tree ─────────────────────────────────────────────
+  /** The timing record a test tree keeps once and gives test-utils' builders (TESTING.md, Timing). */
+  const testTiming: _TestTiming;
 }
 
 export {};

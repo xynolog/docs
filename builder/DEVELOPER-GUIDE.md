@@ -36,17 +36,28 @@ the life of the process, `keptIn(storage, kb.id)` over a `SessionStorage`, or an
 storage. A script's session over its kept sign-in comes with the client it was built with
 (an `OpenedSession`), and `dispose()` on it ends both when done.
 
+Every request waits the timing its caller gives: a `ClientTiming` for the client's bus
+requests and a `TransportTiming` for its HTTP transport and the issuer. `@xynolog/core`'s
+`DEFAULT_CLIENT_TIMING` and `DEFAULT_TRANSPORT_TIMING` are Protocol's table; build your own
+from them (`{ ...DEFAULT_TRANSPORT_TIMING, httpRequestTimeoutMs: 5_000 }`). The SDK reads
+neither itself. The snippets below call the two records `clientTiming` and
+`transportTiming`.
+
 ```typescript
 import { MemorySignIn, XynologSession, httpKb } from '@xynolog/sdk';
+import { DEFAULT_CLIENT_TIMING, DEFAULT_TRANSPORT_TIMING } from '@xynolog/core';
 
+const clientTiming = DEFAULT_CLIENT_TIMING;
+const transportTiming = DEFAULT_TRANSPORT_TIMING;
 const kb = httpKb({ id: 'my-app', label: 'My KB', host: 'localhost', port: 4000, protocol: 'http' });
 const kept = new MemorySignIn();
 await XynologSession.signInDevice({
   kb,
   kept,
+  transportTiming,
   onCode: ({ verificationUri, userCode }) => console.log(`Open ${verificationUri} and enter ${userCode}`),
 });
-const opened = await XynologSession.fromKept({ kb, kept });
+const opened = await XynologSession.fromKept({ kb, kept, clientTiming, transportTiming });
 const { session } = opened;
 
 // … use session.client.{browse,gather,yield,mark,bind,match,frame,beckon} …
@@ -75,7 +86,7 @@ launcher manages. `subscribeDiscovery` polls it and emits diffs — no Host/Port
 ```typescript
 import { httpDiscovery, subscribeDiscovery } from '@xynolog/sdk';
 
-const sub = subscribeDiscovery(httpDiscovery()).subscribe(({ state, added, removed }) => {
+const sub = subscribeDiscovery(httpDiscovery(transportTiming)).subscribe(({ state, added, removed }) => {
   if (state.kind === 'absent') showManualEntryOnly(state.reason);  // no launcher detected
   else renderManagedKbs(state.kbs);   // 'managed' — an EMPTY list means "launcher manages nothing"
 });
@@ -212,7 +223,8 @@ const { resourceId } = await session.client.yield.resource({
   storageUri: 'file://docs/spec.md',
   entityTypes: ['Concept'],          // optional: stamped on the resource + biases later passes
 }).run((ev) => {
-  if (ev.phase === 'progress' && ev.totalBytes > 0) setPct(ev.bytesUploaded / ev.totalBytes);
+  // `totalBytes` is stated only when the upload's source states its length.
+  if (ev.phase === 'progress' && ev.totalBytes) setPct(ev.bytesUploaded / ev.totalBytes);
 });
 ```
 
@@ -456,7 +468,7 @@ lifecycle. When you instead hold a `jobId` (e.g. handed one out-of-band), poll i
 
 ```typescript
 const status = await session.client.job.status(jobId);
-const final  = await session.client.job.pollUntilComplete(jobId, { onProgress: (s) => log(s.status) });
+const final  = await session.client.job.pollUntilComplete(jobId, { everyMs: 2_000 }, (s) => log(s.status));
 ```
 
 **Silence is handled for you.** A job's progress and its end can be lost when a stream
@@ -483,17 +495,19 @@ try {
 
 ## 13. Handle errors
 
-Everything thrown through the SDK extends `XynologError` with a discriminated `code`. Catch
-broadly and route on `code`; reach for `BusRequestError` for bus-specific cases.
+Everything thrown through the SDK extends `XynologError`. Each error that carries a code
+declares it, typed by its vocabulary: a `BusRequestError` a `BusRequestErrorCode`, a
+`TransportError` a `TransportErrorCode`. Narrow by class and route on its `code`, or read any
+SDK error's code with `errorCodeOf(e)`.
 
 ```typescript
-import { XynologError, BusRequestError } from '@xynolog/sdk';
+import { BusRequestError, TransportError } from '@xynolog/sdk';
 
 try {
   await session.client.mark.annotation(input);
 } catch (e) {
   if (e instanceof BusRequestError && e.code === 'bus.timeout') retry();
-  else if (e instanceof XynologError && e.code === 'unauthorized') reauthenticate();
+  else if (e instanceof TransportError && e.code === 'unauthorized') reauthenticate();
   else throw e;
 }
 ```
@@ -562,7 +576,7 @@ function ResourcePane({ session, id, onOpenResource }: {
   useEffect(() => {
     if (!resource || render !== 'text') return;
     void session.client.browse.resourceRepresentation(rid)
-      .then(({ data, contentType }) => setText(decodeWithCharset(data, contentType)))
+      .then(async ({ data, contentType }) => setText(decodeWithCharset(await data.arrayBuffer(), contentType)))
       .catch(() => { /* leave empty — the viewer falls back to metadata + download */ });
   }, [session, rid, resource, render]);
 
@@ -658,8 +672,14 @@ Constructing a client directly (no factory)? Opt in explicitly:
 import { XynologClient, HttpTransport, HttpContentTransport, baseUrl as brandBaseUrl, personKey } from '@xynolog/sdk';
 import { BRIDGED_CHANNELS } from '@xynolog/core';
 
-const raw = new HttpTransport({ baseUrl: brandBaseUrl('http://localhost:4000'), channels: BRIDGED_CHANNELS, token$ });
+const raw = new HttpTransport({
+  baseUrl: brandBaseUrl('http://localhost:4000'),
+  channels: BRIDGED_CHANNELS,
+  token$,
+  timing: transportTiming,
+});
 const client = new XynologClient(raw, new HttpContentTransport(raw), raw, {
+  timing: clientTiming,
   cachePersistence: { storage, kbId, personKey: personKey(did) },
 });
 ```
@@ -678,6 +698,7 @@ The SDK ships a contract double: a real `XynologClient` (real caches, real
 import { createTestClient, refuseUnscriptedOperation } from '@xynolog/sdk/testing';
 
 const { client, transport } = createTestClient({
+  timing: clientTiming,   // a test that drives a timeout states its own, e.g. { ...clientTiming, busRequestTimeoutMs: 40 }
   transport: {
     makeResponse: (op) =>
       op === 'browse:entity-types-requested' ? { entityTypes: ['Person', 'Place'] } : refuseUnscriptedOperation(op),
@@ -691,12 +712,12 @@ transport.state$.next('connecting');            // hold the attach gate
 
 `queueReply` takes the `response`. A reply that names what it answers for beside
 it, as a gathered context names its resource, takes that from the request, as a
-gateway's does. `fail` reports a `XynologError` on the transport's `errors$`, as a
+gateway's does. `fail` reports a `TransportError` on the transport's `errors$`, as a
 transport reports a request the gateway refused, so a session over it says the
 failure on its own errors.
 
-For state-unit factories — which take a `XynologSession` — `createTestSession()`
-returns a real session over the same transport (`{ session, client, transport,
+For state-unit factories — which take a `XynologSession` — `createTestSession({ timing,
+transportTiming })` returns a real session over the same transport (`{ session, client, transport,
 storage, token$ }`).
 
 The content side is `inMemoryContent()`: the same in-memory `IContentTransport`

@@ -55,9 +55,14 @@ A script signs in at the knowledge base's identity provider with the device gran
 
 Where the sign-in is kept decides what a restart does: a `MemorySignIn` lives as long as the process; `keptIn(storage, kb.id)` keeps it in a `SessionStorage` under the knowledge base's `id`, so distinct scripts sharing one storage must use distinct `id`s; an entry of the `SignInStore` is the sign-in `xynolog login` keeps, renewed there for the launcher's verbs too. `signOut(kept)` revokes it at the issuer and forgets it.
 
+Every request waits the timing its caller gives: a `ClientTiming` for the client's bus requests, and a `TransportTiming` for its HTTP transport and the issuer. `@xynolog/core`'s `DEFAULT_CLIENT_TIMING` and `DEFAULT_TRANSPORT_TIMING` are Protocol's table (`client/timing.json`); a caller that wants other bounds builds its own from them (`{ ...DEFAULT_TRANSPORT_TIMING, httpRequestTimeoutMs: 5_000 }`). The SDK reads neither itself. The snippets below call the two records `clientTiming` and `transportTiming`.
+
 ```typescript
 import { MemorySignIn, XynologSession, type KnowledgeBase } from '@xynolog/sdk';
+import { DEFAULT_CLIENT_TIMING, DEFAULT_TRANSPORT_TIMING } from '@xynolog/core';
 
+const clientTiming = DEFAULT_CLIENT_TIMING;
+const transportTiming = DEFAULT_TRANSPORT_TIMING;
 const kb: KnowledgeBase = {
   id: 'my-watcher',
   label: 'My Watcher',
@@ -69,9 +74,10 @@ const kept = new MemorySignIn();
 await XynologSession.signInDevice({
   kb,
   kept,
+  transportTiming,
   onCode: ({ verificationUri, userCode }) => console.log(`Open ${verificationUri} and enter ${userCode}`),
 });
-const opened = await XynologSession.fromKept({ kb, kept });
+const opened = await XynologSession.fromKept({ kb, kept, clientTiming, transportTiming });
 
 // opened.session.client is the same XynologClient surface; the session
 // manages the access-token lifecycle around it (proactive refresh,
@@ -99,6 +105,8 @@ import { MemorySignIn, XynologClient, XynologSession } from '@xynolog/sdk';
 const xynolog = XynologClient.fromHttp({
   baseUrl: 'http://localhost:4000',
   token: 'your-jwt',
+  clientTiming,
+  transportTiming,
 });
 
 // Long-running — supply your own refresh callback. Gives an OpenedSession.
@@ -112,6 +120,8 @@ const opened = XynologSession.fromHttp({
   kept: new MemorySignIn(),
   baseUrl: 'http://localhost:4000',
   token: 'your-jwt',
+  clientTiming,
+  transportTiming,
   // Given the token the session holds; return a new access token, or null.
   refresh: async (holding: string | null) => null,
 });
@@ -131,12 +141,19 @@ import { BRIDGED_CHANNELS } from '@xynolog/core';
 import { BehaviorSubject } from 'rxjs';
 
 const token$ = new BehaviorSubject<AccessToken | null>(accessToken('your-jwt'));
-const transport = new HttpTransport({ baseUrl: baseUrl('http://localhost:4000'), channels: BRIDGED_CHANNELS, token$ });
+const transport = new HttpTransport({
+  baseUrl: baseUrl('http://localhost:4000'),
+  channels: BRIDGED_CHANNELS,
+  token$,
+  timing: transportTiming,
+});
 // HttpTransport implements both ITransport and IGatewayOperations; passing it
 // as the third arg wires `client.auth` and `client.system`. Non-HTTP transports
 // implement only ITransport — omit the third arg and `client.auth` / `.system`
 // are `undefined`.
-const xynolog = new XynologClient(transport, new HttpContentTransport(transport), transport);
+const xynolog = new XynologClient(transport, new HttpContentTransport(transport), transport, {
+  timing: clientTiming,
+});
 
 // Update token from outside
 token$.next(accessToken(newToken));
@@ -557,9 +574,8 @@ There is no administration namespace. Accounts live at the knowledge base's iden
 import { isReportedJobResult, isMarkJobResult } from '@xynolog/core';
 
 const status = await xynolog.job.status(jobId);
-const final = await xynolog.job.pollUntilComplete(jobId, {
-  onProgress: (s) => console.log(s.status),
-});
+// Options (`everyMs`, `withinMs`) and the callback each status is told to are apart.
+const final = await xynolog.job.pollUntilComplete(jobId, { everyMs: 2_000 }, (s) => console.log(s.status));
 
 // A status's result is the job's record's: a result of any verb, or {} for a
 // job that reported none. The guards narrow it to one verb's.
@@ -581,7 +597,7 @@ import { httpDiscovery, textDiscovery, subscribeDiscovery, parseDiscoveryDocumen
 import type { DiscoveredKB } from '@xynolog/core';
 
 // Browser, same origin as the Xynolog Browser: poll + diff.
-const sub = subscribeDiscovery(httpDiscovery(), { intervalMs: 5_000 })
+const sub = subscribeDiscovery(httpDiscovery(transportTiming), { intervalMs: 5_000 })
   .subscribe(({ state, added, updated, removed }) => {
     if (state.kind === 'absent') {
       // No launcher detected (404 / SPA fallback / unreadable) — state.reason says which.
@@ -760,10 +776,10 @@ expired. A gateway that cannot be asked refuses nothing: the session keeps its t
 This matters for what your handler should do: neither code is a prompt to retry. By the time you
 see one, retrying already happened. Signing in again is what is left.
 
-Catch broadly on `XynologError` and route on `code`; reach for `APIError` (imported from `@xynolog/http-transport`) only when a handler genuinely needs HTTP-specific fields like `status`.
+Every error the SDK throws extends `XynologError`. Each that carries a code declares it, typed by its vocabulary: a `BusRequestError` a `BusRequestErrorCode`, a `TransportError` a `TransportErrorCode`, a `XynologSessionError` a `XynologSessionErrorCode`. Narrow by class and route on its `code`, or read any SDK error's code with `errorCodeOf(error)`; reach for `APIError` (imported from `@xynolog/http-transport`) only when a handler genuinely needs HTTP-specific fields like `status`.
 
 ```typescript
-import { XynologError, BusRequestError } from '@xynolog/sdk';
+import { XynologError, BusRequestError, TransportError, errorCodeOf } from '@xynolog/sdk';
 
 try {
   await xynolog.mark.annotation(input);
@@ -774,17 +790,17 @@ try {
     } else {
       console.error(`Bus rejected (${error.code}): ${error.message}`);
     }
-  } else if (error instanceof XynologError) {
-    // `code` is from `TransportErrorCode` for transport-layer errors,
-    // bus-specific for `BusRequestError`, session-specific for
-    // `XynologSessionError`.
+  } else if (error instanceof TransportError) {
     if (error.code === 'unauthorized') {
       // renew; a session whose issuer refuses to renew it ends, with why
     } else if (error.code === 'forbidden') {
       // surface permission-denied
     } else {
-      console.error(`Xynolog error (${error.code}): ${error.message}`);
+      console.error(`Transport error (${error.code}): ${error.message}`);
     }
+  } else if (error instanceof XynologError) {
+    // Any other SDK error: its code, when it carries one.
+    console.error(`Xynolog error (${errorCodeOf(error) ?? 'no code'}): ${error.message}`);
   } else {
     throw error;
   }
@@ -818,9 +834,12 @@ const transport = new HttpTransport({
   baseUrl: baseUrl('http://localhost:4000'),
   channels: BRIDGED_CHANNELS,
   token$: new BehaviorSubject<AccessToken | null>(null),
+  timing: transportTiming,
   logger,    // Logger instance: winston / pino / etc.
 });
-const client = new XynologClient(transport, new HttpContentTransport(transport), transport);
+const client = new XynologClient(transport, new HttpContentTransport(transport), transport, {
+  timing: clientTiming,
+});
 ```
 
 The factory shorthands (`fromHttp`, `XynologSession.fromKept`) take no `logger`; use manual construction when you need transport-level logging.

@@ -113,7 +113,7 @@ import { SearchModal, useXynolog } from '@xynolog/react-ui';
 
 // The modal uses the SDK's Observable surface internally:
 // client.match.resources(search, { limit }) — debounced via RxJS. The fetch
-// closure maps each CacheState emission to the ready ResourceList envelope's
+// closure maps each CacheState emission to the ready ListResourcesResponse envelope's
 // array: map((st) => readyValue(st)?.resources).
 // For custom search elsewhere, use the same approach: see API-INTEGRATION.md.
 ```
