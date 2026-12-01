@@ -22,7 +22,6 @@ import type {
   CacheState as _CacheState,
   AccessToken as _AccessToken,
   Logger as _Logger,
-  CreateAnnotationInput as _CreateAnnotationInput,
   StateUnit as _StateUnit,
   Watched as _Watched,
   JobId as _JobId,
@@ -30,8 +29,13 @@ import type {
   DeviceCode as _DeviceCode,
   AgentSession as _AgentSession,
   SignInFiles as _SignInFiles,
+  ClientTiming as _ClientTiming,
+  TransportTiming as _TransportTiming,
 } from '@xynolog/sdk';
-import type { GenerationJobParams as _GenerationJobParams } from '@xynolog/core';
+import type {
+  GenerationJobParams as _GenerationJobParams,
+  components as _components,
+} from '@xynolog/core';
 import type { FaultyTransport as _FaultyTransport } from '@xynolog/sdk/testing';
 import type { ShellStateUnit as _ShellStateUnit } from '@xynolog/react-ui';
 
@@ -69,6 +73,14 @@ declare global {
   /** The scriptable test transport from `@xynolog/sdk/testing` snippets. */
   const transport: _FaultyTransport;
   const token$: import('rxjs').BehaviorSubject<_AccessToken | null>;
+  /**
+   * The caller's timing: what each request of a client, and of its HTTP
+   * transport, waits. A script builds them from `@xynolog/core`'s
+   * `DEFAULT_CLIENT_TIMING` and `DEFAULT_TRANSPORT_TIMING`; the SDK reads
+   * neither itself.
+   */
+  const clientTiming: _ClientTiming;
+  const transportTiming: _TransportTiming;
 
   // ── ids and domain values ────────────────────────────────────────────
   const resourceId: _ResourceId;
@@ -91,7 +103,7 @@ declare global {
   const resourceContext: _GatheredContext;
   /** A `yield` job's params: what to make, and the gathered context to make it from. */
   const params: _GenerationJobParams;
-  const input: _CreateAnnotationInput;
+  const input: _components['schemas']['CreateAnnotationRequest'];
   const MY_TAG_SCHEMA: _TagSchema;
   const kb: _KnowledgeBase;
   const storage: _SessionStorage;

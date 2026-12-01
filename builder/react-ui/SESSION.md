@@ -21,8 +21,9 @@ import type { Observable } from 'rxjs';
 
 // emit returns how many subscribers the payload reached
 const reached: number = client.bus.emit('beckon:hover', { annotationId });
-// each hover's payload, or, in place of one that is not the channel's, its FrameRefusal
-const hovers: Observable<EventMap['beckon:hover'] | FrameRefusal> = client.bus.on('beckon:hover');
+// each hover's payload, or, in place of one that is not the channel's, a Refused,
+// which holds the FrameRefusal as `refusal`; tell them apart with `instanceof Refused`
+const hovers: Observable<EventMap['beckon:hover'] | Refused> = client.bus.on('beckon:hover');
 ```
 
 Typed namespace methods are the way to say something on the bus —
@@ -159,26 +160,38 @@ Implementations:
 
 ```tsx
 import { XynologProvider } from '@xynolog/react-ui';
+import { DEFAULT_CLIENT_TIMING, DEFAULT_TRANSPORT_TIMING } from '@xynolog/core';
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
-    <XynologProvider>
+    <XynologProvider clientTiming={DEFAULT_CLIENT_TIMING} transportTiming={DEFAULT_TRANSPORT_TIMING}>
       {children}
     </XynologProvider>
   );
 }
 ```
 
-`XynologProvider` defaults to the canonical web setup,
-`getBrowser({ storage: new WebBrowserStorage(), sessionFactory: createHttpSessionFactory() })`;
-its `storage` and `sessionFactory` props override either half. Tests inject a
-whole browser — a real `XynologBrowser` over the SDK's in-memory doubles:
+`XynologProvider` builds the canonical web setup over the host's timing,
+`getBrowser({ storage: new WebBrowserStorage(), sessionFactory: createHttpSessionFactory({ clientTiming, transportTiming }), clientTiming, transportTiming })`:
+`clientTiming` is what every client the browser makes waits, and
+`transportTiming` what every transport and sign-in request waits. The records
+`@xynolog/core` exports, `DEFAULT_CLIENT_TIMING` and `DEFAULT_TRANSPORT_TIMING`,
+hold the values Protocol states; a host builds its own from them. The
+`storage` and `sessionFactory` props override either half of the setup. Tests
+inject a whole browser instead, which takes no timing of the provider — a real
+`XynologBrowser` over the SDK's in-memory doubles, on the test tree's
+`testTiming` ([TESTING.md](TESTING.md#timing)):
 
 ```tsx
 import { createTestSession, stubGateway } from '@xynolog/sdk/testing';
 
-const { session, storage } = createTestSession({ gateway: stubGateway() });
-const testBrowser = new XynologBrowser({ storage, sessionFactory: () => session });
+const { session, storage } = createTestSession({ ...testTiming, gateway: stubGateway() });
+const testBrowser = new XynologBrowser({
+  storage,
+  sessionFactory: () => session,
+  clientTiming: testTiming.timing,
+  transportTiming: testTiming.transportTiming,
+});
 
 <XynologProvider browser={testBrowser}>{children}</XynologProvider>;
 ```
@@ -286,8 +299,9 @@ owns lifecycle, nothing else:
 
 ```tsx
 import { useKBDiscovery } from '@xynolog/react-ui';
+import { DEFAULT_TRANSPORT_TIMING } from '@xynolog/core';
 
-const { state, kbs } = useKBDiscovery();          // same-origin httpDiscovery()
+const { state, kbs } = useKBDiscovery({ timing: DEFAULT_TRANSPORT_TIMING }); // same-origin httpDiscovery(timing)
 // state: DiscoveryState | null (null before the first poll)
 // kbs:   DiscoveredKB[] — the managed list, [] otherwise
 ```
@@ -296,8 +310,10 @@ const { state, kbs } = useKBDiscovery();          // same-origin httpDiscovery()
   consuming surface is closed) **and** the document is visible; pause and
   resume reuse one transport, so `httpDiscovery`'s remembered ETag turns
   the resume poll into a 304.
-- Options: `enabled?`, `intervalMs?` (sdk default applies), `transport?`
-  (tests and non-default URLs; the injection seam is the test seam).
+- Options: `enabled?`, `intervalMs?` (sdk default applies), and either
+  `timing`, the transport timing of the same-origin `httpDiscovery` it reads
+  with, or `transport` (tests and non-default URLs; the injection seam is the
+  test seam).
 - **No merge policy** — react-ui owns no KB registry. What a discovered KB
   *means* next to a registered one (adoption, removal rendering, health)
   is the consuming app's policy; discovery yields descriptors and auth
@@ -310,10 +326,15 @@ directly:
 
 ```ts
 import { XynologBrowser, InMemorySessionStorage, createHttpSessionFactory } from '@xynolog/sdk';
+import { DEFAULT_CLIENT_TIMING, DEFAULT_TRANSPORT_TIMING } from '@xynolog/core';
 
+const clientTiming = DEFAULT_CLIENT_TIMING;
+const transportTiming = DEFAULT_TRANSPORT_TIMING;
 const browser = new XynologBrowser({
   storage: new InMemorySessionStorage(),
-  sessionFactory: createHttpSessionFactory(),
+  sessionFactory: createHttpSessionFactory({ clientTiming, transportTiming }),
+  clientTiming,
+  transportTiming,
 });
 ```
 
@@ -328,14 +349,14 @@ without depending on jsdom's `localStorage`. See
 sdk's `typescript/sdk/src/session/__tests__/test-storage-helpers.ts` for
 the test harness pattern.
 
-StateUnit factory tests drive a real `XynologClient` from `createTestClient()`
+StateUnit factory tests drive a real `XynologClient` from `createTestClient({ timing })`
 (`@xynolog/sdk/testing`) — real caches, real `Bus.request`, real namespaces
 over a scriptable `FaultyTransport`:
 
 ```ts
 import { createTestClient } from '@xynolog/sdk/testing';
 
-const { client, transport } = createTestClient();
+const { client, transport } = createTestClient({ timing: testTiming.timing });
 const unit = createMarkStateUnit(client, resourceId);
 client.mark.request(resourceId, { type: 'TextQuoteSelector', exact: 'hello' }, 'highlighting');
 // assert on unit.pendingAnnotation$; script gateway replies with transport.queueReply(...)

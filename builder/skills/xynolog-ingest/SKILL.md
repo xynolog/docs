@@ -13,16 +13,17 @@ This skill builds the primary-material layer of [the layered data model](../READ
 ## Two operations, in order
 
 1. **Declare the vocabulary** with `xynolog.frame.addEntityTypes([...])`. The list belongs to the knowledge base, and the ingest script is where it is written down.
-2. **Upload the corpus** with `xynolog.yield.resource({...})`, once for each file. A resource has a `name` (what people see), a `format` (its media type), `entityTypes` (what kind of document it is), a `storageUri` (where its file lives in the knowledge base's working tree) and a `file` (its bytes).
+2. **Upload the corpus** with `xynolog.yield.resource({...})`, once for each file. A resource has a `name` (what people see), a `format` (its media type), `entityTypes` (what kind of document it is), a `storageUri` (where its file lives in the knowledge base's working tree) and a `file` (its bytes, as a `ByteSource`: `byteSourceOf` makes one of bytes held whole, and opens them afresh for each sending of the upload).
 
 Declaring an entity type that is already declared changes nothing. Uploading is not like that: nothing in an upload checks whether its file is already a resource, so a script that runs twice must skip what is there. The complete script below does.
 
 ## Sign in
 
-`XynologSession.signInDevice(...)` signs a person in at the knowledge base's issuer with the device authorization grant (RFC 8628): the issuer mints a code, `onCode` shows the person where to approve it, and no password passes through the script. The sign-in is kept in `kept`, a `MemorySignIn` here, so the script signs in again each time it starts; `XynologSession.fromKept(...)` then opens the session over it, which keeps the token fresh. An access token is short-lived (five minutes from the Keycloak a launcher stack runs) and an ingest can run longer, so use a session, not a bare client. `fromKept` gives the session with the client it was built with, which end together. Sign in once, use `opened.session.client` for every call, and `opened.dispose()` when done: that closes its client, then ends the session.
+`XynologSession.signInDevice(...)` signs a person in at the knowledge base's issuer with the device authorization grant (RFC 8628): the issuer mints a code, `onCode` shows the person where to approve it, and no password passes through the script. The sign-in is kept in `kept`, a `MemorySignIn` here, so the script signs in again each time it starts; `XynologSession.fromKept(...)` then opens the session over it, which keeps the token fresh. An access token is short-lived (five minutes from the Keycloak a launcher stack runs) and an ingest can run longer, so use a session, not a bare client. `fromKept` gives the session with the client it was built with, which end together. Sign in once, use `opened.session.client` for every call, and `opened.dispose()` when done: that closes its client, then ends the session. Both take the timing they wait: the grant waits `transportTiming`, and the session's client and stream wait `clientTiming` and `transportTiming`. `DEFAULT_CLIENT_TIMING` and `DEFAULT_TRANSPORT_TIMING`, from `@xynolog/core`, are the bounds Protocol gives (`client/timing.json`); a script that means other bounds builds its own record.
 
 ```typescript
-import { XynologSession, MemorySignIn, httpKb } from '@xynolog/sdk';
+import { XynologSession, MemorySignIn, byteSourceOf, httpKb } from '@xynolog/sdk';
+import { DEFAULT_CLIENT_TIMING, DEFAULT_TRANSPORT_TIMING } from '@xynolog/core';
 
 const url = new URL(process.env.XYNOLOG_API_URL ?? 'http://localhost:4000');
 const kb = httpKb({
@@ -34,12 +35,18 @@ const kept = new MemorySignIn();
 await XynologSession.signInDevice({
   kb,
   kept,
+  transportTiming: DEFAULT_TRANSPORT_TIMING,
   onCode: ({ verificationUri, verificationUriComplete, userCode }) => {
     console.error(`Approve this script at ${verificationUriComplete ?? verificationUri}`);
     if (!verificationUriComplete) console.error(`Code: ${userCode}`);
   },
 });
-const opened = await XynologSession.fromKept({ kb, kept });
+const opened = await XynologSession.fromKept({
+  kb,
+  kept,
+  clientTiming: DEFAULT_CLIENT_TIMING,
+  transportTiming: DEFAULT_TRANSPORT_TIMING,
+});
 const xynolog = opened.session.client;
 ```
 
@@ -65,6 +72,7 @@ console.log(`Declared ${KB_ENTITY_TYPES.length} entity types`);
 
 ```typescript
 import { readFileSync } from 'node:fs';
+import { byteSourceOf } from '@xynolog/sdk';
 
 const file = {
   path: 'corpus/case-001.md',
@@ -75,7 +83,7 @@ const file = {
 
 const { resourceId } = await xynolog.yield.resource({
   name: file.name,
-  file: readFileSync(file.path),
+  file: byteSourceOf(readFileSync(file.path)),
   format: file.format,
   entityTypes: file.entityTypes,
   storageUri: `file://${file.path}`,
@@ -99,6 +107,7 @@ import { readFileSync } from 'node:fs';
 import { extname } from 'node:path';
 
 import { XynologSession, MemorySignIn, httpKb } from '@xynolog/sdk';
+import { DEFAULT_CLIENT_TIMING, DEFAULT_TRANSPORT_TIMING } from '@xynolog/core';
 
 const KB_ENTITY_TYPES = [
   'Case', 'JudicialOpinion', 'StateCourt', 'SupremeCourt',
@@ -120,12 +129,18 @@ async function ingest(): Promise<void> {
   await XynologSession.signInDevice({
     kb,
     kept,
+    transportTiming: DEFAULT_TRANSPORT_TIMING,
     onCode: ({ verificationUri, verificationUriComplete, userCode }) => {
       console.error(`Approve this script at ${verificationUriComplete ?? verificationUri}`);
       if (!verificationUriComplete) console.error(`Code: ${userCode}`);
     },
   });
-  const opened = await XynologSession.fromKept({ kb, kept });
+  const opened = await XynologSession.fromKept({
+    kb,
+    kept,
+    clientTiming: DEFAULT_CLIENT_TIMING,
+    transportTiming: DEFAULT_TRANSPORT_TIMING,
+  });
   const xynolog = opened.session.client;
 
   try {
@@ -146,7 +161,7 @@ async function ingest(): Promise<void> {
       try {
         const { resourceId } = await xynolog.yield.resource({
           name: entry.name.replace(/\.(md|txt)$/, '').replace(/[_-]/g, ' '),
-          file: readFileSync(entry.path),
+          file: byteSourceOf(readFileSync(entry.path)),
           format,
           // Classify by your corpus's own layout: a directory, a filename pattern.
           entityTypes: ['Case', 'JudicialOpinion', 'StateCourt'],

@@ -54,7 +54,7 @@ Each live read returns a `CacheObservable`. Subscribe with
 `{ status: 'ready', value }`, or `{ status: 'failed', error }` — plus
 `undefined` on the very first render, before the subscription lands (treat it
 as pending). The component re-renders as the read-through cache revalidates.
-For list reads the ready value is the `ResourceList` envelope
+For list reads the ready value is the `ListResourcesResponse` envelope
 (`{ resources, total, offset, limit }`), not a bare array.
 
 ```tsx
@@ -79,7 +79,7 @@ function RecentResources() {
 
 For a one-shot read outside the live cache, use
 `await client.browse.resources(filters).fresh()` — it resolves to the same
-`ResourceList` envelope, so the array is `.resources` on the result. For
+`ListResourcesResponse` envelope, so the array is `.resources` on the result. For
 compact projection in observable pipes, `readyValue(state)?.resources`
 (`readyValue` is exported from `@xynolog/sdk`) collapses the non-ready states
 to `undefined`.
@@ -273,22 +273,25 @@ cache, and `createSearchPipeline` — comes from `@xynolog/sdk`.
 
 See [TESTING.md](TESTING.md) for the full testing guide. To stub a read, mock
 the `BrowseNamespace` method (exported from `@xynolog/sdk`) to return a
-`CacheObservable` of a ready state:
+`CacheObservable` of a ready state. `testTiming` is the test tree's timing record
+([TESTING.md](TESTING.md#timing)):
 
 ```tsx
 import { renderWithProviders, screen } from '@xynolog/react-ui/test-utils';
-import { BrowseNamespace, CacheObservable, type CacheState, type ResourceList } from '@xynolog/sdk';
+import { BrowseNamespace, CacheObservable, type CacheState } from '@xynolog/sdk';
+import type { components } from '@xynolog/core';
 import { of } from 'rxjs';
 
 declare function RecentResources(): React.JSX.Element; // the component under test
+type ListResourcesResponse = components['schemas']['ListResourcesResponse'];
 
 it('renders resources', async () => {
-  const list: ResourceList = { resources: [resource], total: 1, offset: 0, limit: 20 };
+  const list: ListResourcesResponse = { resources: [resource], total: 1, offset: 0, limit: 20 };
   vi.spyOn(BrowseNamespace.prototype, 'resources').mockReturnValue(
-    CacheObservable.from(of<CacheState<ResourceList>>({ status: 'ready', value: list })),
+    CacheObservable.from(of<CacheState<ListResourcesResponse>>({ status: 'ready', value: list })),
   );
 
-  renderWithProviders(<RecentResources />);
+  renderWithProviders(<RecentResources />, testTiming);
 
   await screen.findByText(resource.name);
 });

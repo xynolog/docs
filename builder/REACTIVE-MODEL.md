@@ -26,7 +26,7 @@ Every namespace method returns exactly one of these. Which one is the method's r
 | `claims` | A worker's claims: each job it comes to hold, one at a time, from the first claim on. A held job starts, reports and settles itself. | `ClaimsObservable` | `Claims` | `Claims` | `*Claims` | `Claims` | `Claims` | `Claims` | `Claims` |
 | `signal` | Fire-and-forget. Nothing is returned and nothing is awaited. | a method returning `void` | a plain `fn` | a plain `def` returning `None` | a method with no result | a plain `fun` returning `Unit` | a method returning `void` | a plain `func` returning nothing, which may `throw` | an `STM ()` action; `resourceViewed` is `IO ()` |
 | `count` | A drive at the other participants: how many the gateway reached, or no count when it kept none. | `Promise<number \| undefined>` | `async fn … -> Result<Option<u64>, XynologError>` | `async def … -> int \| None` | `(subscribers int, counted bool, err error)` | `suspend fun … : Long?` | `Task<int?>` | `async throws -> Int?` | `IO (Maybe Integer)` |
-| `events` | The events of one channel of the client's own bus, from now on, each told its reader in its place when its payload is not the channel's. | a property named `<method>$`, an `Observable` of each event's payload or its `FrameRefusal` | `Typed<C, BusFrames>`, each `Result<Delivered<C>, StreamError>` | `Typed[P]`, each a `Heard[P]`: `Delivered[P] \| FrameRefusal` | `iter.Seq2[Delivered[P], error]`, given a context | `Typed<P>`, a `Flow` of `Heard<P>`: `Delivered<P>` or `FrameRefusal` | `IAsyncEnumerable<Heard<P>>`, each a `Heard<P>.Delivered` or a `Heard<P>.Refused` holding its `FrameRefusal` | `Typed<P>`, an `AsyncSequence` of `Heard<P>`: `.delivered(Delivered<P>)` or `.refused(FrameRefusal)` | a scoped `Stream` of `Heard p`: `Heard (Delivered p)` or `Refused FrameRefusal` |
+| `events` | The events of one channel of the client's own bus, from now on, each told its reader in its place when its payload is not the channel's. | a property named `<method>$`, an `Observable` of each event's payload or, in its place, a `Refused` holding its `FrameRefusal` | `Typed<C, BusFrames>`, each `Result<Delivered<C>, StreamError>` | `Typed[P]`, each a `Heard[P]`: `Delivered[P] \| FrameRefusal` | `iter.Seq2[Delivered[P], error]`, given a context | `Typed<P>`, a `Flow` of `Heard<P>`: `Delivered<P>` or `FrameRefusal` | `IAsyncEnumerable<Heard<P>>`, each a `Heard<P>.Delivered` or a `Heard<P>.Refused` holding its `FrameRefusal` | `Typed<P>`, an `AsyncSequence` of `Heard<P>`: `.delivered(Delivered<P>)` or `.refused(FrameRefusal)` | a scoped `Stream` of `Heard p`: `Heard (Delivered p)` or `Refused FrameRefusal` |
 
 Three rules hold in every SDK:
 
@@ -148,9 +148,10 @@ const kept = new MemorySignIn();
 await XynologSession.signInDevice({
   kb,
   kept,
+  transportTiming,   // the caller's timing: DEFAULT_TRANSPORT_TIMING, or a record built from it
   onCode: ({ verificationUri, userCode }) => console.log(`Open ${verificationUri} and enter ${userCode}`),
 });
-const opened = await XynologSession.fromKept({ kb, kept });
+const opened = await XynologSession.fromKept({ kb, kept, clientTiming, transportTiming });
 const xynolog = opened.session.client;
 
 // 1. Just want a value once? Streams await; live queries spell it .fresh().
@@ -276,10 +277,10 @@ This is the right path **when a namespace method exists** for what you want. It 
 #### 2. A channel by name: `client.bus` and `client.wire`
 
 ```ts
-import { FrameRefusal } from '@xynolog/sdk';
+import { Refused } from '@xynolog/sdk';
 
 const created = client.bus.on('yield:created').subscribe((event) => {
-  if (event instanceof FrameRefusal) return; // a payload that is not the channel's
+  if (event instanceof Refused) return; // a payload that is not the channel's
   console.log('Resource created:', event.payload.name);
 });
 await client.wire.emit('beckon:sparkle', { annotationId });
@@ -296,16 +297,20 @@ The channel-by-name path. Reach for it when:
 - You need RxJS operator composition on a channel stream (`.pipe(filter(...), map(...), shareReplay())`).
 - A new operation isn't yet wrapped by a namespace method, and you're prototyping.
 
-It's typed against `EventMap` from `@xynolog/core`, so the channel name and payload type stay aligned. A frame the wire refused, or whose payload has a fault as its channel's, is not dropped: its reader is given, in its place, a `FrameRefusal` naming the channel, the frame's first fault and the payload as it came. The fault is `member`, the way to the member it is at from the frame (`payload.` and the way within the payload, `payload` for the payload itself, or a member of the frame's own such as `correlationId`), and `reason`: `'lacks'` for a member the frame does not carry or holds null where it may not, `'malformed'` for one its schema does not allow (of another kind, a value it does not list, a form or a size it does not allow) or one a closed object does not name. On `client.bus` the refusal stands where the payload would, and a reader tells it apart with `instanceof FrameRefusal`; `client.wire.frames` gives each frame as a `Delivered` or a `FrameRefusal`, told apart by `status`. Every SDK's typed read tells its reader the same way and goes on to the frames after it.
+It's typed against `EventMap` from `@xynolog/core`, so the channel name and payload type stay aligned. A frame the wire refused, or whose payload has a fault as its channel's, is not dropped: its reader is given, in its place, a `Refused`, whose `refusal` (a `FrameRefusal`, the type of Protocol's `client/types/FrameRefusal.json`) names the channel, the frame's first fault and the payload as it came. The fault is `member`, the way to the member it is at from the frame (`payload.` and the way within the payload, `payload` for the payload itself, or a member of the frame's own such as `correlationId`), and `reason`: `'lacks'` for a member the frame does not carry or holds null where it may not, `'malformed'` for one its schema does not allow (of another kind, a value it does not list, a form or a size it does not allow) or one a closed object does not name. On `client.bus` the refusal stands where the payload would, and a reader tells it apart with `instanceof Refused`; `client.wire.frames` gives each frame as a `Delivered` or a `Refused` (a `Heard`), told apart the same way. Every SDK's typed read tells its reader the same way and goes on to the frames after it.
 
 **A channel of a resource's scope is read on the wire, for its resource.** `mark:added` and the other events of the record (`RESOURCE_SCOPED_CHANNELS`) reach only a connection that holds their resource's scope. `client.wire.frames(channel, resourceId)` holds that scope for as long as it is read, and gives that resource's frames and no other's. Read with no resource, such a channel does not compile, and is refused when called; so is any other channel read for a resource.
 
 ```ts
+import { Refused } from '@xynolog/sdk';
+
 const added = client.wire
   .frames('mark:added', rId)
   .subscribe((heard) => {
-    if (heard.status === 'delivered') log(heard.payload.payload.annotation);
-    else log(`a frame on ${heard.channel}: ${heard.reason} ${heard.member}`);
+    if (heard instanceof Refused) {
+      const { channel, reason, member } = heard.refusal;
+      log(`a frame on ${channel}: ${reason} ${member}`);
+    } else log(heard.payload.payload.annotation);
   });
 // later: added.unsubscribe();
 ```

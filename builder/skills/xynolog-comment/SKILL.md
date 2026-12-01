@@ -18,12 +18,13 @@ This skill works in the annotation layer of [the layered data model](../README.m
 
 ## Sign in
 
-`XynologSession.signInDevice(...)` signs a person in at the knowledge base's issuer with the device authorization grant (RFC 8628): the issuer mints a code, `onCode` shows the person where to approve it, and no password passes through the script. The sign-in is kept in `kept`, a `MemorySignIn` here, so the script signs in again each time it starts; `XynologSession.fromKept(...)` then opens the session over it, which keeps the token fresh. An access token is short-lived (five minutes from the Keycloak a launcher stack runs), so a session, not a bare client, is what keeps a script working past that. `fromKept` gives the session with the client it was built with, which end together. Sign in once, use `opened.session.client` for every call, and `opened.dispose()` when done: that closes its client, then ends the session.
+`XynologSession.signInDevice(...)` signs a person in at the knowledge base's issuer with the device authorization grant (RFC 8628): the issuer mints a code, `onCode` shows the person where to approve it, and no password passes through the script. The sign-in is kept in `kept`, a `MemorySignIn` here, so the script signs in again each time it starts; `XynologSession.fromKept(...)` then opens the session over it, which keeps the token fresh. An access token is short-lived (five minutes from the Keycloak a launcher stack runs), so a session, not a bare client, is what keeps a script working past that. `fromKept` gives the session with the client it was built with, which end together. Sign in once, use `opened.session.client` for every call, and `opened.dispose()` when done: that closes its client, then ends the session. Both take the timing they wait: the grant waits `transportTiming`, and the session's client and stream wait `clientTiming` and `transportTiming`. `DEFAULT_CLIENT_TIMING` and `DEFAULT_TRANSPORT_TIMING`, from `@xynolog/core`, are the bounds Protocol gives (`client/timing.json`); a script that means other bounds builds its own record.
 
 A script that already holds an access token can use `XynologClient.fromHttp({ baseUrl, token })` and skip the sign-in, but then nothing renews the token.
 
 ```typescript
 import { XynologSession, MemorySignIn, httpKb } from '@xynolog/sdk';
+import { DEFAULT_CLIENT_TIMING, DEFAULT_TRANSPORT_TIMING } from '@xynolog/core';
 
 const url = new URL(process.env.XYNOLOG_API_URL ?? 'http://localhost:4000');
 const kb = httpKb({
@@ -35,12 +36,18 @@ const kept = new MemorySignIn();
 await XynologSession.signInDevice({
   kb,
   kept,
+  transportTiming: DEFAULT_TRANSPORT_TIMING,
   onCode: ({ verificationUri, verificationUriComplete, userCode }) => {
     console.error(`Approve this script at ${verificationUriComplete ?? verificationUri}`);
     if (!verificationUriComplete) console.error(`Code: ${userCode}`);
   },
 });
-const opened = await XynologSession.fromKept({ kb, kept });
+const opened = await XynologSession.fromKept({
+  kb,
+  kept,
+  clientTiming: DEFAULT_CLIENT_TIMING,
+  transportTiming: DEFAULT_TRANSPORT_TIMING,
+});
 const xynolog = opened.session.client;
 ```
 
@@ -116,6 +123,7 @@ await xynolog.mark.annotation({
 
 ```typescript
 import { XynologSession, MemorySignIn, httpKb, resourceId } from '@xynolog/sdk';
+import { DEFAULT_CLIENT_TIMING, DEFAULT_TRANSPORT_TIMING } from '@xynolog/core';
 
 const TONES = ['scholarly', 'explanatory', 'conversational', 'technical'] as const;
 
@@ -138,12 +146,18 @@ async function comment(resourceIdStr: string): Promise<void> {
   await XynologSession.signInDevice({
     kb,
     kept,
+    transportTiming: DEFAULT_TRANSPORT_TIMING,
     onCode: ({ verificationUri, verificationUriComplete, userCode }) => {
       console.error(`Approve this script at ${verificationUriComplete ?? verificationUri}`);
       if (!verificationUriComplete) console.error(`Code: ${userCode}`);
     },
   });
-  const opened = await XynologSession.fromKept({ kb, kept });
+  const opened = await XynologSession.fromKept({
+    kb,
+    kept,
+    clientTiming: DEFAULT_CLIENT_TIMING,
+    transportTiming: DEFAULT_TRANSPORT_TIMING,
+  });
   const xynolog = opened.session.client;
 
   try {

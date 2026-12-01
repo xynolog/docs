@@ -42,14 +42,14 @@ What a worker is called is its profile, and it says so itself, as any principal 
 
 The account needs the `xynolog-worker` role at the issuer. The gateway passes on the roles its token carries, and the dispatcher refuses every claim from an account without that one. Granting it to the worker's client is how an operator admits a worker that is not one of the stack's own.
 
-`startAgentSession` signs the worker in, asks the gateway its DID, and keeps its token fresh for as long as the process runs: it asks the issuer for a new one as each comes due, and at once when the gateway refuses one. The client is built over what it holds.
+`startAgentSession` signs the worker in, asks the gateway its DID, and keeps its token fresh for as long as the process runs: it asks the issuer for a new one as each comes due, and at once when the gateway refuses one. The client is built over what it holds. Each takes the timing it waits: `discoverIssuer`, `startAgentSession` and the transport wait `DEFAULT_TRANSPORT_TIMING`, and the client waits `DEFAULT_CLIENT_TIMING`, the bounds Protocol gives (`client/timing.json`), from `@xynolog/core`. A worker that means other bounds builds its own record.
 
 ```typescript
 import {
   HttpContentTransport, HttpTransport, JOB_CLAIM_CHANNELS, JOB_COMMIT_CHANNELS, XynologClient,
   discoverIssuer, privateKeyFromPem, startAgentSession, type AgentSession, type HttpEndpoint,
 } from '@xynolog/sdk';
-import { baseUrl } from '@xynolog/core';
+import { DEFAULT_CLIENT_TIMING, DEFAULT_TRANSPORT_TIMING, baseUrl } from '@xynolog/core';
 
 async function signIn(endpoint: HttpEndpoint, gatewayUrl: string): Promise<{ agent: AgentSession; client: XynologClient }> {
   const clientId = process.env.XYNOLOG_OIDC_CLIENT_ID;
@@ -60,11 +60,12 @@ async function signIn(endpoint: HttpEndpoint, gatewayUrl: string): Promise<{ age
 
   // The knowledge base names its issuer. The worker signs in there as its
   // account, by its key, and the gateway names it by that account.
-  const { issuer } = await discoverIssuer(endpoint);
+  const { issuer } = await discoverIssuer(endpoint, DEFAULT_TRANSPORT_TIMING);
   const agent = await startAgentSession({
     baseUrl: gatewayUrl,
     credential: { issuer, clientId, privateKey: await privateKeyFromPem(clientKey) },
     logger: console,
+    timing: DEFAULT_TRANSPORT_TIMING,
   });
 
   const transport = new HttpTransport({
@@ -74,8 +75,12 @@ async function signIn(endpoint: HttpEndpoint, gatewayUrl: string): Promise<{ age
     // What this worker's stream names: what claiming reads, and what a
     // commit of annotations awaits.
     channels: [...JOB_CLAIM_CHANNELS, ...JOB_COMMIT_CHANNELS],
+    timing: DEFAULT_TRANSPORT_TIMING,
   });
-  return { agent, client: new XynologClient(transport, new HttpContentTransport(transport), transport) };
+  const client = new XynologClient(transport, new HttpContentTransport(transport), transport, {
+    timing: DEFAULT_CLIENT_TIMING,
+  });
+  return { agent, client };
 }
 ```
 
@@ -183,7 +188,7 @@ import {
   annotationOfSpan, discoverIssuer, privateKeyFromPem, reconcile, startAgentSession,
   type Annotation, type HeldMarkJob, type HttpEndpoint, type QuotedText,
 } from '@xynolog/sdk';
-import { baseUrl, type components } from '@xynolog/core';
+import { DEFAULT_CLIENT_TIMING, DEFAULT_TRANSPORT_TIMING, baseUrl, type components } from '@xynolog/core';
 
 const gatewayUrl = process.env.XYNOLOG_API_URL ?? 'http://localhost:4000';
 const url = new URL(gatewayUrl);
@@ -230,11 +235,12 @@ async function main(): Promise<void> {
     throw new Error('XYNOLOG_OIDC_CLIENT_ID and XYNOLOG_OIDC_CLIENT_KEY are required');
   }
 
-  const { issuer } = await discoverIssuer(endpoint);
+  const { issuer } = await discoverIssuer(endpoint, DEFAULT_TRANSPORT_TIMING);
   const agent = await startAgentSession({
     baseUrl: gatewayUrl,
     credential: { issuer, clientId, privateKey: await privateKeyFromPem(clientKey) },
     logger: console,
+    timing: DEFAULT_TRANSPORT_TIMING,
   });
   console.log(`working as ${agent.did}`);
   // What its annotations say made them: the agent, and the engine it ran.
@@ -248,8 +254,11 @@ async function main(): Promise<void> {
     token$: agent.token$,
     tokenRefresher: agent.refresh,
     channels: [...JOB_CLAIM_CHANNELS, ...JOB_COMMIT_CHANNELS],
+    timing: DEFAULT_TRANSPORT_TIMING,
   });
-  const client = new XynologClient(transport, new HttpContentTransport(transport), transport);
+  const client = new XynologClient(transport, new HttpContentTransport(transport), transport, {
+    timing: DEFAULT_CLIENT_TIMING,
+  });
   // What it is called, said as itself: here, its client id.
   await client.wire.emit('principal:profile', { name: clientId });
 

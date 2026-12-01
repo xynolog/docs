@@ -21,10 +21,11 @@ A script that already holds an access token and finishes before it expires can u
 
 ## Sign in
 
-`XynologSession.signInDevice(...)` runs the device authorization grant (RFC 8628) against the knowledge base's issuer: the issuer mints a code, `onCode` shows the person where to approve it, and no password passes through the script. It keeps the tokens the grant returned in `kept`, and returns nothing. `XynologSession.fromKept(...)` then opens the session over `kept`, and renews the access token at the issuer's token endpoint with the refresh token, keeping each renewal in `kept`, so there is no refresh callback for you to write.
+`XynologSession.signInDevice(...)` runs the device authorization grant (RFC 8628) against the knowledge base's issuer: the issuer mints a code, `onCode` shows the person where to approve it, and no password passes through the script. It keeps the tokens the grant returned in `kept`, and returns nothing. `XynologSession.fromKept(...)` then opens the session over `kept`, and renews the access token at the issuer's token endpoint with the refresh token, keeping each renewal in `kept`, so there is no refresh callback for you to write. Both take the timing they wait: the grant waits `transportTiming`, and the session's client and stream wait `clientTiming` and `transportTiming`. `DEFAULT_CLIENT_TIMING` and `DEFAULT_TRANSPORT_TIMING`, from `@xynolog/core`, are the bounds Protocol gives (`client/timing.json`); a script that means other bounds builds its own record.
 
 ```typescript
 import { XynologSession, MemorySignIn, httpKb } from '@xynolog/sdk';
+import { DEFAULT_CLIENT_TIMING, DEFAULT_TRANSPORT_TIMING } from '@xynolog/core';
 
 const url = new URL(process.env.XYNOLOG_API_URL ?? 'http://localhost:4000');
 
@@ -37,6 +38,7 @@ const kept = new MemorySignIn();
 await XynologSession.signInDevice({
   kb,
   kept,
+  transportTiming: DEFAULT_TRANSPORT_TIMING,
   onCode: ({ verificationUri, verificationUriComplete, userCode }) => {
     console.error(`Approve this session at ${verificationUriComplete ?? verificationUri}`);
     if (!verificationUriComplete) console.error(`Code: ${userCode}`);
@@ -45,6 +47,8 @@ await XynologSession.signInDevice({
 const opened = await XynologSession.fromKept({
   kb,
   kept,
+  clientTiming: DEFAULT_CLIENT_TIMING,
+  transportTiming: DEFAULT_TRANSPORT_TIMING,
   onAuthFailed: (reason) => console.error(`The session ended: ${reason}`),
 });
 const { session } = opened;
@@ -70,6 +74,7 @@ With a `MemorySignIn` the script signs in again every time it starts. To keep th
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { SessionStorage } from '@xynolog/sdk';
+import { DEFAULT_CLIENT_TIMING, DEFAULT_TRANSPORT_TIMING } from '@xynolog/core';
 
 class FileSessionStorage implements SessionStorage {
   private map = new Map<string, string>();
@@ -111,10 +116,16 @@ if (kept.held() === null) {
   await XynologSession.signInDevice({
     kb,
     kept,
+    transportTiming: DEFAULT_TRANSPORT_TIMING,
     onCode: ({ verificationUri, verificationUriComplete }) => console.error(`Approve at ${verificationUriComplete ?? verificationUri}`),
   });
 }
-const opened = await XynologSession.fromKept({ kb, kept });
+const opened = await XynologSession.fromKept({
+  kb,
+  kept,
+  clientTiming: DEFAULT_CLIENT_TIMING,
+  transportTiming: DEFAULT_TRANSPORT_TIMING,
+});
 ```
 
 `kb.id` is the key the sign-in is kept under. Two scripts that share one storage must use different ids.
@@ -133,13 +144,14 @@ A channel's audience decides who hears it.
 
 ```typescript
 const created = session.client.bus.on('yield:created').subscribe((event) => {
-  if (event instanceof FrameRefusal) return; // a payload that is not the channel's
+  if (event instanceof Refused) return; // a payload that is not the channel's
   console.log(`new resource ${event.resourceId}: ${event.payload.name}`);
 });
 
 const progress = session.client.bus.on('job:report-progress').subscribe((event) => {
-  if (event instanceof FrameRefusal) {
-    console.warn(`a frame on ${event.channel}: ${event.reason} ${event.member}`);
+  if (event instanceof Refused) {
+    const { channel, reason, member } = event.refusal;
+    console.warn(`a frame on ${channel}: ${reason} ${member}`);
     return;
   }
   console.log(`job ${event.jobId}: ${event.percentage}%`);
@@ -165,7 +177,7 @@ To handle the events themselves, read the channel on the wire for the resource. 
 const added = session.client.wire
   .frames('mark:added', rId)
   .subscribe((heard) => {
-    if (heard.status === 'refused') return; // a payload that is not the channel's
+    if (heard instanceof Refused) return; // a payload that is not the channel's
     const event = heard.payload;
     if (event.annotation && isReference(event.annotation)) {
       console.log(`new reference ${event.annotation.id}`);
@@ -186,8 +198,9 @@ This daemon detects references in every resource as it is created.
 
 ```typescript
 import {
-  XynologSession, MemorySignIn, httpKb, entityType, type ResourceId,
+  Refused, XynologSession, MemorySignIn, httpKb, entityType, type ResourceId,
 } from '@xynolog/sdk';
+import { DEFAULT_CLIENT_TIMING, DEFAULT_TRANSPORT_TIMING } from '@xynolog/core';
 
 const ENTITY_TYPES = (process.env.ENTITY_TYPES ?? 'Person').split(',').map((t) => entityType(t.trim()));
 
@@ -202,6 +215,7 @@ async function main(): Promise<void> {
   await XynologSession.signInDevice({
     kb,
     kept,
+    transportTiming: DEFAULT_TRANSPORT_TIMING,
     onCode: ({ verificationUri, verificationUriComplete, userCode }) => {
       console.error(`Approve this session at ${verificationUriComplete ?? verificationUri}`);
       if (!verificationUriComplete) console.error(`Code: ${userCode}`);
@@ -210,6 +224,8 @@ async function main(): Promise<void> {
   const opened = await XynologSession.fromKept({
     kb,
     kept,
+    clientTiming: DEFAULT_CLIENT_TIMING,
+    transportTiming: DEFAULT_TRANSPORT_TIMING,
     onAuthFailed: (reason) => {
       console.error(`The session ended: ${reason}`);
       process.exit(1);
@@ -226,7 +242,7 @@ async function main(): Promise<void> {
   }
 
   const created = session.client.bus.on('yield:created').subscribe((event) => {
-    if (event instanceof FrameRefusal || !event.resourceId) return;
+    if (event instanceof Refused || !event.resourceId) return;
     // Start the work and return, with a catch: nothing awaits a handler.
     detect(event.resourceId).catch((err) => console.error(`detection failed for ${event.resourceId}:`, err));
   });

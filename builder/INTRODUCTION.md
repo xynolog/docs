@@ -172,8 +172,8 @@ verbs compose:
 import { MemorySignIn, XynologSession } from '@xynolog/sdk';
 
 const kept = new MemorySignIn();
-await XynologSession.signInDevice({ kb, kept, onCode });
-const opened = await XynologSession.fromKept({ kb, kept });
+await XynologSession.signInDevice({ kb, kept, onCode, transportTiming });
+const opened = await XynologSession.fromKept({ kb, kept, clientTiming, transportTiming });
 const { client } = opened.session;
 
 // 1. Persist the question as a document in its own right.
@@ -232,6 +232,8 @@ off the transport's request log:
 import { createTestSession, refuseUnscriptedOperation } from '@xynolog/sdk/testing';
 
 const { session, transport } = createTestSession({
+  timing: clientTiming,
+  transportTiming,
   transport: { makeResponse: (op) => (op === 'job:create' ? { jobId: 'job-1' } : refuseUnscriptedOperation(op)) },
 });
 

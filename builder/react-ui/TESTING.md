@@ -63,9 +63,10 @@ so the test makes that session with `createTestXynologWrapper` and listens on it
 import { createTestXynologWrapper, renderWithProviders, fireEvent } from '@xynolog/react-ui/test-utils';
 
 // Session-scoped channels (mark:*, beckon:*, browse:click, …): the bus of the session the component is given
-const { session, eventBus } = createTestXynologWrapper();
+const { session, eventBus } = createTestXynologWrapper(testTiming);
 const { container } = renderWithProviders(
   <ReferenceEntry session={session} reference={annotation} isFocused={false} />,
+  testTiming,
 );
 const clicked = vi.fn();
 const sub = eventBus.on('browse:click').subscribe(clicked);
@@ -83,7 +84,7 @@ returns the bus of the session it provides, for a component that reads its sessi
 
 ```tsx
 // App-scoped channels (panel:*, shell:*, tabs:*, nav:*, settings:*): the browser
-const { browser } = renderWithProviders(<Toolbar context="document" activePanel={null} />, { returnShellBus: true });
+const { browser } = renderWithProviders(<Toolbar context="document" activePanel={null} />, { ...testTiming, returnShellBus: true });
 const toggled = vi.fn();
 const sub = browser!.stream('panel:toggle').subscribe(toggled);
 ```
@@ -101,6 +102,26 @@ Test utilities are exported from a separate entry point:
 import { renderWithProviders } from '@xynolog/react-ui/test-utils';
 ```
 
+### Timing
+
+`renderWithProviders`, `createTestXynologWrapper` and `createTestBrowserWithSignals` build a
+real `XynologBrowser`, and take the timing its client and session wait, as
+`@xynolog/sdk/testing`'s `createTestSession` does: `timing` and `transportTiming`
+(`TestTiming`). Keep one record for the test tree and give it to each call; the examples on
+this page call it `testTiming`:
+
+```typescript
+import { DEFAULT_CLIENT_TIMING, DEFAULT_TRANSPORT_TIMING } from '@xynolog/core';
+import type { TestTiming } from '@xynolog/react-ui/test-utils';
+
+export const testTiming: TestTiming = {
+  timing: DEFAULT_CLIENT_TIMING,
+  transportTiming: DEFAULT_TRANSPORT_TIMING,
+};
+```
+
+A test that drives a timeout gives its own record, with the bound it means.
+
 ### renderWithProviders
 
 Renders a component inside `TranslationProvider`, `XynologProvider`, `ToastProvider` and
@@ -112,21 +133,23 @@ Renders a component inside `TranslationProvider`, `XynologProvider`, `ToastProvi
 import { renderWithProviders, screen } from '@xynolog/react-ui/test-utils';
 
 it('should render component', () => {
-  renderWithProviders(<Toolbar context="simple" activePanel={null} />);
+  renderWithProviders(<Toolbar context="simple" activePanel={null} />, testTiming);
   expect(screen.getByLabelText('Toolbar.settings')).toBeInTheDocument();
 });
 ```
 
 **With Custom Providers:**
 
-`translationManager` and `browser` replace the [defaults](#defaults); every other option is a
-React Testing Library render option.
+`translationManager` replaces the [default](#defaults). A `browser` replaces the one it would
+build, and is given in place of the timing, since that browser waits its own; giving both does
+not compile. Every other option is a React Testing Library render option.
 
 ```tsx
 import { renderWithProviders, createMockTranslationManager, screen } from '@xynolog/react-ui/test-utils';
 
 it('labels the toolbar in the given words', () => {
   renderWithProviders(<Toolbar context="simple" activePanel={null} />, {
+    ...testTiming,
     translationManager: createMockTranslationManager({
       Toolbar: { settings: 'Ajustes' },
     }),
@@ -153,7 +176,7 @@ const translations = createMockTranslationManager({
   }
 });
 
-renderWithProviders(<Toolbar context="document" activePanel={null} />, { translationManager: translations });
+renderWithProviders(<Toolbar context="document" activePanel={null} />, { ...testTiming, translationManager: translations });
 ```
 
 ### createTestBrowserWithSignals
@@ -168,6 +191,7 @@ callbacks, which stand in for the real methods under a spy:
 import { createTestBrowserWithSignals } from '@xynolog/react-ui/test-utils';
 
 const browser = createTestBrowserWithSignals({
+  ...testTiming,
   sessionEnded: { reason: 'expired' },
   acknowledgeSessionEnded: vi.fn(),
 });
@@ -180,6 +204,7 @@ Permission-denied modal tests follow the same shape. `detail` is the gateway's o
 
 ```tsx
 const browser = createTestBrowserWithSignals({
+  ...testTiming,
   permissionDenied: { detail: 'Archiving needs the curator role.' },
   acknowledgePermissionDenied: vi.fn(),
 });
@@ -198,9 +223,9 @@ import { defaultMocks } from '@xynolog/react-ui/test-utils';
 defaultMocks.translationManager.t('Toolbar', 'settings'); // 'Toolbar.settings'
 ```
 
-Without `browser`, it builds a real `XynologBrowser` whose active session is a real
-`XynologSession` from `createTestSession({ gateway: stubGateway() })` (`@xynolog/sdk/testing`):
-no HTTP, no network. Every browser and client made this way is disposed after each test.
+Without `browser`, it builds a real `XynologBrowser`, on the timing it is given, whose active
+session is a real `XynologSession` from `createTestSession({ ...testTiming, gateway: stubGateway() })`
+(`@xynolog/sdk/testing`): no HTTP, no network. Every browser and client made this way is disposed after each test.
 
 ## Testing API Integration
 
@@ -216,7 +241,7 @@ import { of } from 'rxjs';
 import { createTestXynologWrapper, renderInEnglish, screen } from '@xynolog/react-ui/test-utils';
 
 it('names the resource this one was derived from', () => {
-  const { XynologWrapper, session, client } = createTestXynologWrapper();
+  const { XynologWrapper, session, client } = createTestXynologWrapper(testTiming);
   vi.spyOn(client.browse, 'resource').mockReturnValue(
     CacheObservable.from(of<CacheState<ResourceDescriptor>>({ status: 'ready', value: { ...resource, name: 'Source Doc' } })),
   );
@@ -230,7 +255,7 @@ it('names the resource this one was derived from', () => {
 });
 
 it('keeps the raw id when the source cannot be read', () => {
-  const { XynologWrapper, session, client } = createTestXynologWrapper();
+  const { XynologWrapper, session, client } = createTestXynologWrapper(testTiming);
   vi.spyOn(client.browse, 'resource').mockReturnValue(
     CacheObservable.from(of<CacheState<ResourceDescriptor>>({ status: 'failed', error: new Error('Network error') })),
   );
@@ -260,7 +285,7 @@ it('should display Spanish translations', () => {
     }
   });
 
-  renderWithProviders(<Toolbar context="document" activePanel={null} />, { translationManager: translations });
+  renderWithProviders(<Toolbar context="document" activePanel={null} />, { ...testTiming, translationManager: translations });
 
   expect(screen.getByLabelText('Anotaciones')).toBeInTheDocument();
   expect(screen.getByLabelText('Historial')).toBeInTheDocument();
@@ -273,7 +298,7 @@ it('should display Spanish translations', () => {
 import { renderWithProviders, screen } from '@xynolog/react-ui/test-utils';
 
 it('should render with namespace.key format', () => {
-  renderWithProviders(<Toolbar context="document" activePanel={null} />);
+  renderWithProviders(<Toolbar context="document" activePanel={null} />, testTiming);
 
   // Default mock returns "Namespace.key"
   expect(screen.getByLabelText('Toolbar.annotations')).toBeInTheDocument();
@@ -295,6 +320,7 @@ import { renderWithProviders, createTestBrowserWithSignals, screen } from '@xyno
 describe('SessionEndedModal', () => {
   it('says why the session ended', () => {
     const browser = createTestBrowserWithSignals({
+      ...testTiming,
       sessionEnded: { reason: 'expired' },
     });
 
@@ -305,7 +331,7 @@ describe('SessionEndedModal', () => {
   });
 
   it('should not show when nothing is raised', () => {
-    const browser = createTestBrowserWithSignals();
+    const browser = createTestBrowserWithSignals(testTiming);
 
     renderWithProviders(<SessionEndedModal />, { browser });
 
@@ -325,7 +351,7 @@ import { userEvent } from '@testing-library/user-event';
 
 it('opens the resource this one was derived from', async () => {
   const user = userEvent.setup();
-  const { XynologWrapper, session, client } = createTestXynologWrapper();
+  const { XynologWrapper, session, client } = createTestXynologWrapper(testTiming);
   const openResource = vi.spyOn(client.browse, 'openResource');
 
   renderInEnglish(
@@ -345,7 +371,7 @@ it('opens the resource this one was derived from', async () => {
 import { renderWithProviders } from '@xynolog/react-ui/test-utils';
 
 it('should match snapshot', () => {
-  const { container } = renderWithProviders(<NavigationMenu Link={Link} routes={routes} t={t} />);
+  const { container } = renderWithProviders(<NavigationMenu Link={Link} routes={routes} t={t} />, testTiming);
   expect(container).toMatchSnapshot();
 });
 ```
@@ -364,13 +390,13 @@ import { axe, toHaveNoViolations } from 'jest-axe';
 expect.extend(toHaveNoViolations);
 
 it('should have no accessibility violations', async () => {
-  const { container } = renderWithProviders(<Toolbar context="document" activePanel={null} />);
+  const { container } = renderWithProviders(<Toolbar context="document" activePanel={null} />, testTiming);
   const results = await axe(container);
   expect(results).toHaveNoViolations();
 });
 
 it('should have proper ARIA labels', () => {
-  renderWithProviders(<Toolbar context="document" activePanel="info" />);
+  renderWithProviders(<Toolbar context="document" activePanel="info" />, testTiming);
 
   const button = screen.getByRole('button', { name: 'Toolbar.resourceInfo' });
   expect(button).toHaveAttribute('aria-pressed', 'true');
@@ -495,7 +521,7 @@ vi.spyOn(EventBus.prototype, 'on');
 vi.spyOn(EventBus.prototype, 'emit');
 
 // CORRECT - Listen on the real bus
-const { browser } = renderWithProviders(<Toolbar context="document" activePanel={null} />, { returnShellBus: true });
+const { browser } = renderWithProviders(<Toolbar context="document" activePanel={null} />, { ...testTiming, returnShellBus: true });
 const seen = vi.fn();
 browser!.stream('panel:toggle').subscribe(seen);
 ```
@@ -505,7 +531,7 @@ browser!.stream('panel:toggle').subscribe(seen);
 ```tsx
 import { screen } from '@testing-library/react';
 
-const { container } = renderWithProviders(<Toolbar context="document" activePanel="info" />);
+const { container } = renderWithProviders(<Toolbar context="document" activePanel="info" />, testTiming);
 
 // WRONG - Testing internal markup
 expect(container.querySelector('[data-panel="info"]')).toHaveAttribute('data-active', 'true');
