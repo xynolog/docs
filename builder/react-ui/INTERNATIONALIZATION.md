@@ -360,7 +360,8 @@ function DirectionalRoot({ children }: { children: React.ReactNode }) {
 
 ## Testing Translations
 
-Use the test utilities to provide mock translations:
+Use the test utilities to provide mock translations. `testTiming` is the test tree's timing
+record ([TESTING.md](TESTING.md#timing)):
 
 ```tsx
 import { renderWithProviders, createMockTranslationManager, screen } from '@xynolog/react-ui/test-utils';
@@ -374,6 +375,7 @@ it('should display translated text', () => {
   });
 
   renderWithProviders(<Toolbar context="simple" activePanel={null} />, {
+    ...testTiming,
     translationManager: translations
   });
 
@@ -408,7 +410,7 @@ Or use the default mock (returns `"Namespace.key"`):
 import { renderWithProviders, screen } from '@xynolog/react-ui/test-utils';
 
 it('should render with default translations', () => {
-  renderWithProviders(<Toolbar context="simple" activePanel={null} />);
+  renderWithProviders(<Toolbar context="simple" activePanel={null} />, testTiming);
 
   expect(screen.queryByRole('button', { name: 'Toolbar.settings' })).not.toBeNull();
 });

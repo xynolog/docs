@@ -273,7 +273,8 @@ cache, and `createSearchPipeline` — comes from `@xynolog/sdk`.
 
 See [TESTING.md](TESTING.md) for the full testing guide. To stub a read, mock
 the `BrowseNamespace` method (exported from `@xynolog/sdk`) to return a
-`CacheObservable` of a ready state:
+`CacheObservable` of a ready state. `testTiming` is the test tree's timing record
+([TESTING.md](TESTING.md#timing)):
 
 ```tsx
 import { renderWithProviders, screen } from '@xynolog/react-ui/test-utils';
@@ -288,7 +289,7 @@ it('renders resources', async () => {
     CacheObservable.from(of<CacheState<ResourceList>>({ status: 'ready', value: list })),
   );
 
-  renderWithProviders(<RecentResources />);
+  renderWithProviders(<RecentResources />, testTiming);
 
   await screen.findByText(resource.name);
 });
