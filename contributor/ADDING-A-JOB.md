@@ -73,7 +73,6 @@ The Worker service is Python, in [`images/worker/src/xynolog_worker`](https://gi
 |---|---|
 | `agent.py` | The service's one agent: it signs in once, and for each engine of its document claims the jobs that entry names and runs each job it is handed |
 | `held_job.py` | One held job from its claim to its settle: it reads what the job needs, runs the job's processor, commits each piece and checkpoints it, and completes, cancels or fails the job |
-| `held_params.py` | Which job was handed over: the params as the spec's shape for their motivation |
 | `processors.py` | One processor for each kind of job, each doing one job from start to end |
 | `detection/` | What a `mark` job does: the text it reads (`prepare_detection.py`), what it says to its model (`prompts.py`), what it reads of the reply (`parsers.py`), and the walk over the text's pieces (`annotation_detection.py`, `entity_extractor.py`, `chunk_plan.py`) |
 | `generation/` | What a `yield` job does |
@@ -82,10 +81,9 @@ The Worker service is Python, in [`images/worker/src/xynolog_worker`](https://gi
 
 There is no class for a kind of job, and nothing to register. A new `mark` job is these, each as tagging has it:
 
-- **Which job was handed over.** `HeldMark` in `held_params.py` gains the generated params type, and `held_mark` answers it. A job that cannot be run without what the dispatcher adds is a type of its own that carries both, as `HeldTagging` carries the schema. `images/worker/tests/test_held_params.py` fails until every motivation the spec has is answered.
 - **The detection.** A prompt in `detection/prompts.py`, the element a reply is an array of and its reader in `detection/parsers.py`, and a function in `detection/annotation_detection.py` that asks about the text a piece at a time. The cutting of pieces, the budget, the halving of a piece whose answer cannot be used and the bound on a call are shared, and a new job writes none of them. `DetectionLabel` in `telemetry.py` gains the job's label.
 - **The processor,** in `processors.py`, as `process_tag_job` is.
-- **The branch.** `_detect` in `held_job.py` hands each kind to its processor. It ends in `assert_never`, so `mypy` and `pyright` fail a kind that has no branch.
+- **The branch.** `_detect` in `held_job.py` hands each kind to its processor by the type of `job.description`: the params as the SDK read them from the claim, one generated type for each motivation, and a job whose params are not its motivation's type is failed at the claim. It ends in `assert_never`, so `mypy` and `pyright` fail a kind that has no branch. What the dispatcher adds is read from `job.params`, as the tagging branch reads the schema from `job.params.schema_`.
 
 A processor reads nothing and sends nothing itself. It is handed the text, a provider, the job's description, and what it needs of whoever holds the job, and every processor keeps to the same few things:
 
