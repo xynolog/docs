@@ -74,7 +74,7 @@ spec:
     subjectClaim: sub
 ```
 
-The documents name one another by `metadata.name`: the KnowledgeIndex names the KnowledgeBase in `spec.knowledgeBase`. A document's `spec.logLevel` is the log level of the services it describes; `xynolog init` writes `info`. `xynolog start` holds every document to its schema before it starts anything, and refuses one that does not hold, naming the file and each place by its line. The schemas, and the objects the kinds share, are listed in [`specs/src/stack/`](https://github.com/xynolog/protocol/blob/main/specs/src/stack/README.md).
+The documents name one another by `metadata.name`: the KnowledgeIndex names the KnowledgeBase in `spec.knowledgeBase`. A document's `spec.logLevel` is the log level of the services it describes; `xynolog init` writes `info`. `xynolog start` holds every document to its schema before it starts anything, and refuses one that does not hold, naming the file and each place by its line. The schemas, and the objects the kinds share, are listed in [`protocol/definitions/schemas/stack/`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/stack/README.md).
 
 ### Who runs each daemon
 

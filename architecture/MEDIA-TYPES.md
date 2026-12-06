@@ -442,7 +442,8 @@ answer.
 
 ## Adding a media type
 
-Add the row to the registry; the build will tell you what else is required. Then
+Add the row to the registry's module, `protocol/definitions/tables/media_types/registry.ml`,
+and run protocol's `make generate`; the build will tell you what else is required. Then
 decide each axis knowingly:
 
 - **`anchoring` is the irreversible one.** Every annotation created against the
