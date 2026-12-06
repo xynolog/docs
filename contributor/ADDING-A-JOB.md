@@ -33,7 +33,7 @@ A job description is the spec's, so the job starts there. Protocol is written as
 - [`MarkJobParams.json`](https://github.com/xynolog/protocol/blob/main/specs/src/components/schemas/MarkJobParams.json) gains it as a member and in its mapping, and [`protocol/specs/src/openapi.json`](https://github.com/xynolog/protocol/blob/main/specs/src/openapi.json) names it among its `components.schemas`.
 - [`ArchivistEngines.json`](https://github.com/xynolog/protocol/blob/main/specs/src/components/schemas/ArchivistEngines.json) gains the motivation under `jobs.mark`, so that a knowledge base can say which engine software does the job with.
 
-Protocol's reader, which `make validate` in protocol runs, holds `MarkJobParams` to `Motivation` ([`jobs_rules.ml`](https://github.com/xynolog/protocol/blob/main/reader/lib/jobs_rules.ml)): its members are the schemas its mapping names, the mapping names one for each motivation and for nothing else, each member's `motivation` is the one value that selects it, and each member is closed. It holds the engines' motivations to the same list ([`archivist_rules.ml`](https://github.com/xynolog/protocol/blob/main/reader/lib/archivist_rules.ml)). A step left out fails `make validate`.
+Protocol's compiler, which `make validate` in protocol runs, holds `MarkJobParams` to `Motivation` ([`jobs_rules.ml`](https://github.com/xynolog/protocol/blob/main/compiler/lib/jobs_rules.ml)): its members are the schemas its mapping names, the mapping names one for each motivation and for nothing else, each member's `motivation` is the one value that selects it, and each member is closed. It holds the engines' motivations to the same list ([`archivist_rules.ml`](https://github.com/xynolog/protocol/blob/main/compiler/lib/archivist_rules.ml)). A step left out fails `make validate`.
 
 What the job needs no schema of its own for:
 
@@ -103,7 +103,7 @@ What a worker does to a text and to a model's reply is stated in tables every wo
 
 The tables beside it hold what every kind shares, and a new kind adds to one only where it changes the rule: where a text is cut ([`chunk-cases.json`](https://github.com/xynolog/protocol/blob/main/specs/src/text/chunk-cases.json)), how its pieces are planned ([`chunk-plan-cases.json`](https://github.com/xynolog/protocol/blob/main/specs/src/worker/chunk-plan-cases.json)), and how a failure is classed ([`failure-class-cases.json`](https://github.com/xynolog/protocol/blob/main/specs/src/worker/failure-class-cases.json)).
 
-Each table is printed from its module in `protocol/definitions/tables`, at its file's path in snake case, and its rows are of the types the reader derives from the table's schema, a module of `protocol/definitions/schemas`. So a new table is those two modules, and `make validate` holds each table to its schema.
+Each table is printed from its module in `protocol/definitions/tables`, at its file's path in snake case, and its rows are of the types the compiler derives from the table's schema, a module of `protocol/definitions/schemas`. So a new table is those two modules, and `make validate` holds each table to its schema.
 
 ## 6. Hold a Worker service to it
 
@@ -149,16 +149,16 @@ A new progress code is words in both: the launcher's `progressText` ([`job.go`](
 
 ## A job of another verb
 
-A job of a verb that has none today is a new value of [`JobType.json`](https://github.com/xynolog/protocol/blob/main/specs/src/components/schemas/JobType.json), and more of the spec is told apart by that value. Protocol's reader holds each of these to it:
+A job of a verb that has none today is a new value of [`JobType.json`](https://github.com/xynolog/protocol/blob/main/specs/src/components/schemas/JobType.json), and more of the spec is told apart by that value. Protocol's compiler holds each of these to it:
 
 - [`JobCreateCommand`](https://github.com/xynolog/protocol/blob/main/specs/src/components/schemas/JobCreateCommand.json), the description a job is asked for with;
 - [`JobQueuedEvent`](https://github.com/xynolog/protocol/blob/main/specs/src/components/schemas/JobQueuedEvent.json), the announcement, which carries the description less the job's input;
 - [`JobFilter`](https://github.com/xynolog/protocol/blob/main/specs/src/components/schemas/JobFilter.json), by which a claim names the verb's jobs;
 - [`JobCompleteCommand`](https://github.com/xynolog/protocol/blob/main/specs/src/components/schemas/JobCompleteCommand.json), which carries the verb's result. The results every verb reports are together [`JobResult`](https://github.com/xynolog/protocol/blob/main/specs/src/components/schemas/JobResult.json), each closed, with no member that says which it is and no required member in common with another.
 
-The reader holds the engines' job types to `JobType` too, so `ArchivistEngines` gains the verb under `jobs`. The dispatcher's admission says what resource the job is recorded under and what its retry budget is.
+The compiler holds the engines' job types to `JobType` too, so `ArchivistEngines` gains the verb under `jobs`. The dispatcher's admission says what resource the job is recorded under and what its retry budget is.
 
-A verb's job is also written into each SDK, where a motivation's is not. The claiming of the TypeScript, the Rust, the Python and the Kotlin SDK hands a worker a held job of its verb, which completes with that verb's result (`claims.ts`, `claims.rs`, `claims.py`, `Claims.kt`), and the verb's namespace has the `delegate` that asks for the job and follows it. [`protocol/specs/src/client/surface.json`](https://github.com/xynolog/protocol/blob/main/specs/src/client/surface.json), printed from `protocol/definitions/tables/client/surface.ml`, states the method. Protocol's reader holds its cases to the methods' parameters, and sdk's [`surface_coverage.ml`](https://github.com/xynolog/sdk/blob/main/codegen/test/surface_coverage.ml) records what each SDK lacks of it, which sdk's `make test-codegen` holds to the pinned Protocol.
+A verb's job is also written into each SDK, where a motivation's is not. The claiming of the TypeScript, the Rust, the Python and the Kotlin SDK hands a worker a held job of its verb, which completes with that verb's result (`claims.ts`, `claims.rs`, `claims.py`, `Claims.kt`), and the verb's namespace has the `delegate` that asks for the job and follows it. [`protocol/specs/src/client/surface.json`](https://github.com/xynolog/protocol/blob/main/specs/src/client/surface.json), printed from `protocol/definitions/tables/client/surface.ml`, states the method. Protocol's compiler holds its cases to the methods' parameters, and sdk's [`surface_coverage.ml`](https://github.com/xynolog/sdk/blob/main/codegen/test/surface_coverage.ml) records what each SDK lacks of it, which sdk's `make test-codegen` holds to the pinned Protocol.
 
 The rest is the path above: the worker's processor and its branch, the suite's file, the rules, the job's engine (`spec.engines.jobs.<jobType>` in an Inference document) and each client's words.
 
