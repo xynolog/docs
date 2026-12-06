@@ -93,7 +93,7 @@ Workspace suites run with nothing listening. CI's package matrix starts no datab
 
 ### How the conformance suites are configured
 
-Every suite is part of the harness's one program, `xynolog-conformance`. It runs from protocol's root, where `specs/src` is, and names its suite and the run's manifest: `./conformance/ocaml/_build/default/bin/main.exe <suite> --implementations <manifest>`. testo's own arguments follow the manifest: `-s <text>` selects cases and `-j <n>` sets the workers. The gateway, dispatcher, sdk and worker suites run four workers unless `-j` says otherwise.
+Every suite is part of the harness's one program, `xynolog-conformance`. It runs from protocol's root, where `contract/` and the harness's fixtures are, and names its suite and the run's manifest: `./conformance/ocaml/_build/default/bin/main.exe <suite> --implementations <manifest>`. testo's own arguments follow the manifest: `-s <text>` selects cases and `-j <n>` sets the workers. The gateway, dispatcher, sdk and worker suites run four workers unless `-j` says otherwise.
 
 Each service the harness starts gets its configuration document, held to its schema, at the path its `--config` flag names, and an environment of `PATH` and the variables that [`service-environment/variables.json`](https://github.com/xynolog/protocol/blob/main/specs/src/service-environment/variables.json) lists for it or its document names. The harness refuses to start a service with any other variable. Nothing else from your shell reaches it.
 
