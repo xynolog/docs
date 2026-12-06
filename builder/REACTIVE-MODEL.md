@@ -200,7 +200,7 @@ const done = await xynolog.mark.delegate(rId, { motivation: 'linking', entityTyp
 
 ### Method-by-method assignment
 
-The authority for this list is [`protocol/specs/src/client/surface.json`](https://github.com/xynolog/protocol/blob/main/specs/src/client/surface.json), which names every method's shape and which every SDK is held to.
+The authority for this list is Protocol's client surface, written in [`protocol/definitions/tables/client/surface.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/client/surface.ml) and printed as [`protocol/specs/src/client/surface.json`](https://github.com/xynolog/protocol/blob/main/specs/src/client/surface.json), which names every method's shape and which every SDK is held to.
 
 **`StreamObservable<T>`** (bounded; `then` resolves on completion):
 
