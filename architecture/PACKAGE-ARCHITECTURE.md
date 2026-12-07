@@ -1,6 +1,6 @@
 # Package Architecture
 
-Xynolog's packages live in several repositories: the SDKs, in nine languages, in [sdk](https://github.com/xynolog/sdk); the Rust crates and Python projects the services are built from in [images](https://github.com/xynolog/images); and the launcher's Go module in [cli](https://github.com/xynolog/cli). No language's packages depend on another's. All are built against [`protocol/specs/`](https://github.com/xynolog/protocol/blob/main/specs/src/openapi.json), the protocol each implements from its side.
+Xynolog's packages live in several repositories: the SDKs, in nine languages, in [sdk](https://github.com/xynolog/sdk); the Rust crates and Python projects the services are built from in [images](https://github.com/xynolog/images); and the launcher's Go module in [cli](https://github.com/xynolog/cli). No language's packages depend on another's. All are built against [`protocol/definitions/`](https://github.com/xynolog/protocol/tree/main/definitions), the protocol each implements from its side.
 
 ## The npm packages
 
@@ -69,7 +69,7 @@ graph BT
     rhttp["xynolog-http-transport<br/><i>The transport over a gateway, sign-in</i>"]
     rtel["xynolog-telemetry<br/><i>Spans and counts, no exporter</i>"]
     rsdk["xynolog<br/><i>The Rust SDK</i>"]
-    codegen["xynolog-codegen<br/><i>Build-time generation from protocol/specs/</i>"]
+    codegen["xynolog-codegen<br/><i>Build-time generation from protocol/definitions/</i>"]
 
     gateway --> rcore
     gateway --> robs
@@ -107,7 +107,7 @@ Four crates are published to crates.io: `xynolog`, `xynolog-http-transport`, `xy
 
 ## The Python projects
 
-In sdk, `python/sdk` is one distribution, `xynolog`: the client, its transport over a gateway, sign-in, and telemetry with no exporter, which Rust keeps in four crates. It depends on `httpx`, `pydantic` and `opentelemetry-api`, and on nothing else of Xynolog's. What it holds of `protocol/specs/` is generated, committed and held by drift gates.
+In sdk, `python/sdk` is one distribution, `xynolog`: the client, its transport over a gateway, sign-in, and telemetry with no exporter, which Rust keeps in four crates. It depends on `httpx`, `pydantic` and `opentelemetry-api`, and on nothing else of Xynolog's. What it holds of `protocol/definitions/` is generated, committed and held by drift gates.
 
 In images, `shared/python/inference` is `xynolog-inference`: the model providers a Python service asks, behind one interface. It depends on `xynolog`, and each provider's own library is an extra of it, required by nothing.
 
@@ -121,7 +121,7 @@ In images, `shared/python/service` is `xynolog-service`: what every Python servi
 
 ## The Go modules
 
-The Go SDK is one module, `github.com/xynolog/sdk/go`, in [sdk's `go/`](https://github.com/xynolog/sdk/blob/main/go/README.md), package `xynolog`: the client, its transport over a gateway, sign-in, the state units (package `state`) and the doubles a test is built on (package `xynologtest`). It depends on `oapi-codegen`'s runtime, `google/uuid`, the OpenTelemetry API and `golang.org/x/text`, and on nothing else of Xynolog's. What it holds of `protocol/specs/` is generated, committed and held by drift gates. It is published by a tag of sdk named `go/v<version>`.
+The Go SDK is one module, `github.com/xynolog/sdk/go`, in [sdk's `go/`](https://github.com/xynolog/sdk/blob/main/go/README.md), package `xynolog`: the client, its transport over a gateway, sign-in, the state units (package `state`) and the doubles a test is built on (package `xynologtest`). It depends on `oapi-codegen`'s runtime, `google/uuid`, the OpenTelemetry API and `golang.org/x/text`, and on nothing else of Xynolog's. What it holds of `protocol/definitions/` is generated, committed and held by drift gates. It is published by a tag of sdk named `go/v<version>`.
 
 `go/conformance` is a module of its own, `github.com/xynolog/sdk/go/conformance`: the three programs the conformance suite drives Go's SDK through (wire, live and worker), and the only Go code that takes an OpenTelemetry exporter.
 
@@ -162,7 +162,7 @@ driver serves the wire, live, and worker conformance suites.
 
 3. **Layered dependencies.** A package depends only on packages in lower layers. No circular dependencies.
 
-4. **The spec is the boundary between languages.** No package of one language depends on a package of another: not a crate, an npm package, a Python project, a Go module or the Gradle build. What they agree on is in `protocol/specs/`, and each side generates its types from it.
+4. **The spec is the boundary between languages.** No package of one language depends on a package of another: not a crate, an npm package, a Python project, a Go module or the Gradle build. What they agree on is in `protocol/definitions/`, and each side generates its types from it.
 
 5. **Platform independence.** The npm packages work in both a browser and Node.js. Where one has a Node-only part it is a subpath of its own (`@xynolog/observability/node`).
 

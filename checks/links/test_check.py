@@ -95,6 +95,22 @@ class Resolution(unittest.TestCase):
         c = checker(docs, {"protocol": {"specs/a.json": "{}"}, "sdk": {"go/api/types.go": ""}})
         self.assertEqual([why for _, _, why in c.check()], ["names protocol/gone.json, which xynolog/protocol does not have"])
 
+    def test_a_link_into_definitions_resolves_where_protocol_prints_no_json(self):
+        docs = {"x.md": "[t](https://github.com/xynolog/protocol/blob/main/definitions/tables/client/timing.ml)\n`protocol/definitions/tables/client/timing.ml`\n"}
+        c = checker(docs, {"protocol": {"definitions/tables/client/timing.ml": "", "specs/README.md": ""}})
+        self.assertEqual(c.check(), [])
+
+    def test_a_link_to_a_printed_file_fails_once_the_file_is_gone(self):
+        docs = {"x.md": "[t](https://github.com/xynolog/protocol/blob/main/specs/src/client/timing.json)\n`protocol/specs/src/client/timing.json`\n"}
+        c = checker(docs, {"protocol": {"definitions/tables/client/timing.ml": "", "specs/README.md": ""}})
+        self.assertEqual(
+            [(line, why) for _, line, why in c.check()],
+            [
+                (1, "names specs/src/client/timing.json, which xynolog/protocol does not have"),
+                (2, "names protocol/specs/src/client/timing.json, which xynolog/protocol does not have"),
+            ],
+        )
+
     def test_a_script_and_a_target_must_exist(self):
         c = checker({"x.md": "`npm run gone` `npm run there` `make gone` `make there`\n"}, scripts={"there"}, targets={"there"})
         self.assertEqual(

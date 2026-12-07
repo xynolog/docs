@@ -189,7 +189,7 @@ for (const ann of annotations) {
 The other SDKs have the same readers (Rust's `xynolog::annotations`, Python's `xynolog.annotations`,
 the Go package `annotations`, Kotlin's `xynolog.annotations`, C#'s `Xynolog.Annotations`,
 Swift's `Xynolog` module and Haskell's `Xynolog.Annotations`), and one
-table, [`reader-cases.json`](https://github.com/xynolog/protocol/blob/main/specs/src/annotations/reader-cases.json), holds them all to
+table, [`reader_cases.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/annotations/reader_cases.ml), holds them all to
 the same answer for the same annotation.
 
 Live subscriptions are how you get real-time updates: **freshness follows observation** —
@@ -431,8 +431,8 @@ tolerance for a misquote; a span found another way is built the same.
 The other SDKs have the same three (Rust's `xynolog::annotations`, Python's `xynolog.annotations`,
 the Go package `annotations`, Kotlin's `xynolog.annotations`, C#'s `Xynolog.Annotations`,
 Swift's `Xynolog` module and Haskell's `Xynolog.Annotations`), and two
-tables, [`reconcile-cases.json`](https://github.com/xynolog/protocol/blob/main/specs/src/annotations/reconcile-cases.json) and
-[`builder-cases.json`](https://github.com/xynolog/protocol/blob/main/specs/src/annotations/builder-cases.json), hold them all to
+tables, [`reconcile_cases.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/annotations/reconcile_cases.ml) and
+[`builder_cases.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/annotations/builder_cases.ml), hold them all to
 the same answer.
 
 ## 10. Find link candidates (semantic search)

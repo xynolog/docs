@@ -216,7 +216,7 @@ delegates a `mark` job and follows it, `mark.cancelPending()` drops the annotati
 being composed, and `mark.dismissProgress()` clears an ended job's display.
 
 A delegated job that says nothing for `delegateSilenceMs` (three minutes, in
-[`protocol/specs/src/client/timing.json`](https://github.com/xynolog/protocol/blob/main/specs/src/client/timing.json)) is
+[`protocol/definitions/tables/client/timing.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/client/timing.ml)) is
 reported on the local channel `mark:delegate-timeout`. The signal ends nothing:
 the job goes on, the state unit keeps following it, and
 `delegatingMotivation$` stays set until the job ends. A frame on the job's
