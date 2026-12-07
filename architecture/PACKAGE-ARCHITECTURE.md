@@ -129,14 +129,14 @@ The launcher is the module `github.com/xynolog/cli`, in [cli](https://github.com
 
 ## The Gradle build
 
-In sdk, `kotlin/sdk` is the Kotlin SDK, one artifact for Kotlin and Java programs, package `xynolog` and those beneath it: the client, its transport over a gateway (`xynolog.http`), sign-in, the state units (`xynolog.state`), a worker's claims (`xynolog.jobs`) and the doubles a test is built on (`xynolog.testing`). It depends on `kotlinx.coroutines`, `kotlinx.serialization` and the OpenTelemetry API, and on nothing else of Xynolog's. What it holds of `protocol/specs/` its own build generates from `protocol/specs/src` before every compile, and nothing generated is committed. It is published nowhere yet.
+In sdk, `kotlin/sdk` is the Kotlin SDK, one artifact for Kotlin and Java programs, package `xynolog` and those beneath it: the client, its transport over a gateway (`xynolog.http`), sign-in, the state units (`xynolog.state`), a worker's claims (`xynolog.jobs`) and the doubles a test is built on (`xynolog.testing`). It depends on `kotlinx.coroutines`, `kotlinx.serialization` and the OpenTelemetry API, and on nothing else of Xynolog's. What it holds of `protocol/specs/` its own build generates from the JSON there before every compile, and nothing generated is committed. It is published nowhere yet.
 
 Its `conformance` source set is the three programs the conformance suite drives the Kotlin SDK through (wire, live and worker), and the only Kotlin that takes an OpenTelemetry exporter.
 
 In sdk, `swift/sdk` is the Swift SDK for Apple apps and Linux services.
 The `Xynolog` library includes the client and its HTTP transport, live queries,
 sign-in and the registry, state units, and worker claims. The SwiftPM build
-plugin generates its wire models and tables from `protocol/specs/src`.
+plugin generates its wire models and tables from the JSON in `protocol/specs/`.
 `XynologTesting` is a separate product with scripted transports and sessions,
 shared storage, and fault and delivery assertions. The instrumented Linux
 driver serves the wire, live, and worker conformance suites.
