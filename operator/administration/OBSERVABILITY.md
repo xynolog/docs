@@ -14,13 +14,13 @@ The transport contract is the single instrumentation layer. Every bus
 emit, content put/get, and worker job
 becomes a span. Trace context propagates over HTTP `traceparent`
 headers and, on a frame relayed over SSE, the payload field the bus
-registry names (`trace` in [`protocol/specs/src/bus/registry.json`](https://github.com/xynolog/protocol/blob/main/specs/src/bus/registry.json)).
+registry names (`trace` in [`protocol/definitions/tables/bus/registry.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/bus/registry.ml)).
 
 The spans are in the tables below, by who exports them. What the Rust services, the
 Worker service, the Weaver, the Smelter and the Librarian export is specified, with kinds and attributes, in
-[`protocol/specs/src/service-telemetry/telemetry.json`](https://github.com/xynolog/protocol/blob/main/specs/src/service-telemetry/telemetry.json),
+[`protocol/definitions/tables/service_telemetry/telemetry.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/service_telemetry/telemetry.ml),
 and what an SDK's transports export, in any language, in
-[`protocol/specs/src/sdk-telemetry/telemetry.json`](https://github.com/xynolog/protocol/blob/main/specs/src/sdk-telemetry/telemetry.json),
+[`protocol/definitions/tables/sdk_telemetry/telemetry.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/sdk_telemetry/telemetry.ml),
 which also has the count of emits a client sends. Each service's conformance suite holds it
 to its rows in both directions, and the SDK suite holds each SDK to the SDK table.
 
@@ -101,7 +101,7 @@ job:yield                                       [the Worker service]
 
 The standard OpenTelemetry variables, set in each service's environment. The launcher sets the endpoint for every service it starts; on your own platform, set it in each container's environment.
 The Rust services — the gateway, the dispatcher and the Archivist — read the ones their
-environment table lists ([`variables.json`](https://github.com/xynolog/protocol/blob/main/specs/src/service-environment/variables.json))
+environment table lists ([`variables.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/service_environment/variables.ml))
 and configure their SDK from them. The Worker service reads the ones
 [WORKER-SERVICE.md](https://github.com/xynolog/protocol/blob/main/contract/WORKER-SERVICE.md#environment) lists, the Weaver the ones
 [WEAVER.md](https://github.com/xynolog/protocol/blob/main/contract/WEAVER.md#environment) lists, the Smelter the ones
@@ -264,7 +264,7 @@ the jobs the worker concluded there among them.
   traces in the APM UI. A line shows the frame's payload, less the value
   of a member whose name is one a credential goes by (`token`, `password`,
   `apiKey` and the rest of a
-  [short list](https://github.com/xynolog/protocol/blob/main/specs/src/bus/log-cases.json)), which is written
+  [short list](https://github.com/xynolog/protocol/blob/main/definitions/tables/bus/log_cases.ml)), which is written
   as `[withheld]`.
 - **OTel spans + metrics** (this doc) — distributed tracing and
   metrics over OTLP. Targets a collector + APM gateway.
@@ -293,7 +293,7 @@ its own process.
 
 The gateway, the dispatcher and the Archivist are Rust and export their own metrics,
 specified with their instruments, attributes and attribute values in
-[`protocol/specs/src/service-telemetry/telemetry.json`](https://github.com/xynolog/protocol/blob/main/specs/src/service-telemetry/telemetry.json):
+[`protocol/definitions/tables/service_telemetry/telemetry.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/service_telemetry/telemetry.ml):
 the `xynolog.process.*` and `xynolog.runtime.*` instruments of the rows above, and the rows
 below. **When** is that table's word for when a series is there: `export`, whenever the
 service exports at all; `traffic`, from the first thing of its kind the service has to count.
@@ -312,7 +312,7 @@ The gateway:
 | `xynolog.bus.correlation.size` | gauge          | `correlation.kind` (`claims`/`claims_max`)              | export  | Outstanding request claims, and the cap on them |
 
 The emits a client sent are a count of their own, `xynolog.bus.sent`, a row of
-[`protocol/specs/src/sdk-telemetry/telemetry.json`](https://github.com/xynolog/protocol/blob/main/specs/src/sdk-telemetry/telemetry.json);
+[`protocol/definitions/tables/sdk_telemetry/telemetry.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/sdk_telemetry/telemetry.ml);
 `xynolog.bus.emit` is the gateway's count of the emits it accepted.
 
 The dispatcher:

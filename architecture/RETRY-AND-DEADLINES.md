@@ -15,7 +15,7 @@ The two are one contract: a retry that outlives its caller's deadline stops when
 fires, rather than being abandoned mid-flight.
 
 `retryWithBackoff` is each SDK's, spelled as its language spells it. The `retry` module of
-[`protocol/specs/src/client/surface.json`](https://github.com/xynolog/protocol/blob/main/specs/src/client/surface.json) says
+[`protocol/definitions/tables/client/surface.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/client/surface.ml) says
 where each SDK keeps it, and which SDK has yet to.
 
 ## The policies
@@ -25,12 +25,12 @@ peers that answer differently.
 
 | policy | who waits | for what | budget |
 |---|---|---|---|
-| `emitRetry`, in [`protocol/specs/src/client/timing.json`](https://github.com/xynolog/protocol/blob/main/specs/src/client/timing.json) | every SDK, for each emit | the **gateway** to accept one `/bus/emit` | the one `timing.json` states, once per credential: a renewed credential starts a fresh one |
+| `emitRetry`, in [`protocol/definitions/tables/client/timing.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/client/timing.ml) | every SDK, for each emit | the **gateway** to accept one `/bus/emit` | the one `timing.ml` states, once per credential: a renewed credential starts a fresh one |
 | the catalog reader's, in images' `shared/python/service/src/xynolog_service/catalog.py` | weaver, smelter | the **archivist** to subscribe | 17 × 1s→30s ≈ 361s |
 | `EMBEDDING_PROVIDER_RETRY`, in images' `shared/python/vectors/src/xynolog_vectors/_retry.py` | librarian, smelter | the **embedding provider** to serve a model | 12 × 1s→15s ≈ 120s |
 
 Budgets above are the delays alone. Each attempt is separately bounded — by
-`EMBED_ROUND_TRIP_SECONDS` (15s) for the provider, and by `timing.json`'s `emitTimeoutMs` for an
+`EMBED_ROUND_TRIP_SECONDS` (15s) for the provider, and by `timing.ml`'s `emitTimeoutMs` for an
 emit and `busRequestTimeoutMs` for a bus request — so a wall-clock ceiling is delays plus
 attempts × that bound, and the embedding provider's worst case is ~300s. Without a per-attempt
 bound an attempt count means nothing: a `fetch` with no signal can sit in TCP retransmit for
@@ -67,7 +67,7 @@ a bus refusal both answer no for different reasons.
 | `_not_ready` | the model is not pulled, **or** the provider is not listening | `xynolog_vectors` (`_dimensions.py`) |
 
 What counts as worth another attempt is the same in every language: the rules are
-[`protocol/specs/src/retry/cases.json`](https://github.com/xynolog/protocol/blob/main/specs/src/retry/cases.json), and each implementation runs
+[`protocol/definitions/tables/retry/cases.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/retry/cases.ml), and each implementation runs
 them.
 
 `_not_ready` is the one composition, and it is deliberate: at boot both failures are the same
@@ -135,7 +135,7 @@ the package that owns the question, and that placement is load-bearing: an embed
 borrowed a budget sized for *until the gateway starts listening* would expire waiting for a
 model download and kill the services that embed on every first boot. No SDK hand-writes a
 budget. `emitRetry` and `refreshRetry` are client timing, and every SDK takes them from
-[`protocol/specs/src/client/timing.json`](https://github.com/xynolog/protocol/blob/main/specs/src/client/timing.json).
+[`protocol/definitions/tables/client/timing.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/client/timing.ml).
 
 ## See also
 

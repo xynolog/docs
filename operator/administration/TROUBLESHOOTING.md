@@ -177,7 +177,7 @@ Qdrant answers `401` to a request that carries no key, or one that is neither it
   ```
 
   A knowledge base's own Qdrant restarts with its stack, so a `xynolog stop` and `xynolog start` there is enough.
-- **Somebody else's Qdrant.** Its tokens are its operator's. A `403` means the token is not signed with that Qdrant's key, or does not claim what [`token-cases.json`](https://github.com/xynolog/protocol/blob/main/specs/src/vectors/token-cases.json) states for the service.
+- **Somebody else's Qdrant.** Its tokens are its operator's. A `403` means the token is not signed with that Qdrant's key, or does not claim what [`token_cases.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/vectors/token_cases.ml) states for the service.
 
 ```bash
 xynolog logs --service smelter | grep -iE "qdrant|401|403"

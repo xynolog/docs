@@ -42,7 +42,7 @@ function App() {
 }
 ```
 
-`locale` is a `LocaleCode` from `@xynolog/core`: the code of one of the languages `protocol/specs/src/locales/registry.json` names. The list is not restated here.
+`locale` is a `LocaleCode` from `@xynolog/core`: the code of one of the languages `protocol/definitions/tables/locales/registry.ml` names. The list is not restated here.
 
 ### 2. Custom Translation Implementation
 
@@ -475,7 +475,7 @@ The library loads every built-in locale with a dynamic import:
 
 To add support for another locale:
 
-1. Add the language's row to `protocol/definitions/tables/locales/registry.ml`, from which protocol's `make generate` prints `protocol/specs/src/locales/registry.json`; `@xynolog/core` generates `LOCALE_CODES` from the registry
+1. Add the language's row to `protocol/definitions/tables/locales/registry.ml`, from which protocol's `make generate` prints the registry; `@xynolog/core` generates `LOCALE_CODES` from the registry
 2. Add the translation file, `translations/<code>.json`, with every namespace and key
 3. `translations-census.test.ts` fails until every language the registry names has a file, and no file exists for a language it does not name
 4. The locale will be dynamically loaded when used

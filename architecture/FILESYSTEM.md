@@ -84,7 +84,7 @@ the last event applied. It is derived from the event log and can be rebuilt at a
 
 None of it is on this filesystem. The job queue is the dispatcher's, and it keeps job state in the
 broker — a durable stream for delivery and lease, a key-value bucket for each job's record — in the
-layout [protocol/specs/src/jobs/storage.json](https://github.com/xynolog/protocol/blob/main/specs/src/jobs/storage.json) states. See
+layout [protocol/definitions/tables/jobs/storage.ml](https://github.com/xynolog/protocol/blob/main/definitions/tables/jobs/storage.ml) states. See
 [protocol/contract/JOBS.md](https://github.com/xynolog/protocol/blob/main/contract/JOBS.md).
 
 ## Who reaches these paths
