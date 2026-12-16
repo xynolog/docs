@@ -50,9 +50,13 @@ a thumbnail and a preview, each with its own location. Read it with
 Events are append-only JSONL files, one line per event:
 
 ```jsonl
-{"event":{"id":"evt-123","type":"yield:created",...},"metadata":{...}}
-{"event":{"id":"evt-124","type":"mark:added",...},"metadata":{...}}
+{"type":"yield:created","resourceId":"75ca…","userId":"did:web:…","version":1,"payload":{…},"id":"cc61…","timestamp":"…","metadata":{"sequenceNumber":1}}
+{"type":"mark:added","resourceId":"75ca…","userId":"did:web:…","version":1,"payload":{"annotation":{…}},"id":"b1b4…","timestamp":"…","metadata":{"sequenceNumber":2}}
 ```
+
+The log is the history; a resource's current state is its stream replayed by the rules in
+[How each event changes the views](https://github.com/xynolog/protocol/blob/main/contract/ARCHIVIST.md#how-each-event-changes-the-views).
+Any program can apply them, with no Xynolog running.
 
 Each resource's events sit in one of 65,536 shards, chosen by a hash of the resource id and laid
 out as a two-level path (`ab/cd/`). A file rotates at 10,000 events.

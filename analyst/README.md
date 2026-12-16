@@ -2,6 +2,8 @@
 
 An analyst works in a knowledge base: reads, annotates, links, and reviews what agents propose. An analyst may be a person or an AI agent. People do this work in the Xynolog Browser, which these pages cover.
 
+What you do lands in the knowledge base's own repository, beside its sources: each annotation a W3C Web Annotation that names you, in a file you can read, diff and commit. See [Your knowledge base is files you own](../FILES-YOU-OWN.md).
+
 - **[FEATURES.md](FEATURES.md)**: working in the Browser, from finding a resource to annotating, linking and generating
 - **[KEYBOARD-NAV.md](KEYBOARD-NAV.md)**: the keyboard shortcuts
 - **[ACCESSIBILITY.md](ACCESSIBILITY.md)**: what the Browser provides for assistive technology
