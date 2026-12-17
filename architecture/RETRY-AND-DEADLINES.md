@@ -26,11 +26,11 @@ peers that answer differently.
 | policy | who waits | for what | budget |
 |---|---|---|---|
 | `emitRetry`, in [`protocol/definitions/tables/client/timing.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/client/timing.ml) | every SDK, for each emit | the **gateway** to accept one `/bus/emit` | the one `timing.ml` states, once per credential: a renewed credential starts a fresh one |
-| the catalog reader's, in images' `shared/python/service/src/xynolog_service/catalog.py` | weaver, smelter | the **archivist** to subscribe | 17 × 1s→30s ≈ 361s |
-| `EMBEDDING_PROVIDER_RETRY`, in images' `shared/python/vectors/src/xynolog_vectors/_retry.py` | librarian, smelter | the **embedding provider** to serve a model | 12 × 1s→15s ≈ 120s |
+| the catalog reader's, in images' `shared/python/service/src/xynolog_service/catalog.py` and images' `packages/rust/service/src/catalog.rs` | weaver, smelter | the **archivist** to subscribe | 17 × 1s→30s ≈ 361s |
+| a start's, in images' `packages/rust/vectors/src/embedding.rs`, as many attempts as `startAgain` in [`protocol/definitions/tables/embedding/requests.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/embedding/requests.ml) | smelter | the **embedding provider** to serve a model | 12 × 1s→15s ≈ 120s |
 
 Budgets above are the delays alone. Each attempt is separately bounded — by
-`EMBED_ROUND_TRIP_SECONDS` (15s) for the provider, and by `timing.ml`'s `emitTimeoutMs` for an
+`requestSeconds` in `requests.ml` (15s) for the provider, and by `timing.ml`'s `emitTimeoutMs` for an
 emit and `busRequestTimeoutMs` for a bus request — so a wall-clock ceiling is delays plus
 attempts × that bound, and the embedding provider's worst case is ~300s. Without a per-attempt
 bound an attempt count means nothing: a `fetch` with no signal can sit in TCP retransmit for

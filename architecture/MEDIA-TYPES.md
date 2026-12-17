@@ -133,7 +133,7 @@ work:
 
 So they are separate surfaces, and a call site cannot mistake one for the other:
 decoding is every SDK's (`decodeRepresentation` in `@xynolog/core`); deriving is
-the Smelter's alone ([images/smelter](https://github.com/xynolog/images/tree/main/smelter), `extraction.py`), and
+the Smelter's alone ([images/smelter](https://github.com/xynolog/images/tree/main/smelter), `extraction/src/extraction.rs`), and
 it stores what it derives.
 
 **Whether a type's text comes with places on a page is derived from this field**,

@@ -190,16 +190,16 @@ bytes, hence the checksum, which the Smelter reads as a content change.
 | Concern | Location |
 |---|---|
 | `AnchoredText`, `locate`, `textUnder`, the threshold | `@xynolog/core` — `pdf-anchoring.ts` |
-| Producing a map (text layer, OCR, tables, forms) | `images/smelter` — `extraction.py`, over `pdfium.py` and `tesseract.py` |
-| Storing one | `images/smelter` — `anchored_text_store.py`, over the Archivist's `PUT /resources/{id}/anchored-text`; `images/archivist` — `record/src/anchored_text.rs` |
-| Publishing at ingest | `images/smelter` — `smelter.py` |
+| Producing a map (text layer, OCR, tables, forms) | `images/smelter` — `extraction/src/extraction.rs`, over `pdfium/src/lib.rs` and `tesseract/src/lib.rs` |
+| Storing one | `images/smelter` — `follow/src/anchored.rs`, over the Archivist's `PUT /resources/{id}/anchored-text`; `images/archivist` — `record/src/anchored_text.rs` |
+| Publishing at ingest | `images/smelter` — `follow/src/smelter.rs` |
 | Serving one, with the barrier | `images/archivist` — `src/anchored.rs` |
 | Detection's geometry tail | `@xynolog/core` — `annotationOfSpan`, in `annotation-builders.ts` |
 | Holding the text for a viewer, and asking again | `@xynolog/react-ui` — `hooks/useAnchoredText.ts` |
 | The PDF canvas | `@xynolog/react-ui` — `PdfAnnotationCanvas.tsx` |
 | The image canvas | `@xynolog/react-ui` — `SvgDrawingCanvas.tsx` |
 
-`@xynolog/core` holds what *reasons over* a map; the Smelter, a Python service
+`@xynolog/core` holds what *reasons over* a map; the Smelter, a Rust service
 ([images/smelter](https://github.com/xynolog/images/tree/main/smelter)), holds what *produces* one. The split is
 not cosmetic: the browser needs `textUnder` at drag time, and producing a map
 takes PDFium, the `tesseract` program and a directory to write.

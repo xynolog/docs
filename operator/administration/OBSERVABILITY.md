@@ -17,7 +17,7 @@ headers and, on a frame relayed over SSE, the payload field the bus
 registry names (`trace` in [`protocol/definitions/tables/bus/registry.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/bus/registry.ml)).
 
 The spans are in the tables below, by who exports them. What the Rust services, the
-Worker service, the Weaver, the Smelter and the Librarian export is specified, with kinds and attributes, in
+Worker service, the Weaver and the Librarian export is specified, with kinds and attributes, in
 [`protocol/definitions/tables/service_telemetry/telemetry.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/service_telemetry/telemetry.ml),
 and what an SDK's transports export, in any language, in
 [`protocol/definitions/tables/sdk_telemetry/telemetry.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/sdk_telemetry/telemetry.ml),
@@ -100,12 +100,11 @@ job:yield                                       [the Worker service]
 ### The services
 
 The standard OpenTelemetry variables, set in each service's environment. The launcher sets the endpoint for every service it starts; on your own platform, set it in each container's environment.
-The Rust services — the gateway, the dispatcher and the Archivist — read the ones their
+The Rust services — the gateway, the dispatcher, the Archivist and the Smelter — read the ones their
 environment table lists ([`variables.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/service_environment/variables.ml))
 and configure their SDK from them. The Worker service reads the ones
 [WORKER-SERVICE.md](https://github.com/xynolog/protocol/blob/main/contract/WORKER-SERVICE.md#environment) lists, the Weaver the ones
-[WEAVER.md](https://github.com/xynolog/protocol/blob/main/contract/WEAVER.md#environment) lists, the Smelter the ones
-[SMELTER.md](https://github.com/xynolog/protocol/blob/main/contract/SMELTER.md#environment) lists, and the Librarian the ones
+[WEAVER.md](https://github.com/xynolog/protocol/blob/main/contract/WEAVER.md#environment) lists, and the Librarian the ones
 [LIBRARIAN.md](https://github.com/xynolog/protocol/blob/main/contract/LIBRARIAN.md#environment) lists. Every service reads these four:
 
 | Variable                          | Default                                | Purpose                            |
@@ -291,7 +290,7 @@ its own process.
 | `xynolog.runtime.event_loop.lag` | gauge        | `lag.stat` (`mean`/`p99`/`max`)                     | Every service — event-loop delay over the last export interval, in ms: time the process could serve nothing |
 | `xynolog.runtime.heap`       | gauge            | `heap.stat` (`used`/`total`/`limit`/`rss`)              | Every service — process memory in bytes |
 
-The gateway, the dispatcher and the Archivist are Rust and export their own metrics,
+The gateway, the dispatcher, the Archivist and the Smelter are Rust and export their own metrics,
 specified with their instruments, attributes and attribute values in
 [`protocol/definitions/tables/service_telemetry/telemetry.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/service_telemetry/telemetry.ml):
 the `xynolog.process.*` and `xynolog.runtime.*` instruments of the rows above, and the rows
@@ -329,6 +328,16 @@ The Archivist:
 | `xynolog.git.duration`       | histogram        | `git.command` (`add`/`rm`/`rev-parse`)                  | traffic | How long each git command the staging driver ran took, in milliseconds, the failing ones too |
 | `xynolog.git.staging.failures` | counter        | `reason` (`index-lock`/`other`)                         | traffic | Staging degradations: changes recorded and not staged, by why |
 
+The Smelter:
+
+| Metric                       | Type             | Attributes                                              | When    | What it is                                    |
+|------------------------------|------------------|---------------------------------------------------------|---------|-----------------------------------------------|
+| `xynolog.vector.index.size`  | gauge            | (none)                                                  | export  | Points the vector index holds, of resources and of annotations together. The Smelter counts them once in each export interval; while the index does not answer the count, the series has no point |
+
+The rest is what its health says, of itself alone: the state of its stream of the record and
+how many times that stream has dropped, how many events it has applied, could not apply and
+has waiting, how its reconcile ended, and what its index is made by.
+
 The Worker service is Python and exports its own too, specified in the same table: the
 `xynolog.process.*` and `xynolog.runtime.*` instruments of the rows above, the three
 `xynolog.inference.*` rows for the generations it asks of its providers, and these:
@@ -352,17 +361,6 @@ The Weaver is Python too. It exports the `xynolog.process.*` and `xynolog.runtim
 instruments as the Worker service does, with the same three readings of its memory, and no
 metric of its own. How many events it could not apply and how its two boot passes ended are
 what its health says.
-
-The Smelter is Python too. It exports the `xynolog.process.*` and `xynolog.runtime.*`
-instruments as the Worker service does, with the same three readings of its memory, and this:
-
-| Metric                       | Type             | Attributes                                              | When    | What it is                                    |
-|------------------------------|------------------|---------------------------------------------------------|---------|-----------------------------------------------|
-| `xynolog.vector.index.size`  | gauge            | (none)                                                  | export  | Points the vector index holds, of resources and of annotations together. The Smelter counts them once in each export interval; while the index does not answer the count, the series has no point |
-
-The rest is what its health says, of itself alone: the state of its stream of the record and
-how many times that stream has dropped, how many events it has applied, could not apply and
-has waiting, how its reconcile ended, and what its index is made by.
 
 The Librarian is Python too. It exports the `xynolog.process.*` and `xynolog.runtime.*`
 instruments as the Worker service does, with the same three readings of its memory, the three
@@ -388,7 +386,7 @@ metric snapshots also print to the service's output at each export interval.
 
 Every log line a service writes is tagged with `trace_id` and `span_id`
 when an active span exists: the Rust services — the gateway, the
-dispatcher and the Archivist — and the Worker service, the Weaver, the Smelter and the
+dispatcher, the Archivist and the Smelter — and the Worker service, the Weaver and the
 Librarian, each by its logger. Log queries in CloudWatch / Loki / Datadog
 can be filtered by `trace_id` and joined with the trace UI.
 
