@@ -1,5 +1,7 @@
 # Xynolog documentation
 
+**One protocol for knowledge work: any app, any worker, any host, over a record you own.**
+
 Xynolog is a portable knowledge layer: knowledge bases that people and AI agents build together,
 served by a self-hostable stack. Applications in nine languages plug into it. Three things shape
 it:
