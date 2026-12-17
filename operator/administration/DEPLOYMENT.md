@@ -123,7 +123,7 @@ The launcher runs Neo4j, Qdrant, Keycloak and NATS, with Ollama or Anthropic for
 
 Nothing in a stack has to run on infrastructure you do not control, which is what on-premises and sovereign AI deployments need:
 
-- **The record is files.** A knowledge base is a git working tree: content at its own paths and an event log of JSON lines. It lives on storage you choose, and it is readable without Xynolog.
+- **The record is files.** A knowledge base is a git working tree: content at its own paths and an event log of JSON lines. It lives on storage you choose, and it is [readable without Xynolog](../../FILES-YOU-OWN.md#reading-it-with-no-xynolog-running).
 - **Models can be local.** With Ollama serving inference and embeddings, no document, annotation or prompt is sent to a model API outside the stack. A remote API such as Anthropic's is a choice an Inference document makes, per actor and per job.
 - **Identity is yours.** People and services sign in at the issuer you name, and Xynolog keeps no accounts of its own.
 - **Telemetry goes where you send it**, or nowhere.

@@ -1,0 +1,130 @@
+# Your knowledge base is files you own
+
+A knowledge base is a git repository. Your sources sit in it at the paths you choose, in their
+own formats. Every change that anyone, person or agent, makes to it is a line of JSON in
+`.xynolog/events/`, in the same repository: every resource added, every annotation, link and tag,
+every entity type, every generated document, and who did each and when.
+
+Xynolog's services read and write those files, and the graph, the vector index and the views they
+keep are rebuilt from them.
+
+## What you keep
+
+- **Your sources, where they are.** Each resource's bytes are a file in the repository, and Xynolog
+  reads it in place. Nothing is copied into a store of Xynolog's own.
+- **The record.** The event log is append-only JSON lines under `.xynolog/events/`: a stream for
+  each resource, and one for the knowledge base itself. Each event names who sent it, by a
+  `did:web` identifier, and when. An annotation is a
+  [W3C Web Annotation](https://www.w3.org/TR/annotation-model/) in JSON-LD, anchored to the
+  passage it is about by W3C selectors.
+- **The history.** The record is in the working tree, for you to commit with your sources, and a
+  knowledge base that syncs git has the Archivist stage each file it writes. `git log`,
+  `git diff`, `git blame`, branches and clones all work on it. A
+  clone of the repository is the whole knowledge base, with everything that ever happened in it.
+- **The identity.** A knowledge base's `did:web` domain is fixed when it is created and stamped
+  into every event, so the record reads the same on every machine that serves it.
+
+The graph, the vector index, the per-resource views and the anchored text are derived. Each has
+one owner that rebuilds it from the record
+([Rebuilding what is derived](architecture/FILESYSTEM.md#rebuilding-what-is-derived)), and none of
+them is in the repository. Backing up the repository backs up the knowledge base
+([Backup and Restore](operator/administration/BACKUP.md)).
+
+## What a line of the record says
+
+Each line is one event: its `type`, the `resourceId` of the stream it belongs to, the `userId` of
+whoever sent it, a `timestamp`, and a `payload`. A `mark:added` event's payload is the annotation
+itself:
+
+```json
+{
+  "type": "mark:added",
+  "resourceId": "75cac8fed07641da9a9423a65108a2ce",
+  "userId": "did:web:example.org:test-kb:users:ada",
+  "version": 1,
+  "payload": {
+    "annotation": {
+      "@context": "http://www.w3.org/ns/anno.jsonld",
+      "type": "Annotation",
+      "id": "5d22fa304e124d99864e3812c5fccbff",
+      "motivation": "linking",
+      "target": {
+        "source": "75cac8fed07641da9a9423a65108a2ce",
+        "selector": [
+          { "type": "TextPositionSelector", "start": 29, "end": 35 },
+          { "type": "TextQuoteSelector", "exact": "record" }
+        ]
+      },
+      "created": "2026-10-06T00:22:25.698Z",
+      "modified": "2026-10-06T00:22:25.698Z",
+      "creator": { "@type": "Person", "@id": "did:web:example.org:test-kb:users:ada" },
+      "wasAttributedTo": [{ "@type": "Person", "@id": "did:web:example.org:test-kb:users:ada" }]
+    }
+  },
+  "id": "b1b47f39-b704-4e62-b1ed-197dceed2826",
+  "timestamp": "2026-10-06T00:22:25.698Z",
+  "metadata": { "sequenceNumber": 2 }
+}
+```
+
+The annotation's `target.source` is the resource the stream belongs to. The stream's first event,
+`yield:created` or `yield:cloned`, names that resource's file as its `storageUri`, `file://` and
+its path in the repository, and a `yield:moved` names each later path as its `toUri`.
+
+Protocol's conformance suite keeps
+[a small knowledge base](https://github.com/xynolog/protocol/tree/main/conformance/ocaml/archivist/fixtures/typescript-tree/kb)
+whose whole record can be read on GitHub. The Archivist's specification states the log's layout in
+full: [The event log](https://github.com/xynolog/protocol/blob/main/contract/ARCHIVIST.md#the-event-log).
+
+## Reading it with no Xynolog running
+
+The record needs nothing but a JSON reader. Each recipe runs from the knowledge base's root
+with [`jq`](https://jqlang.org/), and names a path and a resource of the small knowledge base
+above, so each runs as written in a clone of it.
+
+Which resource is, or has been, at a path:
+
+```sh
+find .xynolog/events -name '*.jsonl' -exec cat {} + |
+  jq -r --arg uri 'file://shared/copy.md' \
+    'select(.payload.storageUri == $uri or .payload.toUri == $uri) | .resourceId' |
+  sort -u
+```
+
+Every annotation added to a resource, with its motivation, the passage it quotes, who created it
+and the software that generated it:
+
+```sh
+cat .xynolog/events/*/*/75cac8fed07641da9a9423a65108a2ce/events-*.jsonl |
+  jq -c 'select(.type == "mark:added") | .payload.annotation |
+    { id, motivation,
+      quote: ([.target | objects | .selector | if type == "array" then .[] else . end
+               | select(.type? == "TextQuoteSelector") | .exact] | first),
+      creator: .creator["@id"],
+      generator: .generator["@id"] }'
+```
+
+Everyone who has written to the knowledge base, people and agents, with how many events each sent:
+
+```sh
+find .xynolog/events -name '*.jsonl' -exec cat {} + | jq -r .userId | sort | uniq -c | sort -rn
+```
+
+The log is the history. A resource's current state is its stream replayed by the rules in
+[How each event changes the views](https://github.com/xynolog/protocol/blob/main/contract/ARCHIVIST.md#how-each-event-changes-the-views),
+which any program can apply. The Archivist applies them as it starts, and keeps the result as one
+JSON view per resource in its state directory.
+
+## Writing to it
+
+Writes go through the SDK, and through everything built on it: the Browser, the desktop app and
+the launcher's verbs. Each reaches the knowledge base's Archivist. The Archivist checks each one against the record before appending it, and every derived
+store follows what it appends.
+
+## The same files, from one laptop to an organization
+
+The knowledge base you start on your own machine with `xynolog start` is the repository a hosted
+stack or your organization's platform serves, and its record moves with the repository. The stack
+that serves it is the same images wherever it runs, and each derived store rebuilds from the record on
+the new host. [Deploying Xynolog](operator/administration/DEPLOYMENT.md) covers the three ways to
+run a stack.
