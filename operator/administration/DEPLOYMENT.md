@@ -109,8 +109,8 @@ The technologies in a launcher-run stack are defaults. Inference, embedding, the
 | Role | Interface | Drivers in the code |
 |---|---|---|
 | Inference | `InferenceClient`, in `xynolog_inference` ([images' `shared/python/inference`](https://github.com/xynolog/images/tree/main/shared/python/inference)) | Anthropic, Google's Gemini, llama.cpp's server, Ollama, OpenAI, Together AI, vLLM |
-| Embedding | `EmbeddingProvider`, in `xynolog_vectors` ([images' `shared/python/vectors`](https://github.com/xynolog/images/tree/main/shared/python/vectors)), which the smelter embeds through and the librarian embeds a query through | Ollama, Voyage |
-| Vector store | `VectorStore`, in the same package: the smelter writes the index and the librarian searches it | Qdrant |
+| Embedding | `EmbeddingProvider`, in `xynolog-vectors` ([images' `packages/rust/vectors`](https://github.com/xynolog/images/tree/main/packages/rust/vectors)), which the smelter embeds through, and in `xynolog_vectors` ([images' `shared/python/vectors`](https://github.com/xynolog/images/tree/main/shared/python/vectors)), which the librarian embeds a query through | Ollama, Voyage |
+| Vector store | `VectorStore`, in `xynolog-vectors`, which the smelter writes the index through, and `VectorReader`, in `xynolog_vectors`, which the librarian searches it through | Qdrant |
 | Graph | `GraphDatabase`, in `xynolog_graph` ([images' `shared/python/graph`](https://github.com/xynolog/images/tree/main/shared/python/graph)): the weaver writes the graph and the librarian reads it | Neo4j, Neptune, JanusGraph, in-memory |
 | Identity | OpenID Connect | Any conforming issuer. Keycloak is the one the launcher runs |
 | Signal plane | `SignalPlane`, in the gateway | In-process, NATS |
