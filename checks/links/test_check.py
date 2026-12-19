@@ -95,6 +95,14 @@ class Resolution(unittest.TestCase):
         c = checker(docs, {"protocol": {"specs/a.json": "{}"}, "sdk": {"go/api/types.go": ""}})
         self.assertEqual([why for _, _, why in c.check()], ["names protocol/gone.json, which xynolog/protocol does not have"])
 
+    def test_a_code_span_path_is_a_repositorys_whichever_way_its_possessive_is_written(self):
+        docs = {"x.md": "sdk's `go/api`, sdk's `go/gone`, images' `worker/src`, [images' `worker/gone`](y.md), the services' `worker/gone`\n", "y.md": ""}
+        c = checker(docs, {"sdk": {"go/api/types.go": ""}, "images": {"worker/src/a.py": ""}})
+        self.assertEqual(
+            [why for _, _, why in c.check()],
+            ["names go/gone, which xynolog/sdk does not have", "names worker/gone, which xynolog/images does not have"],
+        )
+
     def test_a_link_into_definitions_resolves_where_protocol_prints_no_json(self):
         docs = {"x.md": "[t](https://github.com/xynolog/protocol/blob/main/definitions/tables/client/timing.ml)\n`protocol/definitions/tables/client/timing.ml`\n"}
         c = checker(docs, {"protocol": {"definitions/tables/client/timing.ml": "", "specs/README.md": ""}})

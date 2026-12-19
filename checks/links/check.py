@@ -16,7 +16,8 @@ reader cannot open fails to clone. Then:
 - every github.com/xynolog/<repo>/(blob|tree|raw)/<ref>/<path> URL resolves
   too, a code span's included;
 - a path in a code span that names a repository, by its first segment or as
-  "<repo>'s `path`", is a file or directory of that repository;
+  "<repo>'s `path`" (or, of images, "images' `path`"), is a file or directory
+  of that repository;
 - `npm run X` names a script of some package.json, and `make X` a target of
   some Makefile, of this checkout or a clone.
 
@@ -167,7 +168,7 @@ def slugs(text):
 REPO_URL = re.compile(rf"https?://github\.com/{OWNER}/([\w.-]+?)(?:\.git)?(?=[/#?)\s\"'`>\]<]|$)(/[^\s)\"'`>\]<|]*)?")
 FILE_URL = re.compile(r"/(blob|tree|raw)/([^/]+)/([^#?]*)(?:#(.*))?")
 PATH = re.compile(r"(?<![\w@./-])([\w.-]+(?:/[\w.*{},-]+)+)/?(?![\w@/-])")
-REPO_OF = re.compile(r"\b([\w.-]+)'s\s*$")
+REPO_OF = re.compile(r"\b([\w.-]+)(?:'s|(?<=s)')\s*$")
 COMMAND = re.compile(r"(?:^|&&|\|\||;|\|)\s*(?:\$\s+)?(make|npm run)((?:[ \t]+[^\s;&|#]+)*)")
 
 
