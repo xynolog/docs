@@ -103,7 +103,7 @@ graph BT
     class rhttp,rtel,rsdk,codegen published
 ```
 
-Four crates are published to crates.io: `xynolog`, `xynolog-http-transport`, `xynolog-telemetry` and `xynolog-codegen`. `xynolog-core`, `xynolog-observability` and `xynolog-http-service` are the services' own, and so are `xynolog-service`, what a service of a knowledge base does beside the Archivist; `xynolog-vectors`, the vector index and the embedding providers, each behind one interface; `xynolog-vectors-drivers`, each vendor's driver of them; `xynolog-graph`, the graph, behind one interface; `xynolog-graph-drivers`, its stores in a Neo4j and in a JanusGraph; and `xynolog-bolt`, Neo4j's Bolt protocol, which the first of those stores speaks. The dispatcher also has two crates of its own beside its binary, for its handlers and its JetStream queue. The Archivist has two as well, for its record and its staging drivers. The Weaver has one, for what it does as it follows the record. The Smelter has four: what it does as it follows the record, a PDF's text by its class, its reader of PDFs and its OCR engine. Its reader takes `pdfium-render`, a binding of PDFium, which reads a PDF, and the binary is linked against PDFium as a shared library, which the image carries. Its engine runs the `tesseract` program.
+Four crates are published to crates.io: `xynolog`, `xynolog-http-transport`, `xynolog-telemetry` and `xynolog-codegen`. `xynolog-core`, `xynolog-observability` and `xynolog-http-service` are the services' own, and so are `xynolog-service`, what a service of a knowledge base does beside the Archivist; `xynolog-vectors`, the vector index and the embedding providers, each behind one interface; `xynolog-vectors-drivers`, each vendor's driver of them; `xynolog-graph`, the graph, behind one interface; `xynolog-graph-drivers`, its stores in a Neo4j and in a JanusGraph; `xynolog-bolt`, Neo4j's Bolt protocol, which the first of those stores speaks; `xynolog-inference`, what a service asks of a model, with no provider in it; and `xynolog-inference-drivers`, each provider's driver of it. The dispatcher also has two crates of its own beside its binary, for its handlers and its JetStream queue. The Archivist has two as well, for its record and its staging drivers. The Weaver has one, for what it does as it follows the record. The Librarian has one, for what it answers, worked out from the graph, the vector index, the record and a model, each behind its interface; its binary takes the drivers of each. The Smelter has four: what it does as it follows the record, a PDF's text by its class, its reader of PDFs and its OCR engine. Its reader takes `pdfium-render`, a binding of PDFium, which reads a PDF, and the binary is linked against PDFium as a shared library, which the image carries. Its engine runs the `tesseract` program.
 
 ## The Python projects
 
@@ -111,13 +111,9 @@ In sdk, `python/sdk` is one distribution, `xynolog`: the client, its transport o
 
 In images, `shared/python/inference` is `xynolog-inference`: the model providers a Python service asks, behind one interface. It depends on `xynolog`, and each provider's own library is an extra of it, required by nothing.
 
-In images, `shared/python/graph` is `xynolog-graph`: the graph database a Python service reads, behind an interface: a Neo4j, or a graph held in memory, which can be written too. It depends on `xynolog`, and Neo4j's own client is an extra of it, required by nothing.
-
-In images, `shared/python/vectors` is `xynolog-vectors`: the vector index a Python service searches, an index held in memory that can be written and searched, and the embedding providers that make vectors, each behind one interface. It depends on `xynolog`, and asks a Qdrant and a provider over HTTP, so it takes no database's client and no provider's library.
-
 In images, `shared/python/service` is `xynolog-service`: what every Python service does to be one, which is to read its configuration document, answer for its health, write its log and export its telemetry. It depends on `xynolog`, and on OpenTelemetry's SDK and OTLP exporter, which only a process that exports takes. It is the services' own code, built into their images and published to no index.
 
-`images/worker` and `images/librarian` are `xynolog-worker` and `xynolog-librarian`: the Worker and the Librarian. Each depends on `xynolog`, on `xynolog-service` and on more of the packages above: the Worker on `xynolog-inference`, and the Librarian on all three. Nothing depends on a service: it is a service's code, run from its image, and published to no index.
+`images/worker` is `xynolog-worker`: the Worker. It depends on `xynolog`, on `xynolog-service` and on `xynolog-inference`. Nothing depends on it: it is a service's code, run from its image, and published to no index.
 
 ## The Go modules
 
@@ -145,7 +141,6 @@ driver serves the wire, live, and worker conformance suites.
 
 | Image | Runs | From |
 |---|---|---|
-| `xynolog-librarian` | `python -P -m xynolog_librarian` | `images/librarian` |
 | `xynolog-worker` | `python -P -m xynolog_worker` | `images/worker` |
 | `xynolog-browser` | the built SPA | `images/browser` |
 | `xynolog-gateway` | a Rust binary | `images/gateway` |
@@ -153,6 +148,7 @@ driver serves the wire, live, and worker conformance suites.
 | `xynolog-dispatcher` | a Rust binary | `images/dispatcher` |
 | `xynolog-smelter` | `/usr/local/bin/xynolog-smelter --config /etc/xynolog/smelter.json`, a Rust binary | `images/smelter` |
 | `xynolog-weaver` | `/usr/local/bin/xynolog-weaver --config /etc/xynolog/weaver.json`, a Rust binary | `images/weaver` |
+| `xynolog-librarian` | `/usr/local/bin/xynolog-librarian --config /etc/xynolog/librarian.json`, a Rust binary | `images/librarian` |
 
 ## Architectural principles
 
