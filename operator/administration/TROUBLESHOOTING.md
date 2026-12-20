@@ -58,7 +58,7 @@ Its startup contract is strict: each unmet requirement stops it before it listen
 |---|---|
 | `--config`, the document's path (the image passes `/etc/xynolog/gateway.json`) | `The gateway's configuration document is not named: start it with --config <path>` |
 | The configuration document at that path | `Cannot read the gateway's configuration document at …` — the launcher writes it; check the mount |
-| A field of that document | `… is not a gateway configuration document (GatewayConfig):` followed by each failing field by its JSON pointer, e.g. `/identity is missing subjectClaim` |
+| A member of that document | ``… is not a gateway configuration document (GatewayConfig): it has no `identity.subjectClaim` ``, or ``… its `port` is malformed``: the first fault found, by the way to its member |
 | `JWT_SECRET`, or a key in it under 32 characters | `JWT_SECRET is not set …` / `JWT_SECRET must be at least 32 characters long …` |
 | `XYNOLOG_OIDC_CLIENT_ID` / `XYNOLOG_OIDC_CLIENT_SECRET` | `… not set — this gateway has no service account …` — see below |
 | A broker credential variable the document names (`signal.userEnv`, `signal.passwordEnv`) | `/signal/userEnv names the environment variable …, which is not set` |
