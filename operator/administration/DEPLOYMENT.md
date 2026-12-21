@@ -108,10 +108,10 @@ The technologies in a launcher-run stack are defaults. Inference, embedding, the
 
 | Role | Interface | Drivers in the code |
 |---|---|---|
-| Inference | `InferenceClient`, in `xynolog_inference` ([images' `shared/python/inference`](https://github.com/xynolog/images/tree/main/shared/python/inference)) | Anthropic, Google's Gemini, llama.cpp's server, Ollama, OpenAI, Together AI, vLLM |
-| Embedding | `EmbeddingProvider`, in `xynolog-vectors` ([images' `packages/rust/vectors`](https://github.com/xynolog/images/tree/main/packages/rust/vectors)), which the smelter embeds through, and in `xynolog_vectors` ([images' `shared/python/vectors`](https://github.com/xynolog/images/tree/main/shared/python/vectors)), which the librarian embeds a query through | Ollama, Voyage |
-| Vector store | `VectorStore`, in `xynolog-vectors`, which the smelter writes the index through, and `VectorReader`, in `xynolog_vectors`, which the librarian searches it through | Qdrant |
-| Graph | `GraphDatabase`, in `xynolog-graph` ([images' `packages/rust/graph`](https://github.com/xynolog/images/tree/main/packages/rust/graph)), which the weaver writes the graph through, and `GraphReader`, in `xynolog_graph` ([images' `shared/python/graph`](https://github.com/xynolog/images/tree/main/shared/python/graph)), which the librarian reads it through | Neo4j. JanusGraph for the weaver alone: the librarian has no reader of one, and refuses to start on it |
+| Inference | `InferenceClient`, in `xynolog-inference` ([images' `packages/rust/inference`](https://github.com/xynolog/images/tree/main/packages/rust/inference)), which the worker and the librarian ask their models through | Anthropic, Google's Gemini, Ollama, OpenAI, Together AI |
+| Embedding | `EmbeddingProvider`, in `xynolog-vectors` ([images' `packages/rust/vectors`](https://github.com/xynolog/images/tree/main/packages/rust/vectors)), which the smelter embeds through and the librarian embeds a query through | Ollama, Voyage |
+| Vector store | `VectorStore`, in `xynolog-vectors`, which the smelter writes the index through, and `VectorReader`, in `xynolog-vectors` too, which the librarian searches it through | Qdrant |
+| Graph | `GraphDatabase`, in `xynolog-graph` ([images' `packages/rust/graph`](https://github.com/xynolog/images/tree/main/packages/rust/graph)), which the weaver writes the graph through, and `GraphReader`, in `xynolog-graph` too, which the librarian reads it through | Neo4j, JanusGraph |
 | Identity | OpenID Connect | Any conforming issuer. Keycloak is the one the launcher runs |
 | Signal plane | `SignalPlane`, in the gateway | In-process, NATS |
 | Job queue | The dispatcher's queue | NATS JetStream |

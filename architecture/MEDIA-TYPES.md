@@ -308,8 +308,8 @@ is held and has nothing under the shape.
 11. **The canvas emits `mark:create-request`** with a `FragmentSelector`, plus a
     `TextQuoteSelector` when `textUnder` found anything. The archivist appends
     **`mark:added`** and replies `mark:create-ok`.
-12. **Or AI detection.** `job:create` → the Worker runs `prepare_detection`
-    (`images/worker`), which reads the stored artifact through
+12. **Or AI detection.** `job:create` → the Worker's `source::read`
+    (`images/worker/jobs/src/source.rs`) reads the stored artifact through
     `browse.resource_anchored_text`, behind the same settle barrier the canvas
     waits on. A worker never extracts. The model returns a verbatim quote; the
     SDK's `reconcile` finds it in the text, and `annotation_of_span` builds the

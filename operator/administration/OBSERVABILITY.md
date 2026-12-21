@@ -100,11 +100,10 @@ job:yield                                       [the Worker service]
 ### The services
 
 The standard OpenTelemetry variables, set in each service's environment. The launcher sets the endpoint for every service it starts; on your own platform, set it in each container's environment.
-The Rust services — the gateway, the dispatcher, the Archivist, the Weaver and the Smelter — read the ones their
+The Rust services — the gateway, the dispatcher, the Archivist, the Weaver, the Smelter and the Librarian — read the ones their
 environment table lists ([`variables.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/service_environment/variables.ml))
 and configure their SDK from them. The Worker service reads the ones
-[WORKER-SERVICE.md](https://github.com/xynolog/protocol/blob/main/contract/WORKER-SERVICE.md#environment) lists, and the Librarian the ones
-[LIBRARIAN.md](https://github.com/xynolog/protocol/blob/main/contract/LIBRARIAN.md#environment) lists. Every service reads these four:
+[WORKER-SERVICE.md](https://github.com/xynolog/protocol/blob/main/contract/WORKER-SERVICE.md#environment) lists. Every service reads these four:
 
 | Variable                          | Default                                | Purpose                            |
 |-----------------------------------|----------------------------------------|------------------------------------|
@@ -246,9 +245,7 @@ the jobs the worker concluded there among them.
 
 ## Relationship to the structured logger and `busLog`
 
-- **Structured logger** (the Rust services', in images' `packages/rust/logging/src/lib.rs`;
-  the Python services', in
-  images' `shared/python/service/src/xynolog_service/log.py`) — JSON-line,
+- **Structured logger** (the Rust services', in images' `packages/rust/logging/src/lib.rs`) — JSON-line,
   level-filtered, always on. Logs semantic events (validation failed,
   user authenticated). Goes to log aggregator. Every line is auto-
   tagged with the active span's `trace_id` / `span_id` when one
@@ -289,7 +286,7 @@ its own process.
 | `xynolog.runtime.event_loop.lag` | gauge        | `lag.stat` (`mean`/`p99`/`max`)                     | Every service — event-loop delay over the last export interval, in ms: time the process could serve nothing |
 | `xynolog.runtime.heap`       | gauge            | `heap.stat` (`used`/`total`/`limit`/`rss`)              | Every service — process memory in bytes |
 
-The gateway, the dispatcher, the Archivist, the Weaver and the Smelter are Rust and export their own metrics,
+The gateway, the dispatcher, the Archivist, the Weaver, the Smelter, the Librarian and the Worker service are Rust and export their own metrics,
 specified with their instruments, attributes and attribute values in
 [`protocol/definitions/tables/service_telemetry/telemetry.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/service_telemetry/telemetry.ml):
 the `xynolog.process.*` and `xynolog.runtime.*` instruments of the rows above, and the rows
@@ -340,9 +337,18 @@ has waiting, how its reconcile ended, and what its index is made by.
 The Weaver has no metric of its own. How it follows the record, how many events it could not
 apply and how its reconcile ended are what its health says.
 
-The Worker service is Python and exports its own too, specified in the same table: the
-`xynolog.process.*` and `xynolog.runtime.*` instruments of the rows above, the three
-`xynolog.inference.*` rows for the generations it asks of its providers, and these:
+The Librarian, beside the three `xynolog.inference.*` rows for the requests it makes of its two
+models:
+
+| Metric                       | Type             | Attributes                                              | When    | What it is                                    |
+|------------------------------|------------------|---------------------------------------------------------|---------|-----------------------------------------------|
+| `xynolog.gather.degraded`    | counter          | `projection` (`graph`/`vectors`/`suggestions`/`summary`/`relationship`) | traffic | A gather that went without something: `graph`, the graph did not come to hold the resource and the gather failed; `vectors`, the vector index failed or did not settle in time and the context carries no similar passages; and three for what a model failed to give: `suggestions`, the summary and suggestions of a resource; `summary`, the summary of the resource an annotation links to; `relationship`, the relationship sentence. A rising `graph` or `vectors` rate means the Weaver or the Smelter is not keeping up, or the vector index is failing; a rising rate of the other three means the Gatherer's model is |
+| `xynolog.search.degraded`    | counter          | `source` (`vectors`/`scores`)                           | traffic | A search answered without something: `vectors`, what the vector index holds, where the embedding or the index failed; `scores`, the scores a model gives the candidates of a reference, where the model failed |
+
+No metric and no span says how long the Librarian took to answer a search or a gather.
+
+The Worker service, beside the three `xynolog.inference.*` rows for the generations it asks of
+its providers:
 
 | Metric                       | Type             | Attributes                                              | When    | What it is                                    |
 |------------------------------|------------------|---------------------------------------------------------|---------|-----------------------------------------------|
@@ -353,21 +359,6 @@ The Worker service is Python and exports its own too, specified in the same tabl
 | `xynolog.detection.call.items` | histogram      | `detection.label`, `detection.outcome`, `detection.depth`, `detection.reroll`, `xynolog.kb` | traffic | Annotations returned per call — against input size, this is yield |
 | `xynolog.detection.call.tokens` | histogram     | `detection.label`, `detection.outcome`, `detection.depth`, `detection.reroll`, `detection.direction` (`input`/`output`), `xynolog.kb` | traffic | Provider-reported tokens per detection call; kept separate from `xynolog.inference.tokens` because that series carries no subdivision depth |
 | `xynolog.detection.anchors`  | counter          | `detection.label`, `anchor.method` (`unique-match`/`context-recovered`/`first-of-many`/`fuzzy-match`), `xynolog.kb` | traffic | Every annotation anchoring — the degraded-method **rate** is the precision signal, so clean outcomes are counted too |
-
-Of its memory (`xynolog.runtime.heap`) the Worker service reports `total`, `limit` and `rss`,
-and no `used`: Python keeps no count of how much of its heap is in use. Its `limit` is the
-container's own memory limit. It counts a `xynolog.process.abnormal_exit` for a failure
-nothing caught once it had started, as `uncaughtException`.
-
-The Librarian is Python too. It exports the `xynolog.process.*` and `xynolog.runtime.*`
-instruments as the Worker service does, with the same three readings of its memory, the three
-`xynolog.inference.*` rows for the requests it makes of its two models, and this:
-
-| Metric                       | Type             | Attributes                                              | When    | What it is                                    |
-|------------------------------|------------------|---------------------------------------------------------|---------|-----------------------------------------------|
-| `xynolog.gather.degraded`    | counter          | `projection` (`graph`/`vectors`/`suggestions`/`summary`/`relationship`) | traffic | A gather that went without something: `graph`, the graph did not come to hold the resource and the gather failed; `vectors`, the vector index failed or did not settle in time and the context carries no similar passages; and three for what a model failed to give: `suggestions`, the summary and suggestions of a resource; `summary`, the summary of the resource an annotation links to; `relationship`, the relationship sentence. A rising `graph` or `vectors` rate means the Weaver or the Smelter is not keeping up, or the vector index is failing; a rising rate of the other three means the Gatherer's model is |
-
-No metric and no span says how long the Librarian took to answer a search or a gather.
 
 Additional vars:
 
@@ -383,8 +374,8 @@ metric snapshots also print to the service's output at each export interval.
 
 Every log line a service writes is tagged with `trace_id` and `span_id`
 when an active span exists: the Rust services — the gateway, the
-dispatcher, the Archivist, the Weaver and the Smelter — and the Worker service and the
-Librarian, each by its logger. Log queries in CloudWatch / Loki / Datadog
+dispatcher, the Archivist, the Weaver, the Smelter, the Librarian and the Worker service —
+each by its logger. Log queries in CloudWatch / Loki / Datadog
 can be filtered by `trace_id` and joined with the trace UI.
 
 ```json

@@ -4,9 +4,9 @@ Every peer in a knowledge base reaches another over the network at boot, and eve
 those connects can find its dependency not yet listening. Two mechanisms answer that, and the
 rule for choosing between them is which end knows what:
 
-- **A deadline** bounds waiting. A Python service bounds a wait with `asyncio.timeout`. On
-  expiry the wait is cancelled; at boot that reaches a main's catch-all, which exits so the
-  container restart policy can try again.
+- **A deadline** bounds waiting. A service bounds a wait with `tokio::time::timeout`. On
+  expiry the wait is dropped; at boot the service then says what did not answer and exits, so
+  the container restart policy can try again.
 - **A retry** repeats a request that failed for a reason worth repeating. `retryWithBackoff`
   takes the operation, a predicate that says which failures qualify, and a policy that says how
   long.
@@ -106,7 +106,7 @@ the Archivist cannot be reached and a second attempt would wait as long again; a
 begins within `connectSeconds` and `readSeconds` together of its first send, its retry included,
 and a read whose answer did not is not sent again; and an upload is never sent again: its body is
 streamed. How long the gateway waits is the Archivist's document's to say (its `x-xynolog-limits`),
-as it is for the Python services that read it ([the gateway's
+as it is for the services that read it ([the gateway's
 calls](https://github.com/xynolog/images/blob/main/gateway/docs/ARCHITECTURE.md#calls-to-the-archivist)), and those waits end
 inside a client's own deadline on its request, `httpRequestTimeoutMs`.
 
