@@ -1,0 +1,6 @@
+{
+  "package": "ci-docs",
+  "pulls": {
+    "node": "node:24.15.0-bookworm"
+  }
+}
