@@ -4,9 +4,9 @@ Every peer in a knowledge base reaches another over the network at boot, and eve
 those connects can find its dependency not yet listening. Two mechanisms answer that, and the
 rule for choosing between them is which end knows what:
 
-- **A deadline** bounds waiting. A Python service bounds a wait with `asyncio.timeout`. On
-  expiry the wait is cancelled; at boot that reaches a main's catch-all, which exits so the
-  container restart policy can try again.
+- **A deadline** bounds waiting. A service bounds a wait with `tokio::time::timeout`. On
+  expiry the wait is dropped; at boot the service then says what did not answer and exits, so
+  the container restart policy can try again.
 - **A retry** repeats a request that failed for a reason worth repeating. `retryWithBackoff`
   takes the operation, a predicate that says which failures qualify, and a policy that says how
   long.

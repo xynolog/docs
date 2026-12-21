@@ -1,6 +1,6 @@
 # Package Architecture
 
-Xynolog's packages live in several repositories: the SDKs, in nine languages, in [sdk](https://github.com/xynolog/sdk); the Rust crates and Python projects the services are built from in [images](https://github.com/xynolog/images); and the launcher's Go module in [cli](https://github.com/xynolog/cli). No language's packages depend on another's. All are built against [`protocol/definitions/`](https://github.com/xynolog/protocol/tree/main/definitions), the protocol each implements from its side.
+Xynolog's packages live in several repositories: the SDKs, in nine languages, in [sdk](https://github.com/xynolog/sdk); the Rust crates the services are built from in [images](https://github.com/xynolog/images); and the launcher's Go module in [cli](https://github.com/xynolog/cli). No language's packages depend on another's. All are built against [`protocol/definitions/`](https://github.com/xynolog/protocol/tree/main/definitions), the protocol each implements from its side.
 
 ## The npm packages
 
@@ -103,17 +103,11 @@ graph BT
     class rhttp,rtel,rsdk,codegen published
 ```
 
-Four crates are published to crates.io: `xynolog`, `xynolog-http-transport`, `xynolog-telemetry` and `xynolog-codegen`. `xynolog-core`, `xynolog-observability` and `xynolog-http-service` are the services' own, and so are `xynolog-service`, what a service of a knowledge base does beside the Archivist; `xynolog-vectors`, the vector index and the embedding providers, each behind one interface; `xynolog-vectors-drivers`, each vendor's driver of them; `xynolog-graph`, the graph, behind one interface; `xynolog-graph-drivers`, its stores in a Neo4j and in a JanusGraph; `xynolog-bolt`, Neo4j's Bolt protocol, which the first of those stores speaks; `xynolog-inference`, what a service asks of a model, with no provider in it; and `xynolog-inference-drivers`, each provider's driver of it. The dispatcher also has two crates of its own beside its binary, for its handlers and its JetStream queue. The Archivist has two as well, for its record and its staging drivers. The Weaver has one, for what it does as it follows the record. The Librarian has one, for what it answers, worked out from the graph, the vector index, the record and a model, each behind its interface; its binary takes the drivers of each. The Smelter has four: what it does as it follows the record, a PDF's text by its class, its reader of PDFs and its OCR engine. Its reader takes `pdfium-render`, a binding of PDFium, which reads a PDF, and the binary is linked against PDFium as a shared library, which the image carries. Its engine runs the `tesseract` program.
+Four crates are published to crates.io: `xynolog`, `xynolog-http-transport`, `xynolog-telemetry` and `xynolog-codegen`. `xynolog-core`, `xynolog-observability` and `xynolog-http-service` are the services' own, and so are `xynolog-service`, what a service of a knowledge base does beside the Archivist; `xynolog-vectors`, the vector index and the embedding providers, each behind one interface; `xynolog-vectors-drivers`, each vendor's driver of them; `xynolog-graph`, the graph, behind one interface; `xynolog-graph-drivers`, its stores in a Neo4j and in a JanusGraph; `xynolog-bolt`, Neo4j's Bolt protocol, which the first of those stores speaks; `xynolog-text`, where a text is cut and about how many tokens it is; `xynolog-inference`, what a service asks of a model, with no provider in it; and `xynolog-inference-drivers`, each provider's driver of it. The dispatcher also has two crates of its own beside its binary, for its handlers and its JetStream queue. The Archivist has two as well, for its record and its staging drivers. The Weaver has one, for what it does as it follows the record. The Librarian has one, for what it answers, worked out from the graph, the vector index, the record and a model, each behind its interface; its binary takes the drivers of each. The Worker has two: what it does of a job, and its PDFs, which the `typst` program compiles; its binary takes every provider's driver. The Smelter has four: what it does as it follows the record, a PDF's text by its class, its reader of PDFs and its OCR engine. Its reader takes `pdfium-render`, a binding of PDFium, which reads a PDF, and the binary is linked against PDFium as a shared library, which the image carries. Its engine runs the `tesseract` program.
 
-## The Python projects
+## The Python distribution
 
 In sdk, `python/sdk` is one distribution, `xynolog`: the client, its transport over a gateway, sign-in, and telemetry with no exporter, which Rust keeps in four crates. It depends on `httpx`, `pydantic` and `opentelemetry-api`, and on nothing else of Xynolog's. What it holds of `protocol/definitions/` is generated, committed and held by drift gates.
-
-In images, `shared/python/inference` is `xynolog-inference`: the model providers a Python service asks, behind one interface. It depends on `xynolog`, and each provider's own library is an extra of it, required by nothing.
-
-In images, `shared/python/service` is `xynolog-service`: what every Python service does to be one, which is to read its configuration document, answer for its health, write its log and export its telemetry. It depends on `xynolog`, and on OpenTelemetry's SDK and OTLP exporter, which only a process that exports takes. It is the services' own code, built into their images and published to no index.
-
-`images/worker` is `xynolog-worker`: the Worker. It depends on `xynolog`, on `xynolog-service` and on `xynolog-inference`. Nothing depends on it: it is a service's code, run from its image, and published to no index.
 
 ## The Go modules
 
@@ -141,7 +135,7 @@ driver serves the wire, live, and worker conformance suites.
 
 | Image | Runs | From |
 |---|---|---|
-| `xynolog-worker` | `python -P -m xynolog_worker` | `images/worker` |
+| `xynolog-worker` | `/usr/local/bin/xynolog-worker --config /etc/xynolog/worker.json`, a Rust binary | `images/worker` |
 | `xynolog-browser` | the built SPA | `images/browser` |
 | `xynolog-gateway` | a Rust binary | `images/gateway` |
 | `xynolog-archivist` | a Rust binary | `images/archivist` |

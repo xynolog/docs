@@ -108,7 +108,7 @@ The technologies in a launcher-run stack are defaults. Inference, embedding, the
 
 | Role | Interface | Drivers in the code |
 |---|---|---|
-| Inference | `InferenceClient`, in `xynolog_inference` ([images' `shared/python/inference`](https://github.com/xynolog/images/tree/main/shared/python/inference)), which the worker asks a model through, and in `xynolog-inference` ([images' `packages/rust/inference`](https://github.com/xynolog/images/tree/main/packages/rust/inference)), which the librarian asks its models through | Anthropic, Google's Gemini, Ollama, OpenAI, Together AI. llama.cpp's server and vLLM for the worker alone |
+| Inference | `InferenceClient`, in `xynolog-inference` ([images' `packages/rust/inference`](https://github.com/xynolog/images/tree/main/packages/rust/inference)), which the worker and the librarian ask their models through | Anthropic, Google's Gemini, Ollama, OpenAI, Together AI |
 | Embedding | `EmbeddingProvider`, in `xynolog-vectors` ([images' `packages/rust/vectors`](https://github.com/xynolog/images/tree/main/packages/rust/vectors)), which the smelter embeds through and the librarian embeds a query through | Ollama, Voyage |
 | Vector store | `VectorStore`, in `xynolog-vectors`, which the smelter writes the index through, and `VectorReader`, in `xynolog-vectors` too, which the librarian searches it through | Qdrant |
 | Graph | `GraphDatabase`, in `xynolog-graph` ([images' `packages/rust/graph`](https://github.com/xynolog/images/tree/main/packages/rust/graph)), which the weaver writes the graph through, and `GraphReader`, in `xynolog-graph` too, which the librarian reads it through | Neo4j, JanusGraph |

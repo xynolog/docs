@@ -15,9 +15,9 @@ The steps add a `mark` job of a new motivation, which is the usual case. Each wa
 | 1 | [State the job](#1-state-the-job-in-the-spec) | `protocol/definitions/schemas/components/schemas`, `protocol/definitions/gateway/openapi.ml`, `protocol/definitions/tables/service_telemetry/telemetry.ml` | protocol's `make validate`; `protocol/conformance/ocaml/worker_service/exported.ml` |
 | 2 | [Regenerate the types](#2-regenerate-the-types) | sdk, at a Protocol pin that has the job | sdk's `make check-generated` (CI's `generated` job) |
 | 3 | [Admit it](#3-admit-it-the-dispatcher) | `images/dispatcher/handlers/src/admission.rs` | the dispatcher's build; `protocol/conformance/ocaml/dispatcher/create.ml` |
-| 4 | [Do it](#4-do-it-the-worker) | `images/worker/src/xynolog_worker` | `mypy`, `pyright` and `pytest` in `images/worker` |
-| 5 | [State how its reply is read](#5-state-how-its-reply-is-read) | `protocol/definitions/tables/worker/parser_cases.ml` | `images/worker/tests/test_parser_cases.py`; protocol's `make validate` |
-| 6 | [Hold a Worker service to it](#6-hold-a-worker-service-to-it) | `protocol/conformance/ocaml/worker_service` | `images/worker/tests/test_prompts.py` |
+| 4 | [Do it](#4-do-it-the-worker) | `images/worker/jobs/src` | the worker's build; images' `make test-rust` |
+| 5 | [State how its reply is read](#5-state-how-its-reply-is-read) | `protocol/definitions/tables/worker/parser_cases.ml` | `images/worker/jobs/tests/parser_cases.rs`; protocol's `make validate` |
+| 6 | [Hold a Worker service to it](#6-hold-a-worker-service-to-it) | `protocol/conformance/ocaml/worker_service` | `images/worker/jobs/tests/prompt_cases.rs` |
 | 7 | [Write the rule](#7-write-the-rule) | `protocol/contract/WORKER-SERVICE.md` | nothing checks it |
 | 8 | [Give it an engine](#8-give-it-an-engine) | a knowledge base's Inference document; nothing in the launcher | `TestEveryEngineJobHasAFilter`, in cli's `internal/launcher` |
 | 9 | [Word it in each client](#9-word-it-in-each-client) | cli's `internal/launcher/verbs/mark.go`, sdk's `typescript/react-ui/translations` | `TestEveryMotivationHasItsNoun`; `delegate-progress-copy.test.ts`; `translations-census.test.ts` |
@@ -43,7 +43,7 @@ What the job needs no schema of its own for:
 
 What the dispatcher adds to a job it hands over is stated in [`job_params.ml`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/components/schemas/job_params.ml): the job's `resourceId`, and for a tagging job `schema`, the tag schema its `schemaId` names. Something added for the new job is a property there.
 
-The worker's telemetry is the spec's too. [`protocol/definitions/tables/service_telemetry/telemetry.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/service_telemetry/telemetry.ml) lists the values of `job.motivation` on the worker's three rows of a job, and of `detection.label` on its rows of a detection, where the label is the worker's own word for the kind (`tag`). The Worker service's suite holds the first to `MarkJobParams` (`exported.ml`), and the worker's tests the second to the labels its code has (`images/worker/tests/test_chunk_plan.py`).
+The worker's telemetry is the spec's too. [`protocol/definitions/tables/service_telemetry/telemetry.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/service_telemetry/telemetry.ml) lists the values of `job.motivation` on the worker's three rows of a job, and of `detection.label` on its rows of a detection, where the label is the worker's own word for the kind (`tag`). The Worker service's suite holds the first to `MarkJobParams` (`exported.ml`), and the worker's tests the second to the labels its calls are counted by (`images/worker/jobs/tests/telemetry.rs`).
 
 ## 2. Regenerate the types
 
@@ -67,39 +67,42 @@ The retry budget is set there too, by the verb: one retry for a `mark` job, whic
 
 ## 4. Do it: the worker
 
-The Worker service is Python, in [`images/worker/src/xynolog_worker`](https://github.com/xynolog/images/tree/main/worker/src/xynolog_worker). Each module says at its head what it is. The ones a kind of job passes through:
+The Worker service is Rust, in [`images/worker`](https://github.com/xynolog/images/tree/main/worker): the binary in `src`, and what it does of a job in the crate `xynolog-worker-jobs`, in [`jobs/src`](https://github.com/xynolog/images/tree/main/worker/jobs/src). Each module says at its head what it is. The ones a kind of job passes through:
 
 | Module | What it is |
 |---|---|
-| `agent.py` | The service's one agent: it signs in once, and for each engine of its document claims the jobs that entry names and runs each job it is handed |
-| `held_job.py` | One held job from its claim to its settle: it reads what the job needs, runs the job's processor, commits each piece and checkpoints it, and completes, cancels or fails the job |
-| `processors.py` | One processor for each kind of job, each doing one job from start to end |
-| `detection/` | What a `mark` job does: the text it reads (`prepare_detection.py`), what it says to its model (`prompts.py`), what it reads of the reply (`parsers.py`), and the walk over the text's pieces (`annotation_detection.py`, `entity_extractor.py`, `chunk_plan.py`) |
-| `generation/` | What a `yield` job does |
-| `failure_class.py` | The class a failure is reported in |
-| `telemetry.py` | The worker's rows of the telemetry table |
+| `src/agent.rs` | The service's agent at one knowledge base: signed in there, the knowledge base confirmed, and put to work over a stream of its own |
+| `src/engine.rs` | One engine at work at a knowledge base: it claims the jobs that engine names, and does each with its model, one at a time |
+| `src/held_job.rs` | One held job from its claim to its settle: it starts the job, has its work done, and completes, cancels or fails it |
+| `jobs/src/work.rs` | What a job's work is done with, how it ends, and where it stands while it is done |
+| `jobs/src/source.rs` | The text a job reads, and how a span of it is built into an annotation |
+| `jobs/src/mark/` | What a `mark` job does: the job handed to its kind (`mod.rs`), one walk over the text asking for one thing (`unit.rs`), and each kind's units (`passages.rs`, `linking.rs`, `tagging.rs`) |
+| `jobs/src/prompts.rs`, `jobs/src/answer_formats.rs`, `jobs/src/parsers.rs` | What a `mark` job says to its model, the element it asks a reply to be an array of, and what it reads of the reply |
+| `jobs/src/chunk_plan.rs` | The pieces of a text a unit asks its model about |
+| `jobs/src/generation/` | What a `yield` job does |
+| `jobs/src/failure.rs` | How a job's work fails, and the class a failure is reported in |
+| `jobs/src/telemetry.rs` | The worker's rows of the telemetry table for the calls a job makes |
 
-There is no class for a kind of job, and nothing to register. A new `mark` job is these, each as tagging has it:
+There is no type for a kind of job, and nothing to register. A new `mark` job is these, each as tagging has it:
 
-- **The detection.** A prompt in `detection/prompts.py`, the element a reply is an array of and its reader in `detection/parsers.py`, and a function in `detection/annotation_detection.py` that asks about the text a piece at a time. The cutting of pieces, the budget, the halving of a piece whose answer cannot be used and the bound on a call are shared, and a new job writes none of them. `DetectionLabel` in `telemetry.py` gains the job's label.
-- **The processor,** in `processors.py`, as `process_tag_job` is.
-- **The branch.** `_detect` in `held_job.py` hands each kind to its processor by the type of `job.description`: the params as the SDK read them from the claim, one generated type for each motivation, and a job whose params are not its motivation's type is failed at the claim. It ends in `assert_never`, so `mypy` and `pyright` fail a kind that has no branch. What the dispatcher adds is read from `job.params`, as the tagging branch reads the schema from `job.params.schema_`.
+- **The detection.** A prompt in `prompts.rs`, the element a reply is an array of in `answer_formats.rs` and its reader in `parsers.rs`, and the job's units in a module of `mark/`, each walked a piece at a time by `unit.rs`. The cutting of pieces, the budget, the halving of a piece whose answer cannot be used and the bound on a call are shared, and a new job writes none of them. `DetectionLabel` in `telemetry.rs` gains the job's label.
+- **The branch.** `Marking::done`, in `mark/mod.rs`, hands each kind to its units by the member of `MarkJobParams` the job's description is: the params as the SDK read them from the claim, one generated type for each motivation. That `match` names every member, as `motivation_of`'s does, so a kind with no branch does not build. What the dispatcher adds is read from the job's record, as the tagging branch reads the schema from `params.schema`.
 
-A processor reads nothing and sends nothing itself. It is handed the text, a provider, the job's description, and what it needs of whoever holds the job, and every processor keeps to the same few things:
+A kind's units read nothing and send nothing themselves. The text is read before them (`source.rs`), what they commit, checkpoint and report goes through the held job (`work.rs`), and every kind keeps to the same few things:
 
-- **It commits a piece at a time, and never answers annotations for someone else to write.** Each piece's annotations go to `on_chunk_complete` with the cursor that piece leaves its unit at. That call is awaited, and nothing of the piece is counted until it returns, so a cursor never states more than the record holds and a later attempt takes the unit up where it stood.
-- **It builds an annotation only with `build_annotation`.** The builder it is handed knows the resource, the agent, and how a span is anchored for the resource's media type, and refuses a span that is not the text's. The body is the processor's to give, one body or a list of them, as the spec states one ([`AnnotationBodies`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/components/schemas/annotation_bodies.ml)). An annotation's `id` is worked out from what it is, so the same span found twice is one annotation.
+- **It commits a piece at a time, and never answers annotations for someone else to write.** Each piece's annotations are committed with the cursor that piece leaves its unit at, in one step (`commit`, in `mark/mod.rs`). The commit is awaited, and the checkpoint is said only once it returns, so a cursor never states more than the record holds and a later attempt takes the unit up where it stood.
+- **It builds an annotation only with `Source::annotation`.** The source knows the resource, the agent, and how a span is anchored for the resource's media type, and refuses a span that is not the text's. The body is the kind's to give, one body or a list of them, as the spec states one ([`AnnotationBodies`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/components/schemas/annotation_bodies.ml)). An annotation's `id` is worked out from what it is, so the same span found twice is one annotation.
 - **It names its units.** A unit is the grain a job checkpoints at: the job's motivation for a job of one unit, an entity type for linking, a category for tagging. Its counts begin at the cursor the job was claimed with, so a resumed job's result is the whole text's.
 - **It stops for a cancellation after the piece it is on,** answers the units it had finished, and reports nothing more.
-- **It reports with `on_progress`,** which is not awaited: a percentage and a code. What describes the whole job is said again in every report, because whoever follows a job holds only the last one.
+- **It reports with `Reports::say`** (`reports.rs`), which is not awaited: a percentage and a code. What describes the whole job is said again in every report, because whoever follows a job holds only the last one.
 - **It never states who asked.** An annotation says what made it. Who asked for the job is the record's to say, from the job a commit cites.
-- **What stops it is raised.** Whatever a processor raises fails the job, and a `DeterministicJobError` fails it as a failure no second attempt can mend.
+- **What stops it is a `WorkError`.** Whatever error its work ends in fails the job, and a `DeterministicJobError` fails it as a failure no second attempt can mend.
 
-A processor is tested with no bus, no session and no queue: `images/worker/tests/test_processors.py` calls each one with the detection stood in for (`images/worker/tests/standing_in.py`) and holds what it hands over to be committed, what it reports and what it answers. `images/worker/tests/test_detection.py` holds a detection over a text, and `images/worker/tests/test_cancellation.py` where a job stops. [Testing § Running tests](TESTING.md#running-tests) is how they are run.
+A job is tested with no gateway, no dispatcher and no record: the test plays each, over the SDK's doubles (`images/worker/jobs/src/testing.rs`), and hands the job over by a real claim. The tests in `images/worker/jobs/tests/jobs/mark` give a job a model the test scripts, and hold what it asks, commits, checkpoints and reports, and how it ends: `kinds.rs` what is said of every kind, of each one, `pieces.rs` the walk over a text, `cancelling.rs` where a job stops, and a file of a kind's own, as tagging has `tagging.rs`, what only that kind does. [Testing § Running tests](TESTING.md#running-tests) is how they are run.
 
 ## 5. State how its reply is read
 
-What a worker does to a text and to a model's reply is stated in tables every worker runs, in whatever language it is written. A new `mark` job adds its cases to [`protocol/definitions/tables/worker/parser_cases.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/worker/parser_cases.ml): for one reply to one piece, what is read of it, what is passed over, and what is refused. Its runner, `images/worker/tests/test_parser_cases.py`, reads a case by its `motivation` and fails on one it cannot read.
+What a worker does to a text and to a model's reply is stated in tables every worker runs, in whatever language it is written. A new `mark` job adds its cases to [`protocol/definitions/tables/worker/parser_cases.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/worker/parser_cases.ml): for one reply to one piece, what is read of it, what is passed over, and what is refused. Its runner, `images/worker/jobs/tests/parser_cases.rs`, reads a case by its `motivation` and fails on one it cannot read.
 
 The tables beside it hold what every kind shares, and a new kind adds to one only where it changes the rule: where a text is cut ([`chunk_cases.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/text/chunk_cases.ml)), how its pieces are planned ([`chunk_plan_cases.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/worker/chunk_plan_cases.ml)), and how a failure is classed ([`failure_class_cases.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/worker/failure_class_cases.ml)).
 
@@ -109,7 +112,7 @@ Each table is printed from its module in `protocol/definitions/tables`, at its f
 
 The [worker-service suite](https://github.com/xynolog/protocol/blob/main/conformance/ocaml/worker_service/README.md) starts the service as a process and meets it only at its boundary, so its cases judge an implementation in any language. A kind of job has a file there, as [`tagging.ml`](https://github.com/xynolog/protocol/blob/main/conformance/ocaml/worker_service/tagging.ml) is: a job queued as the dispatcher would hand it over, the stand-in provider's answers scripted, and then every request to the provider, every batch committed, every checkpoint, every progress report and the completion, each held whole.
 
-- Each prompt the case holds, and the request it is sent in, is a row of [`tables/worker/prompt_cases.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/worker/prompt_cases.ml) that the case names. `images/worker/tests/test_prompts.py` holds the worker's prompts, word for word, to the suite's at the Protocol commit images pins.
+- Each prompt the case holds, and the request it is sent in, is a row of [`tables/worker/prompt_cases.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/worker/prompt_cases.ml) that the case names. `images/worker/jobs/tests/prompt_cases.rs` holds the worker's prompts, word for word, to the suite's at the Protocol commit images pins.
 - The suite's README lists the file, with the rules it holds.
 - The comment that heads the file names the sections of `WORKER-SERVICE.md` it is about.
 
