@@ -86,13 +86,20 @@ jobs:
 
   # Every TypeScript fence of the builder docs, the skills and the react-ui
   # docs type-checks against the SDK packages of the pinned bundle.
+  # Node's image is the copy in ghcr.io/xynolog/ci-build-tools.
   doc-snippets:
     needs: sdk
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           submodules: recursive
+
+      - name: No file names an image but as ci-images.json declares it
+        run: python3 build-tools/ci-images.py --root . check
 
       - name: Read the SDK pin
         id: pin
@@ -117,13 +124,20 @@ jobs:
       - name: Take the SDK's npm packages from the bundle
         run: python3 build-tools/prepare-sdk-package.py .local/sdk-artifacts checks/doc-snippets/package.json
 
+      - uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Type-check the doc snippets in a Node container
-        run: >-
-          docker run --rm
-          -v "$PWD:/workspace"
-          -w /workspace/checks/doc-snippets
-          node:24.15.0-bookworm
-          sh -lc 'npm install --no-audit --no-fund && npm run check'
+        run: |
+          node="$(python3 build-tools/ci-images.py --root . copy node)"
+          docker run --rm \
+            -v "$PWD:/workspace" \
+            -w /workspace/checks/doc-snippets \
+            "$node" \
+            sh -lc 'npm install --no-audit --no-fund && npm run check'
 
   # Every link, anchor, repository path, npm script and make target the docs
   # name resolves at main of the repository that has it (links.yml, which also
