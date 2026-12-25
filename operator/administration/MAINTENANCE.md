@@ -49,12 +49,13 @@ xynolog status
 xynolog logs --service gateway
 ```
 
-Two things a start may do on an upgrade:
+Three things a start may do on an upgrade:
 
 - **Clear and rebuild a derived store.** When the image behind the graph, the vectors, the views or the anchored text has changed, the launcher says it is clearing that store, and the service that owns it rebuilds it from the event log.
 - **Refuse over the database.** PostgreSQL's data is never cleared for you. If the Issuer document names a different database image than the one that wrote the data, the start refuses and names the fix ([Troubleshooting](TROUBLESHOOTING.md#an-image-version-mismatch-on-start)).
+- **Bring the realm's accounts up to date.** When what a service's or a worker's account must carry has changed, the start changes it in the realm the launcher runs, and says so. It needs Keycloak's admin password for that, which the launcher keeps for the machine. A start that is refused there says why ([Troubleshooting](TROUBLESHOOTING.md#xynolog-start-refuses-at-the-identity-preflight)). At an issuer you run, the accounts are yours to change ([At the issuer](AUTHENTICATION.md#at-the-issuer)).
 
-If the start refuses at the identity preflight, the realm was created by an older launcher: `xynolog identity sync` brings it up to date ([Troubleshooting](TROUBLESHOOTING.md#xynolog-start-refuses-at-the-identity-preflight)).
+Upgrade the worker with the launcher. The launcher makes the worker's account for the worker of its own release, and an older one may do no job. A start warns when the worker's document names an older release than the launcher's.
 
 ## Secret rotation
 

@@ -69,22 +69,31 @@ See [CONFIGURATION.md](CONFIGURATION.md) for where each of these comes from.
 
 ### `xynolog start` refuses at the identity preflight
 
-A start creates the realm when Keycloak does not hold it, and leaves one it holds as it is, so a realm created by an older launcher can lack clients or roles a newer one needs. The preflight refuses rather than start services that cannot authenticate, and names the fix:
+A start proves every account and every sign-in client at the issuer before it starts anything, and refuses rather than start services that cannot authenticate. In a realm the launcher runs it first brings Xynolog's own accounts up to date by itself ([At the issuer](AUTHENTICATION.md#at-the-issuer)), so a refusal there is about something a start leaves alone. It names the account, what is wrong, and the repair:
 
-```bash
-xynolog identity sync   # adds missing clients, reconciles roles, the kind claim, the worker's key, redirects, web origins, lifetime; touches no secret or account
-xynolog start
-```
+| What the start says | What to do |
+|---|---|
+| It could not bring the accounts up to date, or did not look | Keycloak's admin refused the launcher: see [the next section](#xynolog-start-xynolog-useradd-or-xynolog-identity-sync-is-refused-at-the-admin-login) |
+| Keycloak holds a service's client with another secret, or disabled | Delete the client in the admin console, and start again: the start creates it |
+| Keycloak holds `xynolog-worker-local` with another key than this machine's | The account is another machine's worker's, or this machine's key was made again. `xynolog identity sync` gives it to this machine, and takes it from the worker that has it |
+| A token does not say what this start has just set | Something else at the realm changes it: look for a client scope that does |
+| The Browser's redirect or web origin is missing, or the implicit flow is on | `xynolog identity sync` |
 
-A realm that does not list the Browser's origin refuses the token exchange from it: sign-in fails as `error=Verification` *after* a redirect that worked, because the Browser completes its exchange from its own origin and the realm returns no `Access-Control-Allow-Origin`. The preflight names this, and the same `sync` repairs it. Moving the Browser to another port in its document needs a `sync` too, because web origins carry the port ([The Browser](CONFIGURATION.md#the-browser)).
+A realm that does not list the Browser's origin refuses the token exchange from it: sign-in fails as `error=Verification` *after* a redirect that worked, because the Browser completes its exchange from its own origin and the realm returns no `Access-Control-Allow-Origin`. Moving the Browser to another port in its document needs a `sync` too, because web origins carry the port ([The Browser](CONFIGURATION.md#the-browser)).
 
-Needs the shared Keycloak running, and its bootstrap admin password (`$KC_BOOTSTRAP_ADMIN_PASSWORD`, else the one the launcher keeps for the machine). If sync reports a named client *already correct* rather than *created*, it exists with a different secret — delete it in the admin console and sync again. Launcher-run realms only; for your own issuer the refusal names the clients to create.
+`xynolog identity sync` needs the shared Keycloak running, and its bootstrap admin password (`$KC_BOOTSTRAP_ADMIN_PASSWORD`, else the one the launcher keeps for the machine). It reaches launcher-run realms only. For your own issuer the refusal names the clients to create, and what their tokens must say.
 
 ### `xynolog start`, `xynolog useradd` or `xynolog identity sync` is refused at the admin login
 
-Each signs in to Keycloak's own admin, in its `master` realm, from this machine — `xynolog start` only when it must create the knowledge base's realm. The error carries Keycloak's reason:
+Each signs in to Keycloak's own admin, in its `master` realm, from this machine. A start does so to create the knowledge base's realm, and to see whether its accounts are up to date. Where the realm exists and they are, a start that is refused warns and goes on. The error carries Keycloak's reason:
 
-- **`Invalid user credentials`** — the bootstrap admin password is not the one the realms' database was created with. Keycloak creates that admin on its first boot only; the launcher keeps the password for the machine, in `shared/keycloak-admin-password` under its data home, and `$KC_BOOTSTRAP_ADMIN_PASSWORD` overrides it.
+- **`Invalid user credentials`** — the bootstrap admin password is not the one the realms' database was created with. Keycloak creates that admin on its first boot only; the launcher keeps the password for the machine, in `shared/keycloak-admin-password` under its data home, and `$KC_BOOTSTRAP_ADMIN_PASSWORD` overrides it. If nobody has the first password any more, give the admin the one the launcher keeps. Make a second admin beside the running Keycloak (it asks for a password; use your container engine):
+
+  ```bash
+  container exec -it xynolog-keycloak /opt/keycloak/bin/kc.sh bootstrap-admin user --username rescue
+  ```
+
+  Sign in to the admin console as `rescue`, in the `master` realm. Under *Users*, set the password of `admin` to the one in `shared/keycloak-admin-password`, not temporary, and delete `rescue`. No realm and no account is lost.
 - **`HTTPS required`** — the master realm accepts plain HTTP only from an address it counts as private, and some runtimes deliver this machine's connections from one it does not (Docker Desktop does). `xynolog start` lets the master realm answer plain HTTP, from inside the Keycloak container, every time it starts one, and warns when it cannot.
 
 ### A service never picks up work
@@ -95,7 +104,9 @@ Every service authenticates at the knowledge base's issuer as its own account (c
 xynolog logs --service worker | grep -iE "token|auth|oidc|client"
 ```
 
-A worker is a special case: its token must also carry the `xynolog-worker` role, or it authenticates and is never granted a job. A realm missing that role is repaired the same way.
+A worker's token carries the `xynolog-worker` role and no service's, or it authenticates and is never granted a job. A start sets that in a realm the launcher runs.
+
+A worker that takes no job, and logs `what the agent is called could not be said there`, is older than its account: a knowledge base's issuer says what a worker is called, and this one still tries to say it. Name the launcher's images release in the worker's document ([Upgrading a stack](MAINTENANCE.md#upgrading-a-stack)).
 
 `xynolog start` runs an identity preflight that proves every service account against the realm before starting anything, so a fresh start names the failing client — and [the repair](#xynolog-start-refuses-at-the-identity-preflight) — up front.
 
