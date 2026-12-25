@@ -35,7 +35,7 @@ There is no schema migration: the gateway holds no database, and Keycloak manage
 
 1. **Upgrade the launcher**: `brew upgrade xynolog`.
 2. **Name the images release it goes with** in every document that names one of Xynolog's images. A document is written once, at the release of the launcher that wrote it, and a newer launcher leaves it as it is.
-   - **The worker's and the Browser's documents** are this machine's, and serve every knowledge base here: `spec.worker.image` in the file `xynolog settings worker --path` names ([The worker](CONFIGURATION.md#the-worker)), and `spec.image` in the one `xynolog settings browser --path` names ([The Browser](CONFIGURATION.md#the-browser)). Delete one you never changed, and `xynolog settings worker` or `xynolog settings browser` writes it again and shows it: the release it names is the one the launcher goes with.
+   - **The workers' and the Browser's documents** are this machine's, and serve every knowledge base here: `spec.worker.image` in the file `xynolog settings worker --path` names ([The workers' document](CONFIGURATION.md#the-workers-document)), and `spec.image` in the one `xynolog settings browser --path` names ([The Browser](CONFIGURATION.md#the-browser)). Delete one you never changed, and `xynolog settings worker` or `xynolog settings browser` writes it again and shows it: the release it names is the one the launcher goes with. `xynolog worker add` changes the workers' document, so don't delete it once you have added a worker: its `spec.workers` is where they are.
    - **The knowledge base's own**, in `.xynolog/stack/`: write the same release into each Xynolog `image`.
 3. **Stop and start**, in each knowledge base:
 
