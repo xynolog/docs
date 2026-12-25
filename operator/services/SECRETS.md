@@ -5,7 +5,7 @@ Two kinds of secret reach a running stack, and the launcher treats them in oppos
 - **Values the launcher keeps.** It generates them once and keeps them, because each one must
   outlive the stack: the token-signing key, the identity provider's credentials, and the
   passwords of the daemons it runs. Most are a knowledge base's; the Neo4j password is one.
-  What serves every knowledge base here, the shared issuer and the worker, has values of the
+  What serves every knowledge base here, the shared issuer and the workers, has values of the
   machine's.
 - **Values you own.** The launcher never stores them. It keeps a pointer to where each one
   lives and reads it at every start. An inference API key such as `ANTHROPIC_API_KEY` is one.
@@ -20,17 +20,17 @@ command line.
 | Token-signing key | `JWT_SECRET` | `jwt-secret` | the gateway |
 | Keycloak's admin password | `KC_BOOTSTRAP_ADMIN_PASSWORD` | `keycloak-admin-password`, for the machine rather than a knowledge base | the shared Keycloak, `xynolog useradd`, and `xynolog clean` when it deletes a realm |
 | A service's account secret | `XYNOLOG_OIDC_CLIENT_SECRET_<SERVICE>` | `oidc-client-secret-<service>` | that service, and the realm a start creates |
-| The worker's key | `XYNOLOG_OIDC_CLIENT_KEY` | `worker-key`, for the machine rather than a knowledge base | the worker, which signs its sign-ins with it; every realm the launcher runs holds its public half |
+| A worker's key | `XYNOLOG_OIDC_CLIENT_KEY` | `worker-key` for `local`, `worker-key-<name>` for any other; for the machine rather than a knowledge base | that worker, which signs its sign-ins with it; the realm of each knowledge base it serves holds its public half |
 | Neo4j's password | `NEO4J_PASSWORD` | `neo4j-password` | Neo4j, the librarian and the weaver |
 | PostgreSQL's password | `POSTGRES_PASSWORD` | `postgres-password`, for the machine rather than a knowledge base | the shared issuer's PostgreSQL, and Keycloak's connection to it |
 | The broker's password | `NATS_PASSWORD` (user `NATS_USER`, always `xynolog`) | `nats-password` | the NATS broker, the dispatcher, and the gateway when its signal plane is the broker |
 | Qdrant's API key | `QDRANT_API_KEY` | `qdrant-api-key`, for the machine rather than a knowledge base when the knowledge base names the shared Qdrant | Qdrant, the tokens minted from it, and `xynolog clean` when it deletes a knowledge base's index at the shared Qdrant |
 
-There is one service account for each stack service: the gateway, archivist, dispatcher,
-librarian, smelter, weaver and worker. Each proves itself with its secret but the worker, which
-proves itself with a key: one RSA key for the machine, never sent anywhere — the worker signs
-each sign-in with it, and a realm holds only its public half. `xynolog worker key` prints that
-public half. A daemon's password exists only when the launcher runs that daemon.
+There is one service account for each stack service (the gateway, archivist, dispatcher,
+librarian, smelter and weaver) and one for each worker. Each service proves itself with its
+secret. A worker proves itself with a key: an RSA key of its own, never sent anywhere. The worker
+signs each sign-in with it, and a realm holds only its public half. `xynolog worker key --worker
+<name>` prints that public half. A daemon's password exists only when the launcher runs that daemon.
 
 **The vector index's tokens.** Qdrant answers only a request that carries its key or a token
 signed with it. The launcher keeps the key and gives it to no service. At each start it signs a
@@ -47,7 +47,7 @@ token is kept nowhere, and a new key ends every token signed with the one before
 claims. A Qdrant somebody else runs is handed tokens its operator names instead
 ([Configuration](../administration/CONFIGURATION.md#graph-and-vectors)).
 
-The machine's values (the worker's key; Keycloak's admin and PostgreSQL's passwords for the
+The machine's values (each worker's key; Keycloak's admin and PostgreSQL's passwords for the
 issuer every knowledge base signs in at; and the shared Qdrant's API key) are kept in the file
 store under the launcher's data directory, `shared/<name>`, whichever store a knowledge base
 names: a store is a knowledge base's setting, and the machine has none.

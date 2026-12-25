@@ -220,13 +220,14 @@ Details worth knowing:
 
 A knowledge base admits a worker the way it admits a person: by an account its operator makes. A person's account holds a password or a passkey; a worker's holds the public half of the key that its owner's machine keeps. Nothing secret passes between the two people, either way.
 
-**The worker's owner** prints the public half on the machine that runs the worker, and sends it:
+**The worker's owner** adds a worker to their machine ([Adding a worker](CONFIGURATION.md#adding-a-worker)), prints the public half of its key there, and sends it:
 
 ```bash
-xynolog worker key > alice.jwks
+xynolog worker add cloud --inference anthropic
+xynolog worker key --worker cloud > alice.jwks
 ```
 
-It is a JWK Set: the key, and the key id each of the worker's sign-ins names (the key's RFC 7638 thumbprint). `xynolog worker key --pem` prints the key as a PEM instead, with the key id on stderr. The private half never leaves that machine.
+It is a JWK Set: the key, and the key id each of the worker's sign-ins names (the key's RFC 7638 thumbprint). `xynolog worker key --worker cloud --pem` prints the key as a PEM instead, with the key id on stderr. The private half never leaves that machine.
 
 ### At a knowledge base the launcher runs
 
@@ -234,30 +235,32 @@ It is a JWK Set: the key, and the key id each of the worker's sign-ins names (th
 xynolog identity grant alice --key alice.jwks
 ```
 
-This creates one client in the realm, `xynolog-worker-alice`. It is the client the launcher makes for its own machine's worker, `xynolog-worker-local`, with another key:
+`alice` is what the worker is called here, whatever its owner calls it. This creates one client in the realm, `xynolog-worker-alice`. It is the client the launcher makes for a worker of its own machine, such as `xynolog-worker-local`, with another key:
 
 - confidential, authenticating by signed JWT with that key;
 - its client-credentials grant enabled;
 - its token stamped with `xynolog-worker` as its one role, in the flat `roles`; with a `kind` of `agent`; with its client id as its `name`; and with this knowledge base's audience.
 
-It prints the knowledge base's domain, the client id, the gateway's address, and the `xynolog worker kb add` line that adds this knowledge base on the worker's machine, to send back. None of it is secret. Before anything reaches the realm, it refuses a private key, a key that is not RSA, and the label `local`. If the knowledge base's documents state the gateway at a loopback address, it warns, since a worker on another machine cannot reach one.
+It prints the knowledge base's domain, the client id, the gateway's address, and the `xynolog worker kb add` line that adds this knowledge base on the worker's machine, to send back. None of it is secret. Before anything reaches the realm, it refuses a private key, a key that is not RSA, and a name that one of this machine's own workers has or had here, unless the key is that worker's. If the knowledge base's documents state the gateway at a loopback address, it warns, since a worker on another machine cannot reach one.
 
-Granting the same key again changes nothing. A new key under the same label replaces the old one on the same client, so the worker keeps its account, and the subject the knowledge base knows it by.
+Granting the same key again changes nothing. A new key under the same name replaces the old one on the same client, so the worker keeps its account, and the subject the knowledge base knows it by.
+
+`xynolog identity workers` lists the workers other people run that are let in here: what each is called, the identity it acts under, and whether its account is locked. This machine's own are in `xynolog worker list`.
 
 ```bash
 xynolog identity revoke alice
 ```
 
-This deletes that client, and no other. The worker's next sign-in is refused, and it stops working for this knowledge base alone. A token it already holds stays good until it expires, within the realm's access-token lifetime ([Token lifecycle](#token-lifecycle), [Revocation](#revocation)).
+This deletes that client, and no other. A worker of this machine's is switched off instead ([The workers](CONFIGURATION.md#the-workers)). The worker's next sign-in is refused, and it stops working for this knowledge base alone. A token it already holds stays good until it expires, within the realm's access-token lifetime ([Token lifecycle](#token-lifecycle), [Revocation](#revocation)).
 
-Both need the realm's bootstrap admin password, as `xynolog identity sync` does.
+All three need the realm's bootstrap admin password, as `xynolog identity sync` does.
 
 ### At an issuer you run
 
 Create the client yourself. It is the same client:
 
 - **Confidential**, authenticating by a **signed JWT**: RFC 7523's client assertion, RS256. Keycloak calls this authenticator "Signed JWT".
-- **The worker's public key registered on it**, under the key id each assertion names: the `kid` of the JWK Set that `xynolog worker key` prints. An issuer given the PEM must be given that key id too; Keycloak refuses an assertion naming a key id its client does not hold.
+- **The worker's public key registered on it**, under the key id each assertion names: the `kid` of the JWK Set that `xynolog worker key --worker <name>` prints. An issuer given the PEM must be given that key id too; Keycloak refuses an assertion naming a key id its client does not hold.
 - **The client-credentials grant enabled**, and nothing else: no browser flow, no password grant.
 - **A flat `roles` claim** carrying `xynolog-worker` and not `xynolog-service`, a **`kind`** of `agent`, a **`name`**, what the worker is called here, and an **`aud`** carrying this knowledge base's resource identifier ([At the issuer](#at-the-issuer)).
 
@@ -267,13 +270,13 @@ To revoke, delete the client.
 
 ### What the worker's owner does with it
 
-`xynolog identity grant` prints the knowledge base's domain, its gateway's address and the client id, and the line that adds the knowledge base to the worker, to run on the worker's machine, inside a local knowledge base the worker serves:
+`xynolog identity grant` prints the knowledge base's domain, its gateway's address and the client id, and the line that adds the knowledge base to the worker, to run on the worker's machine with the worker's name there:
 
 ```bash
-xynolog worker kb add kb.example.org --gateway https://kb.example.org --client-id xynolog-worker-alice
+xynolog worker kb add kb.example.org --worker cloud --gateway https://kb.example.org --client-id xynolog-worker-alice
 ```
 
-The machine runs one worker, serving a list of knowledge bases kept beside its key. A local knowledge base's `xynolog start` puts it on the list when its Inference document gives one of its jobs an engine. `xynolog worker kb add`, run inside one on the list, adds a knowledge base someone else runs, and the worker offers it the engines the local one's Inference document gives it, on this machine's provider keys. The launcher takes the issuer from the gateway, which names it at `/.well-known/oauth-protected-resource`. The next start runs the worker serving every knowledge base on the list: at each it signs in as the client that knowledge base's realm holds the key on, with the one key. `xynolog worker kb list` shows the list, and `xynolog worker kb remove <domain>` takes one off; a local one whose engines an added one is offered is refused until that one is removed. A local knowledge base taken off the list while one added from it remains leaves that one unserved, which the start says, until the local one's next start.
+The worker has to be one the machine provides: `local`, and a worker named for a knowledge base's own document, have only the models that knowledge base gives them. It does the same jobs there as everywhere, on this machine's provider keys. The launcher takes the issuer from the gateway, which names it at `/.well-known/oauth-protected-resource`. The worker serves the knowledge base from the next start: there it signs in as the client that knowledge base's realm holds its key on. `xynolog worker list` shows every knowledge base a worker serves, and `xynolog worker kb remove <domain> --worker cloud` takes one off.
 
 A worker started another way is given the same in its document: one `knowledgeBases` entry for each knowledge base, with its domain, its gateway, its issuer and client id, and the engines it offers it ([the worker's configuration](https://github.com/xynolog/images/blob/main/worker/README.md#configuration)). Its key is `XYNOLOG_OIDC_CLIENT_KEY` in its environment, the same for every knowledge base.
 
@@ -314,11 +317,11 @@ An operator federating a **different** issuer owes Xynolog the following. Everyt
 
 **For people to sign in at all**, the issuer needs a public client that supports the device grant (for `xynolog login`) and an authorization endpoint that enforces PKCE with redirect URIs covering the Browser.
 
-**Each Xynolog service needs its own client**, not one shared between them: the archivist, dispatcher, gateway, librarian, smelter, weaver and worker each authenticate as themselves, and a shared credential would let any one of them act as any other. For the Keycloak the launcher runs, named by `spec.issuer.shared`, the launcher creates all seven in the knowledge base's realm. For an issuer at `spec.issuer.external` you create them there and supply each secret as `XYNOLOG_OIDC_CLIENT_SECRET_<SERVICE>` — but the worker's: the worker proves itself with a key, signing each sign-in (a JWT client assertion, RFC 7523), so its client, `xynolog-worker-local`, authenticates by signed JWT and holds the public key `xynolog worker key` prints. See [Maintenance](./MAINTENANCE.md) for rotation.
+**Each Xynolog service needs its own client**, not one shared between them: the archivist, dispatcher, gateway, librarian, smelter, weaver and worker each authenticate as themselves, and a shared credential would let any one of them act as any other. For the Keycloak the launcher runs, named by `spec.issuer.shared`, the launcher creates all seven in the knowledge base's realm, with a client for each worker that is on. For an issuer at `spec.issuer.external` you create them there and supply each secret as `XYNOLOG_OIDC_CLIENT_SECRET_<SERVICE>` — but the worker's: the worker proves itself with a key, signing each sign-in (a JWT client assertion, RFC 7523), so its client, `xynolog-worker-<name>`, authenticates by signed JWT and holds the public key `xynolog worker key --worker <name>` prints. There is one for each worker you switch on, and you disable it when you switch the worker off. See [Maintenance](./MAINTENANCE.md) for rotation.
 
 `xynolog start` checks every one of these against whatever issuer is configured and reports what it finds, so a federation that does not conform says so at startup rather than one 401 at a time. It refuses an account that lacks its role or carries another's, and warns of a worker with no `name`.
 
-In a realm the launcher runs, every start first brings Xynolog's own accounts up to date, and says what it changed: it creates a client the realm lacks, and has the token of each service and of each worker, the granted ones too, say what is listed here. It changes no person's account, no secret and no worker's key. `xynolog identity sync` does the same without starting anything, and does what a start leaves to you: it puts this machine's key on its own worker's client, adds the loopback redirect URIs and web origins, turns the implicit flow off, and sets the access-token lifetime to match `spec.issuer.shared`. A token already issued says what it said until it expires.
+In a realm the launcher runs, every start first brings Xynolog's own accounts up to date, and says what it changed: it creates a client the realm lacks, has the token of each service and of each worker, the granted ones too, say what is listed here, gives each of this machine's workers its present key, and locks the account of each that is off. It changes no person's account, no secret and no granted worker's key. It knows an account of this machine's by the key it last gave it: one that holds another key is somebody else's worker's, and the start leaves it and refuses. `xynolog identity sync` does the same without starting anything, and does what a start leaves to you: it adds the loopback redirect URIs and web origins, turns the implicit flow off, and sets the access-token lifetime to match `spec.issuer.shared`. A token already issued says what it said until it expires.
 
 ### API
 
@@ -337,7 +340,7 @@ In a realm the launcher runs, every start first brings Xynolog's own accounts up
 - The token may lack the claim `subjectClaim` names; the gateway refuses it, naming the claim.
 
 **A granted worker's sign-in is refused (`invalid_client`)**
-- It signs with another key than the one registered: its owner may have made a new one. `xynolog worker key` on its machine prints the key it signs with; grant that one under the same label.
+- It signs with another key than the one registered: its owner may have made a new one. `xynolog worker key --worker <name>` on its machine prints the key it signs with; grant that one under the same name.
 - Its client was revoked.
 - At an issuer you run: the key id registered is not the key's thumbprint, or the issuer does not accept its token endpoint as an assertion's `aud`.
 

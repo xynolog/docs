@@ -26,7 +26,7 @@ Containers run without `--rm`, deliberately: a crashed container stays inspectab
 
 ## Reaching into a container
 
-The launcher has no `exec` verb. Use your container engine. A knowledge base's containers are named `xynolog-<kb>-<product>`, where `<kb>` is its did:web domain made safe for a name; the shared ones, such as the worker, are `xynolog-<name>` ([the launcher's names](../services/OVERVIEW.md#the-launchers-names)):
+The launcher has no `exec` verb. Use your container engine. A knowledge base's containers are named `xynolog-<kb>-<product>`, where `<kb>` is its did:web domain made safe for a name; the shared ones, such as the Browser, are `xynolog-<name>`, and a worker is `xynolog-worker-<name>` ([the launcher's names](../services/OVERVIEW.md#the-launchers-names)):
 
 ```bash
 container exec -it xynolog-<kb>-gateway sh   # or docker exec / podman exec
@@ -75,7 +75,7 @@ A start proves every account and every sign-in client at the issuer before it st
 |---|---|
 | It could not bring the accounts up to date, or did not look | Keycloak's admin refused the launcher: see [the next section](#xynolog-start-xynolog-useradd-or-xynolog-identity-sync-is-refused-at-the-admin-login) |
 | Keycloak holds a service's client with another secret, or disabled | Delete the client in the admin console, and start again: the start creates it |
-| Keycloak holds `xynolog-worker-local` with another key than this machine's | The account is another machine's worker's, or this machine's key was made again. `xynolog identity sync` gives it to this machine, and takes it from the worker that has it |
+| `xynolog-worker-<name>` holds a key this machine did not give it | Two machines that run one knowledge base each call its own worker `local`. If somebody else runs that worker, switch this machine's off here (`xynolog worker kb remove --worker <name>`) and add one with a name of its own ([Adding a worker](CONFIGURATION.md#adding-a-worker)). If it was this machine's, from before its key was made again, give the account the present key: `xynolog worker key --worker <name> > worker-key.json`, then `xynolog identity grant <name> --key worker-key.json` |
 | A token does not say what this start has just set | Something else at the realm changes it: look for a client scope that does |
 | The Browser's redirect or web origin is missing, or the implicit flow is on | `xynolog identity sync` |
 
@@ -116,11 +116,13 @@ xynolog logs --service worker | grep -iE "token|auth|oidc|client"
 
 A worker's token carries the `xynolog-worker` role and no service's, or it authenticates and is never granted a job. A start sets that in a realm the launcher runs.
 
-A worker that takes no job, and logs `what the agent is called could not be said there`, is older than its account: a knowledge base's issuer says what a worker is called, and this one still tries to say it. Name the launcher's images release in the worker's document ([Upgrading a stack](MAINTENANCE.md#upgrading-a-stack)).
+A worker that takes no job, and logs `what the agent is called could not be said there`, is older than its account: a knowledge base's issuer says what a worker is called, and this one still tries to say it. Name the launcher's images release in the workers' document ([Upgrading a stack](MAINTENANCE.md#upgrading-a-stack)).
 
 `xynolog start` runs an identity preflight that proves every service account against the realm before starting anything, so a fresh start names the failing client — and [the repair](#xynolog-start-refuses-at-the-identity-preflight) — up front.
 
-A worker restarted with `xynolog start --service worker` is handed its key again and the same document, so it rejoins with nothing to recover. One started by hand must be given that key as `XYNOLOG_OIDC_CLIENT_KEY`; its document names the client it signs in as at each knowledge base.
+`xynolog worker list` says where each worker is on: one that is off for a knowledge base takes no job there, and its account is locked. `xynolog logs --worker <name>` follows one worker, and `--service worker` every one.
+
+A worker restarted with `xynolog start --worker <name>` is handed its key again and the same document, so it rejoins with nothing to recover. One started by hand must be given that key as `XYNOLOG_OIDC_CLIENT_KEY`; its document names the client it signs in as at each knowledge base.
 
 ### Commands fail, or real-time updates stop
 

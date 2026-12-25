@@ -36,7 +36,7 @@ For a new one, `xynolog init` creates a knowledge base in the current directory 
 | `record` | `gateway`, `archivist`, `dispatcher` and `messaging` (NATS) | each knowledge base's own |
 | `index` | `librarian`, `smelter`, `weaver`, `graph` (Neo4j) and `vectors` (Qdrant) | each knowledge base's own |
 | `issuer` | `identity` (Keycloak) and `identity-store` (its PostgreSQL), where people sign in, each knowledge base in a realm of its own | shared |
-| `knowledge-workers` | `browser`, where people work, and `worker`, which runs agents' jobs | shared |
+| `knowledge-workers` | `browser`, where people work, and `worker`, the workers, which run agents' jobs | shared |
 | `providers` | `inference` and `embedding`: Ollama, or a hosted provider's API | shared |
 | `telemetry` | `collector` (OpenTelemetry), `traces` (Jaeger) and `metrics` (Prometheus) | shared |
 
@@ -77,7 +77,7 @@ xynolog start --dry-run             # print what a start would run, and run noth
 
 Any start also makes sure the Browser is running, at `http://localhost:3000`. It is not part of the stack: one Browser serves every knowledge base here, running on this computer or forwarded from a codespace, and lists them under **Found on this machine**. `xynolog stop` closes it with the last knowledge base, and `xynolog stop --service browser` closes it alone.
 
-The Browser has a document of its own, as a knowledge base's services do: `stack/browser.yaml` in the launcher's state home, naming its image, its memory and the port it is published on. The first start writes it, and says where; `xynolog settings browser` shows it. Edit it, and the next start runs what it says: a port it moves needs `xynolog identity sync` too, so the realm allows sign-in from there ([Configuration](administration/CONFIGURATION.md#the-browser)). The worker's image, memory and log level belong to no knowledge base the same way, in `stack/workers.yaml` beside it ([Configuration](administration/CONFIGURATION.md#the-worker)).
+The Browser has a document of its own, as a knowledge base's services do: `stack/browser.yaml` in the launcher's state home, naming its image, its memory and the port it is published on. The first start writes it, and says where; `xynolog settings browser` shows it. Edit it, and the next start runs what it says: a port it moves needs `xynolog identity sync` too, so the realm allows sign-in from there ([Configuration](administration/CONFIGURATION.md#the-browser)). The workers' image, memory and log level belong to no knowledge base the same way, in `stack/workers.yaml` beside it ([Configuration](administration/CONFIGURATION.md#the-workers)).
 
 To use the Browser without running a stack, see [Get the Browser](../analyst/README.md#get-the-browser).
 
@@ -98,7 +98,7 @@ The services' own ports and the infrastructure's are in [the service catalog](se
 Each knowledge base on this Mac has a port block of its own. Its first start takes the lowest block no other knowledge base keeps, and it keeps that block until `xynolog forget` drops it. Block 0 is the ports above and in the catalog. Block 1 places each of them 10 higher, block 2 20 higher, and so on: on block 1, Neo4j is at 7484 and 7697, NATS at 4232, a Qdrant of the knowledge base's own at 6343, and the services behind the gateway at 24111–24115. Each container still listens on its own port inside; only where it is published moves. Two kinds of port are not in the block:
 
 - **The gateway's** is the one the knowledge base commits. `xynolog init` writes one no other knowledge base this Mac knows commits: 4000, else 4010, 4020, and so on.
-- **The shared services** keep their own ports whichever knowledge base runs: the Browser, the worker, Ollama, the telemetry, the issuer and the shared Qdrant. Keycloak and its PostgreSQL are where the issuer's document places them, 8080 and 5432 unless it says otherwise; `xynolog settings keycloak-port` moves Keycloak ([The issuer's document](administration/CONFIGURATION.md#the-issuers-document)). The shared Qdrant is where its document places it, 6330 unless it says otherwise ([The vector store's document](administration/CONFIGURATION.md#the-vector-stores-document)).
+- **The shared services** keep their own ports whichever knowledge base runs: the Browser, the workers, Ollama, the telemetry, the issuer and the shared Qdrant. Keycloak and its PostgreSQL are where the issuer's document places them, 8080 and 5432 unless it says otherwise; `xynolog settings keycloak-port` moves Keycloak ([The issuer's document](administration/CONFIGURATION.md#the-issuers-document)). The shared Qdrant is where its document places it, 6330 unless it says otherwise ([The vector store's document](administration/CONFIGURATION.md#the-vector-stores-document)).
 
 Each start says where it publishes each service as it comes up.
 
@@ -138,7 +138,7 @@ A stack's containers reach each other through your machine's own address, so the
 
 ## Images built from source
 
-The documents in `.xynolog/stack/` name the image each service runs, and the launcher pulls none tagged `:local`. To run images built from a checkout of [xynolog/images](https://github.com/xynolog/images) instead of the published ones, build them with [`make build`](https://github.com/xynolog/images/blob/main/LOCAL-BUILD.md), name the `:local` images in the documents, and the Browser's and the worker's in their own documents (`xynolog settings browser --path` and `xynolog settings worker --path` say where they are). See [Local Development](../contributor/LOCAL-DEVELOPMENT.md).
+The documents in `.xynolog/stack/` name the image each service runs, and the launcher pulls none tagged `:local`. To run images built from a checkout of [xynolog/images](https://github.com/xynolog/images) instead of the published ones, build them with [`make build`](https://github.com/xynolog/images/blob/main/LOCAL-BUILD.md), name the `:local` images in the documents, and the Browser's and the workers' in their own documents (`xynolog settings browser --path` and `xynolog settings worker --path` say where they are). See [Local Development](../contributor/LOCAL-DEVELOPMENT.md).
 
 ## Related
 
