@@ -38,9 +38,9 @@ A worker does not sign in as a person. It is an agent, and an agent is an accoun
 
 The token the issuer grants is the worker's bearer at the gateway, and the gateway names the worker by that account: `did:web:<domain>:agents:<subject>`, an agent's DID, because the realm marks every agent's account as one (its tokens carry the claim `kind`, holding `agent`). That DID is what the work is attributed to. The model a worker runs is no part of who it is: each annotation it commits names the engine that made it. A process signs in once, whatever models it runs.
 
-What a worker is called is its profile, and it says so itself, as any principal may: a `principal:profile` command, `{ name }`, emitted on its client's wire. The gateway stamps the command with the sender's own DID, so a worker names only itself. Readers name an agent by the last name it said, as they name a person, and leave one that has said nothing unnamed. Xynolog's own worker says its client id, as the workers below do.
+What a worker is called is the `name` its token carries, as a person is called by theirs. The issuer says it, and the worker does not: the gateway reads it from the token and publishes it as `principal:profile` with what the worker writes, and refuses that message from anybody. A worker whose token carries no `name` works all the same, and readers have no name for it. A realm the launcher runs calls each worker by its client id.
 
-The account needs the `xynolog-worker` role at the issuer. The gateway passes on the roles its token carries, and the dispatcher refuses every claim from an account without that one. Granting it to the worker's client is how an operator admits a worker that is not one of the stack's own.
+The account needs the `xynolog-worker` role at the issuer, and not `xynolog-service`, which is for the knowledge base's own services. The gateway passes on the roles its token carries, and the dispatcher refuses every claim from an account without that one. Granting it to the worker's client is how an operator admits a worker that is not one of the stack's own.
 
 `startAgentSession` signs the worker in, asks the gateway its DID, and keeps its token fresh for as long as the process runs: it asks the issuer for a new one as each comes due, and at once when the gateway refuses one. The client is built over what it holds. Each takes the timing it waits: `discoverIssuer`, `startAgentSession` and the transport wait `DEFAULT_TRANSPORT_TIMING`, and the client waits `DEFAULT_CLIENT_TIMING`, the bounds Protocol gives (`client/timing.json`), from `@xynolog/core`. A worker that means other bounds builds its own record.
 
@@ -174,7 +174,7 @@ async function recordHighlights(
 }
 ```
 
-`generator` is the worker's own statement of what made the annotations: the agent it signed in as, by the DID the gateway named it with, and the engine it ran (`provider`, `model`). It carries no name: readers name the agent by [what it says it is called](#who-a-worker-is). The record refuses a `generator` whose `@id` is not the writer's own.
+`generator` is the worker's own statement of what made the annotations: the agent it signed in as, by the DID the gateway named it with, and the engine it ran (`provider`, `model`). It carries no name: readers name the agent by [what its issuer calls it](#who-a-worker-is). The record refuses a `generator` whose `@id` is not the writer's own.
 
 The commit waits for the record's acknowledgement. When none comes it asks the record whether the batch landed, and fails only if that cannot be established. When the job settles, it says how its commits were established; the worker states none of that itself. The worker's stream must name `JOB_COMMIT_CHANNELS`, as the sign-in above does.
 
@@ -259,8 +259,6 @@ async function main(): Promise<void> {
   const client = new XynologClient(transport, new HttpContentTransport(transport), transport, {
     timing: DEFAULT_CLIENT_TIMING,
   });
-  // What it is called, said as itself: here, its client id.
-  await client.wire.emit('principal:profile', { name: clientId });
 
   const claims = client.job.claim({
     accepts: [{ jobType: 'mark', params: { motivation: 'highlighting' } }],
@@ -331,8 +329,6 @@ let credential = KeyCredential {
     client_id,
     private_key: private_key_from_pem(key)?,
 };
-// What the agent says it is called: here, its client id.
-let called = credential.client_id.clone();
 // A worker signs in as a daemon does: as itself, the agent its work is
 // attributed to.
 let agent = AgentToken::sign_in(
@@ -345,7 +341,7 @@ let agent = AgentToken::sign_in(
 println!("working as {}", agent.did());
 // What made the annotations it commits: the agent, as the gateway names
 // it, and the engine it ran. It carries no name: readers name the agent
-// by what it says it is called.
+// by what its issuer calls it.
 let (provider, model) = ("ollama", "gemma3:4b");
 let generator = AgentSoftware {
     id: Some(agent.did().to_string()),
@@ -370,18 +366,6 @@ let client = client(
     },
     ClientOptions::default(),
 );
-// It says what it is called, as itself, once. Readers name it by the
-// last name it said, as they name a person.
-client
-    .wire()
-    .emit::<PrincipalProfile>(
-        &PrincipalProfileCommand {
-            _user_id: None,
-            name: called,
-        },
-        Envelope::default(),
-    )
-    .await?;
 
 // What it accepts: the `mark` jobs of one motivation.
 let highlighting = MarkJobFilter::new(MarkJobFilterParams {
@@ -468,7 +452,6 @@ The Python SDK is one package, `xynolog`. `AgentToken`, held with `async with`, 
 
 ```python
 from xynolog.annotations import QuotedText, annotation_of_span, reconcile
-from xynolog.channels import PRINCIPAL_PROFILE
 from xynolog.claims import JOB_CLAIM_CHANNELS, JOB_COMMIT_CHANNELS, ClaimRefusal, HeldMarkJob, HeldYieldJob
 from xynolog.client import XynologClient
 from xynolog.http import AgentToken, HttpTransport, KeyCredential, ServiceToken, private_key_from_pem
@@ -481,7 +464,6 @@ from xynolog.types import (
     MarkJobDone,
     MarkJobFilter,
     MarkJobFilterParams,
-    PrincipalProfileCommand,
 )
 
 PROVIDER, MODEL = "ollama", "gemma3:4b"
@@ -522,8 +504,6 @@ async def work(gateway: str, issuer: str, client_id: str, key: str) -> None:
         XynologClient(transport, transport.content, transport) as client,
     ):
         print(f"working as {agent.did}")
-        # It says what it is called, as itself: here, its client id. Readers name it by the last name it said, as they name a person.
-        await client.wire.emit(PRINCIPAL_PROFILE, PrincipalProfileCommand(name=client_id))
         # What made the annotations it commits: the agent, as the gateway names it, and the engine it ran. It carries no name.
         generator = AgentSoftware(type="Software", id=agent.did, provider=PROVIDER, model=MODEL)
         # Leaving this block stops the worker: a job it still holds is failed first, and the queue retries it.

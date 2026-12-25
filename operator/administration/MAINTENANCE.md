@@ -55,7 +55,7 @@ Three things a start may do on an upgrade:
 - **Refuse over the database.** PostgreSQL's data is never cleared for you. If the Issuer document names a different database image than the one that wrote the data, the start refuses and names the fix ([Troubleshooting](TROUBLESHOOTING.md#an-image-version-mismatch-on-start)).
 - **Bring the realm's accounts up to date.** When what a service's or a worker's account must carry has changed, the start changes it in the realm the launcher runs, and says so. It needs Keycloak's admin password for that, which the launcher keeps for the machine. A start that is refused there says why ([Troubleshooting](TROUBLESHOOTING.md#xynolog-start-refuses-at-the-identity-preflight)). At an issuer you run, the accounts are yours to change ([At the issuer](AUTHENTICATION.md#at-the-issuer)).
 
-Upgrade the worker with the launcher. The launcher makes the worker's account for the worker of its own release, and an older one may do no job. A start warns when the worker's document names an older release than the launcher's.
+Upgrade the worker with the launcher. The launcher makes the worker's account for the worker of its own release, and an older one may do no job. A worker on another machine that serves this knowledge base is upgraded before it, by whoever runs it: one older than the knowledge base may take no job from it. A start warns when the worker's document names an older release than the launcher's.
 
 ## Secret rotation
 
