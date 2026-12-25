@@ -6,7 +6,7 @@ What Xynolog enforces, what it leaves to the issuer and to your platform, and wh
 
 **Every request is authenticated.** Authentication is bearer-only: an `Authorization: Bearer` token on every request, and no session cookies. Xynolog is a resource server, not an authorization server. It runs no sign-in flow and holds no password. People and services obtain tokens from the knowledge base's trusted issuer, and the gateway verifies each one against that issuer's published keys. Four operations are public: `GET /`, `GET /api/health`, `GET /api/openapi.json` and `GET /.well-known/oauth-protected-resource`. [Authentication](./AUTHENTICATION.md) has the whole model.
 
-**There is one authorization decision: authenticated, or 401.** No gateway route returns 403, and none reads a human role. Every authenticated caller can read and write all content in the knowledge base. Two roles exist, and both mark services, not people: `xynolog-service` admits a service's account to the archivist, and `xynolog-worker` admits a worker's claim on a job. See [RBAC.md](https://github.com/xynolog/protocol/blob/main/contract/RBAC.md).
+**There is one authorization decision: authenticated, or 401.** No gateway route reads a human role, and every authenticated caller can read and write all content in the knowledge base. Two roles exist, and neither is a person's: `xynolog-service` marks the account of one of the knowledge base's own services, and admits it to the archivist; `xynolog-worker` marks a worker's, and admits its claim on a job. An account carries one of them, not both. The gateway reads them in one place, where a message is sent on the bus: one that only a service or only a worker may send is refused to anybody else with 403. See [RBAC.md](https://github.com/xynolog/protocol/blob/main/contract/RBAC.md).
 
 **Every body is validated.** Each JSON body is checked against its schema in `protocol/definitions/` and bounded by its operation's size limit.
 
@@ -57,7 +57,7 @@ Every published image is scanned for `HIGH` and `CRITICAL` vulnerabilities befor
 
 ## What to watch
 
-- **401 responses.** It is the only refusal the gateway issues for identity. A 403 in your logs came from something in front of it.
+- **401 responses.** It is the only refusal the gateway issues for identity. Its one 403 is for a message on the bus that the caller's role does not let it send; any other 403 in your logs came from something in front of it.
 - **429 and 503 responses**, which mean a principal or the process reached a limit.
 - **Sign-in failures**, which are in the issuer's logs. The gateway is never contacted for a sign-in that fails.
 
