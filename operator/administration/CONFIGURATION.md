@@ -283,7 +283,7 @@ xynolog worker kb remove --worker cloud            # switch it off for this know
 xynolog worker remove cloud                        # remove it from this machine
 ```
 
-A worker that is switched off stops work at that knowledge base, and its account there is locked: it can neither sign in nor read anything. Switched on again it is the same worker, and what it did before is still its own. At an issuer you run the launcher cannot lock an account; it says so, and the lock is yours to set.
+A worker that is switched off stops work at that knowledge base, and its account there is locked, so it can no longer sign in; a token it already holds runs out within the realm's access-token lifetime. Switched on again it is the same worker, and what it did before is still its own. At an issuer you run the launcher cannot lock an account; it says so, and the lock is yours to set.
 
 Removing a worker stops it, locks its accounts and destroys its key. What it did stays in each record under its name. A knowledge base's own workers are not removed: they are its documents'.
 
