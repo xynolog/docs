@@ -327,6 +327,7 @@ See [EVENTS.md](EVENTS.md) for complete event documentation.
 import { SvgDrawingCanvas } from '@xynolog/react-ui';
 
 declare const imageUrl: string; // the image's media URL
+declare const showDownload: () => void; // the host's own: offer the file in the image's place
 
 <SvgDrawingCanvas
   imageUrl={imageUrl}
@@ -336,10 +337,15 @@ declare const imageUrl: string; // the image's media URL
   selectedMotivation="highlighting"
   session={session}
   hoveredAnnotationId={hoveredAnnotationId}
+  onLoadError={showDownload}
 />
 ```
 
-The canvas takes no callbacks: drawing a shape calls `session.client.mark.request(...)`, which
+The canvas calls `onLoadError` when the image does not load, as when the browser does not decode
+its type: the host shows something in its place, as `BrowseView` and `AnnotateView` show the type
+and the download.
+
+What a person draws takes no callback: drawing a shape calls `session.client.mark.request(...)`, which
 emits `mark:requested` with an `SvgSelector`, and clicking an existing shape emits `browse:click`.
 
 The canvas asks for the image's anchored text itself, as soon as it has a `session`, and takes no

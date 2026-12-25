@@ -53,15 +53,15 @@ metadata:
 spec:
   logLevel: info
   gateway:
-    image: ghcr.io/xynolog/xynolog-gateway:latest
+    image: ghcr.io/xynolog/xynolog-gateway:26.12.1
     resources: { limits: { memory: 2G } }
     port: 4000
     publicURL: http://localhost:4000
   dispatcher:
-    image: ghcr.io/xynolog/xynolog-dispatcher:latest
+    image: ghcr.io/xynolog/xynolog-dispatcher:26.12.1
     resources: { limits: { memory: 2G } }
   archivist:
-    image: ghcr.io/xynolog/xynolog-archivist:latest
+    image: ghcr.io/xynolog/xynolog-archivist:26.12.1
     resources: { limits: { memory: 2G } }
   messaging:
     jobs: { type: jetstream }
@@ -89,7 +89,7 @@ The issuer is chosen the same way, one level up: the KnowledgeBase names the iss
 
 ### Images
 
-Every container the launcher runs from a document runs the `image` that document names, as a registry names it. `xynolog init` writes `ghcr.io/xynolog/xynolog-<service>:latest` for each of Xynolog's services, and for each daemon a release pinned by its digest, `name:tag@sha256:<digest>`: the tag says which release, and the digest names its exact bytes, which a tag moved later cannot change. Every start pulls the images of Xynolog's services, so a moving tag such as `latest` brings the newest; to run another version, name it in the document.
+Every container the launcher runs from a document runs the `image` that document names, as a registry names it. `xynolog init` writes `ghcr.io/xynolog/xynolog-<service>:<release>` for each of Xynolog's services, the images release the launcher itself was released with, and for each daemon a release pinned by its digest, `name:tag@sha256:<digest>`: the tag says which release, and the digest names its exact bytes, which a tag moved later cannot change. A document is written once, and a newer launcher leaves it as it is: to run another release, name it in the document ([Upgrading a stack](MAINTENANCE.md#upgrading-a-stack)). Every start pulls the images of Xynolog's services, so a moving tag such as `latest`, where you write one, brings the newest.
 
 An image of Xynolog's runs only when a release built it: `xynolog start` verifies its build provenance first, and runs it by its digest ([What `xynolog start` checks](IMAGES.md#what-xynolog-start-checks)).
 
@@ -242,7 +242,7 @@ kind: Browser
 metadata:
   name: browser
 spec:
-  image: ghcr.io/xynolog/xynolog-browser:latest
+  image: ghcr.io/xynolog/xynolog-browser:26.12.1
   resources:
     limits:
       memory: 1G
@@ -299,7 +299,7 @@ metadata:
 spec:
   logLevel: info
   worker:
-    image: ghcr.io/xynolog/xynolog-worker:latest
+    image: ghcr.io/xynolog/xynolog-worker:26.12.1
     resources:
       limits:
         memory: 2G

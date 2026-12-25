@@ -104,7 +104,7 @@ const { annotations } = useResourceLoader(session.client, resourceId);  // group
 />
 ```
 
-**Key props:** `content`, `mimeType`, `resourceUri` (a `ResourceId`), `annotations`, `annotateMode`, `session`, and the language, `locale` or `translationManager` (required); `hoveredAnnotationId?`, `selectedClick?`, `hoverDelayMs?`, `sparkleAnnotationIds?`, `renderers?` (override the read-only media renderers).
+**Key props:** `content`, `mimeType` (`undefined` for a resource with no display, which the view then says), `resourceUri` (a `ResourceId`), `annotations`, `annotateMode`, `session`, and the language, `locale` or `translationManager` (required); `hoveredAnnotationId?`, `selectedClick?`, `hoverDelayMs?`, `sparkleAnnotationIds?`, `renderers?` (override the read-only media renderers).
 
 ### AnnotateView
 
@@ -135,7 +135,7 @@ const [uiState, setUiState] = useState<AnnotationUIState>({
 />
 ```
 
-**Key props:** `content`, `resourceUri` (a `ResourceId`), `annotations`, `uiState`, `annotateMode`, `session`, and the language, `locale` or `translationManager` (required); `mimeType?`, `onUIStateChange?`, `editable?`, `enableWidgets?`, `getTargetResourceName?`, `generatingReferenceId?`, `showLineNumbers?`, `hoverDelayMs?`, `sparkleAnnotationIds?`.
+**Key props:** `content`, `mimeType` (as `BrowseView` takes it), `resourceUri` (a `ResourceId`), `annotations`, `uiState`, `annotateMode`, `session`, and the language, `locale` or `translationManager` (required); `onUIStateChange?`, `editable?`, `enableWidgets?`, `getTargetResourceName?`, `generatingReferenceId?`, `showLineNumbers?`, `hoverDelayMs?`, `sparkleAnnotationIds?`.
 
 ### AnnotationHistory
 

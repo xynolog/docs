@@ -17,7 +17,7 @@ A reference in Xynolog leads to one resource: an annotation on a passage, bound 
 - A **Relationship resource** for each related pair, with entity types `['Relationship', '<type>']`. Its text names the two nodes, and a reference on each name is bound to that node.
 - A **reference on the passage** that establishes the relationship, bound to the Relationship resource and tagged with the relationship's type.
 
-The graph then reads passage → relationship → the two nodes. `gather.referencedBy(node)` lists the relationships a node is in, `gather.referencedBy(relationship)` lists every passage that establishes one, and `browse.resources({ entityType: 'kinship' })` lists every relationship of a type.
+The graph then reads passage → relationship → the two nodes. `gather.referencedBy(node)` lists the relationships a node is in, a page at a time, `gather.referencedBy(relationship)` lists the passages that establish one the same way, and `browse.resources({ entityType: 'kinship' })` lists every relationship of a type.
 
 ## Who decides
 
@@ -279,5 +279,5 @@ relate(file).catch((e) => {
 - **Relationships are sparse.** A hundred passages might state twenty to fifty. If you are writing one for every pair of names in a paragraph, you are recording co-occurrence. Record what the text states.
 - **One Relationship resource for each pair and type.** Every passage that establishes it is bound to the same one, so the resource collects its own evidence.
 - **Edges feed aggregates.** [`xynolog-aggregate`](../xynolog-aggregate/SKILL.md) composes a family tree, a precedent graph or a party chart by walking them.
-- **Check results** with `await xynolog.gather.referencedBy(relationshipId).fresh()` for the passages that establish a relationship, and `await xynolog.browse.resources({ entityType: 'kinship' }).fresh()` for every relationship of a type.
+- **Check results** with `await xynolog.gather.referencedBy(relationshipId).fresh()` for the passages that establish a relationship (its `referencedBy` is a page of them, and its `total` how many there are), and `await xynolog.browse.resources({ entityType: 'kinship' }).fresh()` for every relationship of a type.
 - **Errors.** Every SDK throw extends `XynologError`: catch it and route on its `code`. See [Error Handling](../../Usage.md#error-handling).

@@ -22,7 +22,7 @@ When a workflow does both, build the nodes first and write the report about them
 ## The shape
 
 1. **Name the anchor**: the resource the aggregate is about. A case, a literary work, a person, a matter.
-2. **Collect what refers to it.** `gather.referencedBy(anchor)` lists every reference bound to the anchor: the annotation, the resource it is on, and the text it covers.
+2. **Collect what refers to it.** `gather.referencedBy(anchor)` gives a page of the references bound to the anchor, each with the annotation, the resource it is on, and the text it covers. Read every page: one page is 50 references, or 100 at most, and its `total` says how many there are.
 3. **Gather an excerpt for each**, if the report quotes its sources (`gather.annotation`).
 4. **Compose Markdown**: a title, a summary, a table or list with a link back to each source, and whatever narrative the report needs.
 5. **Yield it** with `yield.resource`, stamped with the kind of aggregate it is and the umbrella type `Aggregate`.
@@ -73,12 +73,23 @@ const xynolog = opened.session.client;
 ## Steps 1 and 2: the anchor and what refers to it
 
 ```typescript
-import { resourceId } from '@xynolog/sdk';
+import { resourceId, type ResourceId } from '@xynolog/sdk';
+import type { GetReferencedByResponse } from '@xynolog/core';
+
+/** Every reference bound to a resource, read a page at a time. */
+async function referencesTo(id: ResourceId): Promise<GetReferencedByResponse['referencedBy']> {
+  const references: GetReferencedByResponse['referencedBy'] = [];
+  for (;;) {
+    const page = await xynolog.gather.referencedBy(id, { offset: references.length, limit: 100 }).fresh();
+    references.push(...page.referencedBy);
+    if (page.referencedBy.length === 0 || references.length >= page.total) return references;
+  }
+}
 
 const anchorId = resourceId('case-citizens-united');
 
 const anchor = await xynolog.browse.resource(anchorId).fresh();
-const references = await xynolog.gather.referencedBy(anchorId).fresh();
+const references = await referencesTo(anchorId);
 
 console.log(`${references.length} passages refer to ${anchor.name}`);
 for (const ref of references) {
@@ -147,11 +158,21 @@ With `Aggregate` on every one, `browse.resources({ entityType: 'Aggregate' })` l
 
 ```typescript
 import {
-  XynologSession, MemorySignIn, byteSourceOf, httpKb, resourceId,
+  XynologSession, MemorySignIn, byteSourceOf, httpKb, resourceId, type ResourceId, type XynologClient,
 } from '@xynolog/sdk';
-import { DEFAULT_CLIENT_TIMING, DEFAULT_TRANSPORT_TIMING } from '@xynolog/core';
+import { DEFAULT_CLIENT_TIMING, DEFAULT_TRANSPORT_TIMING, type GetReferencedByResponse } from '@xynolog/core';
 
 const INCLUDE_EXCERPTS = process.env.INCLUDE_GATHER !== '0';
+
+/** Every reference bound to a resource, read a page at a time. */
+async function referencesTo(xynolog: XynologClient, id: ResourceId): Promise<GetReferencedByResponse['referencedBy']> {
+  const references: GetReferencedByResponse['referencedBy'] = [];
+  for (;;) {
+    const page = await xynolog.gather.referencedBy(id, { offset: references.length, limit: 100 }).fresh();
+    references.push(...page.referencedBy);
+    if (page.referencedBy.length === 0 || references.length >= page.total) return references;
+  }
+}
 
 async function aggregate(anchorIdStr: string): Promise<void> {
   const url = new URL(process.env.XYNOLOG_API_URL ?? 'http://localhost:4000');
@@ -184,7 +205,7 @@ async function aggregate(anchorIdStr: string): Promise<void> {
     const anchor = await xynolog.browse.resource(anchorId).fresh();
 
     // 2. What refers to it
-    const references = await xynolog.gather.referencedBy(anchorId).fresh();
+    const references = await referencesTo(xynolog, anchorId);
 
     // 3. An excerpt for each, when the report quotes its sources
     const rows: Array<{ source: string; name: string; quote: string }> = [];

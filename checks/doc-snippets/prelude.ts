@@ -31,6 +31,7 @@ import type {
   SignInFiles as _SignInFiles,
   ClientTiming as _ClientTiming,
   TransportTiming as _TransportTiming,
+  ByteSource as _ByteSource,
 } from '@xynolog/sdk';
 import type {
   GenerationJobParams as _GenerationJobParams,
@@ -114,6 +115,10 @@ declare global {
   const ourSubs: Subscription[];
   const error: Error;
   const file: File;
+  /** The files of one resource: its display, the drawing that was made from, and a small copy. */
+  const picture: _ByteSource;
+  const drawing: _ByteSource;
+  const thumbnail: _ByteSource;
   const entityTypes: string[];
   const orchestrator: { run(): Promise<void> };
   const pageOne: Record<string, unknown>;

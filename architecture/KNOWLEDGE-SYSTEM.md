@@ -88,7 +88,7 @@ This is the knowledge-system cut of [CONTAINER-TOPOLOGY.md](../operator/CONTAINE
 | **Content Store** | Working-tree files addressed by `storageUri` (documents, images, PDFs); the Archivist's container is the only one that mounts the tree | Stower registers; all other byte reads ride the Archivist's HTTP surface (the gateway proxies for external clients) |
 | **Graph** | Eventually consistent relationship projection for traversal queries (backlinks, entity networks) | Weaver projects; Gatherer/Matcher traverse and search |
 | **Vectors** | Embedding vectors in Qdrant for semantic similarity search; eventually consistent | Smelter projects; Gatherer/Matcher search |
-| **Anchored text** | Per-representation geometry maps from PDF/OCR extraction, keyed by content checksum (see [ANCHORING.md](ANCHORING.md)) | Smelter produces it (sole producer) and stores each entry over the Archivist's HTTP surface; the Archivist, the only container that mounts it, serves it (`GET /resources/:id/anchored-text`), which every client reaches through the gateway |
+| **Anchored text** | Geometry maps of resources' [displays](FILESYSTEM.md#content), from PDF/OCR extraction, keyed by content checksum (see [ANCHORING.md](ANCHORING.md)) | Smelter produces it (sole producer) and stores each entry over the Archivist's HTTP surface; the Archivist, the only container that mounts it, serves it (`GET /resources/:id/anchored-text`), which every client reaches through the gateway |
 
 ## The seven KB actors
 
@@ -100,7 +100,7 @@ The single write gateway. Bus commands (`mark:create-request`, `mark:commit`, `y
 
 ### Browser (archivist)
 
-The read actor for the record — resources, annotations, events, history, entity-type and tag-schema listings, the engines, profiles, directory browse — answered from the event log, the materialized views and the working tree. Anything that needs the graph, the vector index or an embedding is retrieval, and the librarian's. Directory browse lists a directory of the working tree and marks the files that are a resource's content, under a path-confinement invariant: every resolved path stays within the knowledge base's root.
+The read actor for the record — resources, annotations, events, history, entity-type and tag-schema listings, the engines, profiles, directory browse — answered from the event log, the materialized views and the working tree. Anything that needs the graph, the vector index or an embedding is retrieval, and the librarian's. Directory browse lists a directory of the working tree and marks the files that a resource holds, under a path-confinement invariant: every resolved path stays within the knowledge base's root.
 
 ### CloneTokenManager (archivist)
 

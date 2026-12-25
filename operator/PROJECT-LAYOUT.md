@@ -46,7 +46,7 @@ The stack's documents, each a YAML document held to its schema in [`protocol/def
 
 ### Resource files
 
-Resource files (documents, images, PDFs, etc.) live anywhere in the project root. Their location is recorded as a `file://`-prefixed URI in the event log. When you create a resource via the UI or CLI you choose where in the project to save it.
+Resource files (documents, images, PDFs, etc.) live anywhere in the project root except a hidden place: a path with a file or folder name that begins with `.`, such as `.github/page.md` or `notes/.draft.md`, is refused. Their location is recorded as a `file://`-prefixed URI in the event log. When you create a resource via the UI or CLI you choose where in the project to save it.
 
 Real KBs organise their content however suits the domain. Two examples:
 
@@ -62,8 +62,9 @@ Real KBs organise their content however suits the domain. Two examples:
   photos/
   ```
 
-Neither layout is prescribed by Xynolog. The only constraint is that the path you choose
-at creation time is recorded as the `storageUri` on the resource's primary representation.
+Neither layout is prescribed by Xynolog. The path you choose at creation time is recorded
+as the `storageUri` of the resource's [display](../architecture/FILESYSTEM.md#content), the file
+that is its content. Any further file the resource holds has a `storageUri` of its own.
 The event log is append-only, so the creating event's path never changes — but the location
 the projection serves is **maintained across moves**: a later `yield:moved` relocates it,
 and reads through `getStorageUri(resource)` follow.
