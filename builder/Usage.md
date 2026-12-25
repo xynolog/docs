@@ -59,14 +59,14 @@ Every request waits the timing its caller gives: a `ClientTiming` for the client
 
 ```typescript
 import { MemorySignIn, XynologSession, type KnowledgeBase } from '@xynolog/sdk';
-import { DEFAULT_CLIENT_TIMING, DEFAULT_TRANSPORT_TIMING } from '@xynolog/core';
+import { DEFAULT_CLIENT_TIMING, DEFAULT_TRANSPORT_TIMING, kbDid } from '@xynolog/core';
 
 const clientTiming = DEFAULT_CLIENT_TIMING;
 const transportTiming = DEFAULT_TRANSPORT_TIMING;
 const kb: KnowledgeBase = {
   id: 'my-watcher',
   label: 'My Watcher',
-  did: 'did:web:my-watcher.example',
+  did: kbDid('my-watcher.example'),   // did:web:my-watcher.example
   endpoint: { kind: 'http', host: 'localhost', port: 4000, protocol: 'http' },
 };
 
@@ -136,11 +136,11 @@ When you need direct control of `token$`, an alternate transport, or to inject a
 
 ```typescript
 import { XynologClient, HttpTransport, HttpContentTransport } from '@xynolog/sdk';
-import { baseUrl, accessToken, type AccessToken } from '@xynolog/sdk';
+import { AccessToken, baseUrl } from '@xynolog/sdk';
 import { BRIDGED_CHANNELS } from '@xynolog/core';
 import { BehaviorSubject } from 'rxjs';
 
-const token$ = new BehaviorSubject<AccessToken | null>(accessToken('your-jwt'));
+const token$ = new BehaviorSubject<AccessToken | null>(AccessToken('your-jwt'));
 const transport = new HttpTransport({
   baseUrl: baseUrl('http://localhost:4000'),
   channels: BRIDGED_CHANNELS,
@@ -156,7 +156,7 @@ const xynolog = new XynologClient(transport, new HttpContentTransport(transport)
 });
 
 // Update token from outside
-token$.next(accessToken(newToken));
+token$.next(AccessToken(newToken));
 ```
 
 `@xynolog/sdk` re-exports the common branded types and the functions that make them from `@xynolog/core`, for one-import convenience.
@@ -172,7 +172,7 @@ function opened(href: string) {
 }
 ```
 
-`accessToken`, `baseUrl` and `entityType` are casts: they brand and check nothing.
+`AccessToken`, `baseUrl` and `entityType` are casts: they brand and check nothing.
 
 ### Public bus access
 
@@ -190,8 +190,37 @@ const { resourceId } = await xynolog.yield.resource({
   storageUri: 'file://docs/doc.md',
 });
 
+// A resource can hold several files. `file` is its display, the resource's
+// content; `representations` are the others, sent in the same upload. The
+// `rel` of each says what it is for: 'source', 'thumbnail', 'preview',
+// 'optimized' or 'other'. If one is refused, so is the whole upload.
+const { resourceId: sketchId } = await xynolog.yield.resource({
+  name: 'Harbour',
+  file: picture,
+  format: 'image/png',
+  storageUri: 'file://sketches/harbour.png',
+  representations: [{
+    file: drawing,
+    format: 'application/vnd.apple.drawing',
+    rel: 'source',
+    storageUri: 'file://sketches/harbour.drawing',
+  }],
+});
+
+// Add a file to a resource there is. It replaces none: a `storageUri` another
+// file has is refused, with the code `conflict`. The answer is the file as the
+// resource holds it. A resource holds the same bytes once, so for bytes it has
+// already that is the file that has them, with its own `rel` and `storageUri`.
+const { representation } = await xynolog.yield.representation(sketchId, {
+  file: thumbnail,
+  format: 'image/png',
+  rel: 'thumbnail',
+  storageUri: 'file://sketches/harbour-small.png',
+});
+console.log(representation.storageUri, representation.checksum);
+
 // AI generation from a gathered context —
-// DelegationObservable<YieldJobCompletion>: subscribe for the job's events,
+// DelegationObservable<YieldJobCompleteCommand>: subscribe for the job's events,
 // await for its completion. The params are one `yield` job's: `title`,
 // `storageUri` and `context` are required. A `failed` event is a setback
 // the queue will try again, on a stream that stays open; a failure that is
@@ -277,6 +306,8 @@ const source = await xynolog.yield.fromToken(token);
 await xynolog.yield.createFromToken({ token, name: 'Clone', content });
 ```
 
+What the files of a resource are, and which one is its content, is in [FILESYSTEM.md § Content](../architecture/FILESYSTEM.md#content).
+
 ## Mark
 
 Commands return Promises that resolve when the knowledge base has recorded them. Results appear on the `browse` live queries. `mark.annotation` takes the W3C-shaped annotation directly — `target.source` is the resource the annotation is anchored on, and the resulting `annotationId` is already branded so you can pass it to other namespace methods (`bind.body`, `gather.annotation`, etc.) without a manual cast.
@@ -314,7 +345,7 @@ await xynolog.mark.unarchive(resourceId);
 // itself is frame.addEntityTypes.)
 await xynolog.mark.updateEntityTypes(resourceId, ['Draft'], ['Draft', 'Question']);
 
-// A delegated annotation pass — DelegationObservable<MarkJobCompletion>:
+// A delegated annotation pass — DelegationObservable<MarkJobCompleteCommand>:
 // subscribe for the job's events, await for its completion. The params
 // state the motivation and what that motivation takes.
 xynolog.mark.delegate(resourceId, {
@@ -409,7 +440,7 @@ Browse methods read from materialized views. Live queries return `CacheObservabl
 
 ### Streams vs live queries
 
-Streaming methods (`gather.annotation`, `match.search`) return `StreamObservable<T>` — thenable, so `await` resolves the final value. Delegated jobs (`mark.delegate`, `yield.delegate`) return `DelegationObservable<C>` — thenable too: `await` resolves the job's completion, which is its verb's (`MarkJobCompletion`, `YieldJobCompletion`). Live-query methods (`browse.resource`, `browse.resources`, `browse.annotations`, `browse.annotation`, `browse.events`, `browse.entityTypes`, `browse.tagSchemas`, `browse.engines`, `match.resources`, `gather.referencedBy`) return `CacheObservable<T>` — NOT thenable; subscribe for the live view or call `.fresh()` for a fresh value. `.pipe(...)` composes with RxJS operators on either (and loses the stream thenable). See [REACTIVE-MODEL.md](./REACTIVE-MODEL.md) for the design rationale and method-by-method assignment.
+Streaming methods (`gather.annotation`, `match.search`) return `StreamObservable<T>` — thenable, so `await` resolves the final value. Delegated jobs (`mark.delegate`, `yield.delegate`) return `DelegationObservable<C>` — thenable too: `await` resolves the job's completion, which is its verb's (`MarkJobCompleteCommand`, `YieldJobCompleteCommand`). Live-query methods (`browse.resource`, `browse.resources`, `browse.annotations`, `browse.annotation`, `browse.events`, `browse.entityTypes`, `browse.tagSchemas`, `browse.engines`, `match.resources`, `gather.referencedBy`) return `CacheObservable<T>` — NOT thenable; subscribe for the live view or call `.fresh()` for a fresh value. `.pipe(...)` composes with RxJS operators on either (and loses the stream thenable). See [REACTIVE-MODEL.md](./REACTIVE-MODEL.md) for the design rationale and method-by-method assignment.
 
 ### Live Queries (subscribe)
 
@@ -446,6 +477,16 @@ const content = await xynolog.browse.resourceContent(resourceId);
 
 // Binary representation — verbatim stored bytes; the stored media type comes back as `contentType`
 const { data, contentType } = await xynolog.browse.resourceRepresentation(resourceId);
+
+// Another of the resource's files, by the `checksum` its description gives.
+// `representations` is one file or a list of them. A file may state no checksum:
+// check for it, since a call given none reads the display.
+const { representations } = await xynolog.browse.resource(resourceId).fresh();
+const source = [representations].flat().find(({ rel }) => rel === 'source');
+if (source?.checksum) {
+  const original = await xynolog.browse.resourceRepresentation(resourceId, source.checksum);
+  console.log(original.contentType, original.data.length);
+}
 
 // Event history: each event as the log holds it, with the `agent` who did it
 const events = await xynolog.browse.resourceEvents(resourceId);
@@ -512,12 +553,19 @@ const context = await xynolog.gather.resource(resourceId, {
 });
 ```
 
-`gather.referencedBy` lists what refers to a resource: one entry for each reference bound to it, with
-the resource the reference is on and the text it covers. It is a live query.
+`gather.referencedBy` gives a page of what refers to a resource, newest first: one entry for each
+reference bound to it, with the resource the reference is on and the text it covers. `total` is how
+many there are in all. A page has 50 entries where no `limit` is stated, and 100 at most; `offset`
+passes over the entries before it, and `motivation` keeps to annotations of that kind. It is a live
+query, one for each resource and filters.
 
 ```typescript
-const references = await xynolog.gather.referencedBy(resourceId).fresh();
-for (const ref of references) console.log(`${ref.resourceName ?? ref.target.source}: "${ref.target.selector.exact}"`);
+const { referencedBy, total } = await xynolog.gather.referencedBy(resourceId).fresh();
+console.log(`${referencedBy.length} of ${total}`);
+for (const ref of referencedBy) console.log(`${ref.resourceName ?? ref.target.source}: "${ref.target.selector.exact}"`);
+
+// The page after it
+const next = await xynolog.gather.referencedBy(resourceId, { offset: referencedBy.length }).fresh();
 ```
 
 ## Beckon
@@ -573,13 +621,17 @@ There is no administration namespace. Accounts live at the knowledge base's iden
 ```typescript
 import { isReportedJobResult, isMarkJobResult } from '@xynolog/core';
 
-const status = await xynolog.job.status(jobId);
-// Options (`everyMs`, `withinMs`) and the callback each status is told to are apart.
-const final = await xynolog.job.pollUntilComplete(jobId, { everyMs: 2_000 }, (s) => console.log(s.status));
+// The job as the queue holds it: its `status` says which state it is in, and
+// its id, type, requester and creation time are in its `metadata`.
+const job = await xynolog.job.status(jobId);
+console.log(job.metadata.type, job.status);
+// Options (`everyMs`, `withinMs`) and the callback each answer is told to are apart.
+const final = await xynolog.job.pollUntilComplete(jobId, { everyMs: 2_000 }, (j) => console.log(j.status));
 
-// A status's result is the job's record's: a result of any verb, or {} for a
-// job that reported none. The guards narrow it to one verb's.
-if (isReportedJobResult(final.result) && isMarkJobResult(final.result)) {
+// It resolves when the job is over: `complete`, `failed` or `cancelled`. Only a
+// complete one has a result, which is the job's record's: a result of any verb,
+// or {} for a job that reported none. The guards narrow it to one verb's.
+if (final.status === 'complete' && isReportedJobResult(final.result) && isMarkJobResult(final.result)) {
   console.log(final.result);   // a mark job's counts, or a decline
 }
 ```

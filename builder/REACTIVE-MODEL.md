@@ -21,7 +21,7 @@ Every namespace method returns exactly one of these. Which one is the method's r
 | `promise` | Asked once, answered once: the value, or a failure with a code. | `Promise<T>` | `async fn … -> Result<T, XynologError>` | `async def … -> T`, raising a `XynologError` | a method given a `context.Context`, returning `(T, error)` | `suspend fun … : T`, throwing a `XynologError`; for Java, its twin returning a `CompletableFuture<T>` | `Task<T>` or `Task` | `async throws -> T`, throwing an error with a code, such as `BusRequestError` | `IO value`, throwing an exception with a code, such as `BusRequestError` |
 | `stream` | A long-running operation: what it reports as it goes, then its final value. | `StreamObservable<T>` | `Running<T>` | `Running[T]` | `*Running[T]` | `Running<T>` | `Running<T>` | `Running<T>` | `Running report result` |
 | `delegation` | A job another party does: the job's events as it goes, the queue's naming of it the first of them and its completion the last. The completion is its verb's. | `DelegationObservable<C>` | `Delegation<C>` | `Delegation[C]` | `*Delegation[C]` | `Delegation<C>` | `Delegation<C>` | `Delegation<C>` | `Running (JobEvent completion) completion` |
-| `upload` | An upload in flight: its progress, then the id of the resource created. | `UploadObservable` | `Upload` | `Upload` | `*Upload` | `Upload` | `Upload` | `Upload` | `Running UploadEvent ResourceId` |
+| `upload` | An upload in flight: its progress, then what the upload is answered with: the id of the resource created, or the file added to one. | `UploadObservable<T>` | `Upload<T>` | `Upload[T]` | `*Upload[T]` | `Upload<T>` | `Upload<T>` | `Upload<T>` | `Running UploadProgress answer` |
 | `cache` | A live query. Building it touches nothing; its one-shot read asks the service now. | `CacheObservable<T>` | `Cached<T>` | `Cached[T]` | `*Cached[T]` | `Cached<T>` | `Cached<T>` | `Cached<T>` | `Query value` |
 | `claims` | A worker's claims: each job it comes to hold, one at a time, from the first claim on. A held job starts, reports and settles itself. | `ClaimsObservable` | `Claims` | `Claims` | `*Claims` | `Claims` | `Claims` | `Claims` | `Claims` |
 | `signal` | Fire-and-forget. Nothing is returned and nothing is awaited. | a method returning `void` | a plain `fn` | a plain `def` returning `None` | a method with no result | a plain `fun` returning `Unit` | a method returning `void` | a plain `func` returning nothing, which may `throw` | an `STM ()` action; `resourceViewed` is `IO ()` |
@@ -47,7 +47,7 @@ The result: a script that just wants to read a resource never imports anything f
 Everything reactive in the SDK is an RxJS Observable:
 
 - **Live queries** (`browse.resource`, `browse.resources`, `browse.annotations`, `match.resources`, `gather.referencedBy`, etc.) — values that re-emit when bus events fire (including events from other participants).
-- **Bounded streams** (`mark.delegate`, `gather.annotation`, `match.search`, `yield.delegate`, `yield.resource`) — progress events plus a final result.
+- **Bounded streams** (`mark.delegate`, `gather.annotation`, `match.search`, `yield.delegate`, `yield.resource`, `yield.representation`) — progress events plus a final result.
 - **Collaboration signals on the bus** — `mark.request`, `beckon.hover`, `bind.initiate`, `browse.click`, etc. emit; participants observe via `client.bus.on(channel)`. Fire-and-forget at the call site, fan-out across participants on the bus.
 - **Lifecycle state** (`client.transport.state$`, `client.transport.errors$`, `session.token$`, `session.user$`, `session.errors$`) — synchronous-snapshot `BehaviorSubject`s and the transport's error stream.
 - **Bus subscriptions** (`client.bus.on(channel)`) — raw fan-out of typed events; the channel-by-name escape hatch when no namespace method covers the case.
@@ -98,16 +98,16 @@ The asymmetric semantics are deliberate — and the asymmetry in SURFACE is too:
 
 The subclass name documents which semantics apply. `.subscribe(...)` works on both — yields the full sequence including loading states or progress events. `.pipe(...)` returns a plain `Observable<T>` (and, for StreamObservable, loses the thenable); once you compose with operators you've explicitly opted into RxJS, and `lastValueFrom` from `rxjs` is the right bridge.
 
-A third subclass — `UploadObservable` — is shaped specifically for `yield.resource`. Subscribers see the full upload-progress lifecycle (`started` → optional `progress` → `finished`); awaiting resolves to `{ resourceId }` extracted from the `'finished'` event.
+A third subclass — `UploadObservable<T>` — is what `yield.resource` and `yield.representation` return. Subscribers see the full upload-progress lifecycle (`started` → optional `progress` → `finished`); awaiting resolves to `T`, what the upload was answered with, which no event carries: `{ resourceId }` from `yield.resource`, and `{ representation }`, the file as the resource holds it, from `yield.representation`.
 
-A fourth — `DelegationObservable<C>` — is what `mark.delegate` and `yield.delegate` return. `C` is the completion of the job's verb: `MarkJobCompletion` from `mark.delegate`, `YieldJobCompletion` from `yield.delegate`. Subscribers see the job's events (`JobEvent<C>`): `created` first, the queue's answer to the job's creation, whose `jobId` is what `job.cancel` takes; `progress` while the worker runs; `failed` for a failure the queue will try again; `refused` for a frame of a job's progress, completion or failure that was refused, which names no job and is no word of it; and `complete` last. Awaiting resolves to the completion itself, the `job:complete` the job ended with, so `(await ...).result` is read without narrowing an event. That result is its verb's: a `mark` job's counts or a decline, the resource a `yield` job made or a decline. A completion that is another verb's errors the stream.
+A fourth — `DelegationObservable<C>` — is what `mark.delegate` and `yield.delegate` return. `C` is the completion of the job's verb: `MarkJobCompleteCommand` from `mark.delegate`, `YieldJobCompleteCommand` from `yield.delegate`. Subscribers see the job's events (`JobEvent<C>`): `created` first, the queue's answer to the job's creation, whose `jobId` is what `job.cancel` takes; `progress` while the worker runs; `failed` for a failure the queue will try again; `refused` for a frame of a job's progress, completion or failure that was refused, which names no job and is no word of it; and `complete` last. Awaiting resolves to the completion itself, the `job:complete` the job ended with, so `(await ...).result` is read without narrowing an event. That result is its verb's: a `mark` job's counts or a decline, the resource a `yield` job made or a decline. A completion that is another verb's errors the stream.
 
 ### Return-shape discipline
 
 Namespace methods return one of exactly seven shapes:
 
 - **`Promise<T>`** — atomic gateway ops (CRUD, auth, admin reads).
-- **`StreamObservable<T>`** (or **`UploadObservable`** for `yield.resource`) — long-running operations with progress events plus a final value.
+- **`StreamObservable<T>`** (or **`UploadObservable<T>`** for an upload: `yield.resource` and `yield.representation`) — long-running operations with progress events plus a final value.
 - **`DelegationObservable<C>`** — a job another party does: its events, then its completion, which is its verb's.
 - **`ClaimsObservable`** — a worker's claims, from `job.claim`: each job the worker comes to hold, one at a time. It is read once, and a job it hands out says its own lifecycle and settles once.
 - **`CacheObservable<T>`** — live queries with stale-while-revalidate semantics.
@@ -122,21 +122,21 @@ Namespace methods return one of exactly seven shapes:
 returns a plain rxjs `Observable` — a poll loop has no terminal value, so there is nothing
 for `await` to mean. Subscribe and unsubscribe; see [Usage § KB Discovery](./Usage.md#kb-discovery).)
 
-`yield.resource` is the special case for the second row: subscribers see the upload-progress lifecycle (`started` → optional `progress` → `finished`); `await` resolves to `{ resourceId }`. Same dual-shape contract as the other streams.
+An upload is the special case for the second row: subscribers see the upload-progress lifecycle (`started` → optional `progress` → `finished`); `await` resolves to its answer, `{ resourceId }` or `{ representation }`. Same dual-shape contract as the other streams.
 
 The fifth row — collaboration signals — is the surface most data-processing SDKs don't have. They're the SDK's contribution to multi-participant coordination: a participant calls `client.beckon.hover(annotationId)` and other participants subscribed to `beckon:hover` see it; an agent calls `client.bind.initiate(...)` and the human's UI lights up the binding flow. They look fire-and-forget at the call site; on the bus they fan out across participants. They earn first-class slots on the verb namespaces because they're not browser-app leakage — they're how a multi-participant session stays coherent.
 
 The discipline is enforceable. A namespace method's return type must be one of:
 
 - `Promise<T>`
-- `StreamObservable<T>` (or `UploadObservable` / future bounded-stream subclasses)
+- `StreamObservable<T>` (or `UploadObservable<T>` / future bounded-stream subclasses)
 - `DelegationObservable<C>`
 - `ClaimsObservable`
 - `CacheObservable<T>`
 - `void`
 - `Promise<number | undefined>` (wire drives only)
 
-Plain `Observable<T>` does not appear on the public verb-namespace surface. (It still appears on lifecycle / escape-hatch surfaces — `client.transport.state$`, `client.transport.errors$`, `client.bus.on(channel)` — see "Plain Observables" below.) The rule is enforced: every namespace method is a row of [`protocol/definitions/tables/client/surface.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/client/surface.ml) with the shape of what it returns, `client-surface.test.ts` fails a method whose returned shape is not its row's, and every SDK is held to the same table. The table names two more shapes than this list, because it covers every namespace: `job`'s four lifecycle streams are `events`, and `yield.resource`'s `UploadObservable` is its own row.
+Plain `Observable<T>` does not appear on the public verb-namespace surface. (It still appears on lifecycle / escape-hatch surfaces — `client.transport.state$`, `client.transport.errors$`, `client.bus.on(channel)` — see "Plain Observables" below.) The rule is enforced: every namespace method is a row of [`protocol/definitions/tables/client/surface.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/client/surface.ml) with the shape of what it returns, `client-surface.test.ts` fails a method whose returned shape is not its row's, and every SDK is held to the same table. The table names two more shapes than this list, because it covers every namespace: `job`'s five lifecycle streams are `events`, and an upload's `UploadObservable<T>` is its own row.
 
 ### What this looks like at the call site
 
@@ -209,12 +209,13 @@ The authority for this list is Protocol's client surface, written in [`protocol/
 
 **`DelegationObservable<C>`** (a delegated job; `then` resolves to the job's completion, a `C`):
 
-- `mark.delegate`, with `MarkJobCompletion`
-- `yield.delegate`, with `YieldJobCompletion`
+- `mark.delegate`, with `MarkJobCompleteCommand`
+- `yield.delegate`, with `YieldJobCompleteCommand`
 
-**`UploadObservable`** (special-case bounded stream for binary upload; `then` resolves to `{ resourceId }`):
+**`UploadObservable<T>`** (special-case bounded stream for binary upload; `then` resolves to the upload's answer, a `T`):
 
-- `yield.resource`
+- `yield.resource`, with `CreateResourceResponse`: `{ resourceId }`
+- `yield.representation`, with `AddRepresentationResponse`: `{ representation }`
 
 **`CacheObservable<T>`** (multicast SWR cache emitting `CacheState<T>` for `.subscribe`; `.fresh()` fetches fresh and rejects on failure):
 
@@ -430,8 +431,8 @@ it once with `await foreach`. Delegation events use `JobEvent<C>`, whose
 cases carry the job ID, progress, retryable failure, and typed completion,
 and, for a lifecycle frame the follower's reading refused, `Refused`, naming
 its channel, member and reason: it names no job and is no word of the job.
-`Upload` starts immediately. It can report progress to one enumerator
-and still be awaited for the created resource.
+`Upload<T>` starts immediately. It can report progress to one enumerator
+and still be awaited for its answer: the created resource, or the file added to one.
 
 Enumerating a scoped `Cached<T>` query holds the resource scope until the
 enumerator ends. Use `FreshAsync` for a one-shot read. The closed
@@ -445,7 +446,7 @@ query.
 
 ## In Swift
 
-The [Swift SDK](https://github.com/xynolog/sdk/blob/main/swift/sdk/README.md) uses async functions and `AsyncSequence`s. A one-shot method is `async throws`, and a signal is a plain `func`. `Running<T>` and `Delegation<C>` are consumed once: `for try await` gives each report and then the final value, `completed()` gives only the final value, and a second consumer gets `MultipleConsumers`. `dispose()` cancels the work. A delegation reads as `JobEvent<C>` values. An `Upload` reads as `UploadProgress` values, and its `completed()` gives the `CreateResourceResponse`.
+The [Swift SDK](https://github.com/xynolog/sdk/blob/main/swift/sdk/README.md) uses async functions and `AsyncSequence`s. A one-shot method is `async throws`, and a signal is a plain `func`. `Running<T>` and `Delegation<C>` are consumed once: `for try await` gives each report and then the final value, `completed()` gives only the final value, and a second consumer gets `MultipleConsumers`. `dispose()` cancels the work. A delegation reads as `JobEvent<C>` values. An `Upload<T>` reads as `UploadProgress` values, and its `completed()` gives its `T`: a `CreateResourceResponse`, or the `AddRepresentationResponse` of a file added to a resource.
 
 A live query is a `Cached<T>`: reading it gives each `CacheState`, and `fresh()` asks the service now. A worker's `Claims` reads as each `HeldJob` it comes to hold. A channel of the bus reads as a `Typed<P>` of `Heard<P>` values.
 
@@ -456,7 +457,8 @@ Its `Running report result` handle starts work when consumed once:
 `await` returns the final result, while `withReports` gives a
 `Stream (Of report) IO result` from `streaming`. Leaving the report scope cancels
 and joins the producer. `Mark.delegate` and `Yield.delegate` use typed
-`JobEvent completion` reports, and `Yield.resource` reports `UploadEvent` values.
+`JobEvent completion` reports, and `Yield.resource` and `Yield.representation`
+report `UploadProgress` values.
 All client namespace methods are available.
 
 Live queries return `Query value`: `current` reads its `CacheState` in STM,
