@@ -218,7 +218,7 @@ byte-progress; awaiting it resolves `{ resourceId }`.
 ```typescript
 const { resourceId } = await session.client.yield.resource({
   name: 'Spec',
-  file,                              // a browser File or a Node Buffer
+  file,                              // a browser File, or byteSourceOf(bytes) from @xynolog/sdk
   format: 'text/markdown',
   storageUri: 'file://docs/spec.md',
   entityTypes: ['Concept'],          // optional: stamped on the resource + biases later passes
@@ -467,8 +467,8 @@ lifecycle. When you instead hold a `jobId` (e.g. handed one out-of-band), poll i
 `job` namespace.
 
 ```typescript
-const status = await session.client.job.status(jobId);
-const final  = await session.client.job.pollUntilComplete(jobId, { everyMs: 2_000 }, (s) => log(s.status));
+const job   = await session.client.job.status(jobId);   // the job as the queue holds it; `job.status` is its state
+const final = await session.client.job.pollUntilComplete(jobId, { everyMs: 2_000 }, (j) => log(j.status));
 ```
 
 **Silence is handled for you.** A job's progress and its end can be lost when a stream
@@ -565,8 +565,9 @@ function ResourcePane({ session, id, onOpenResource }: {
   const rid = resourceId(id);
   const { resource, annotations, loading, error } = useResourceLoader(session.client, rid);
 
-  const mediaType = resource ? getPrimaryMediaType(resource) ?? 'text/plain' : 'text/plain';
-  const render = capabilitiesOf(mediaType)?.render ?? 'none';
+  // A resource with no display has no media type, and nothing to load: the viewer says so.
+  const mediaType = getPrimaryMediaType(resource);
+  const render = mediaType === undefined ? 'none' : capabilitiesOf(mediaType)?.render ?? 'none';
   const byUrl = render === 'image' || render === 'pdf';
 
   // Load what the view reads: an image/PDF view takes a short-lived authed token URL, a text
@@ -576,7 +577,7 @@ function ResourcePane({ session, id, onOpenResource }: {
   useEffect(() => {
     if (!resource || render !== 'text') return;
     void session.client.browse.resourceRepresentation(rid)
-      .then(async ({ data, contentType }) => setText(decodeWithCharset(await data.arrayBuffer(), contentType)))
+      .then(({ data, contentType }) => setText(decodeWithCharset(data, contentType)))
       .catch(() => { /* leave empty — the viewer falls back to metadata + download */ });
   }, [session, rid, resource, render]);
 

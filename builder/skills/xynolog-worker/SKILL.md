@@ -42,11 +42,11 @@ What a worker is called is its profile, and it says so itself, as any principal 
 
 The account needs the `xynolog-worker` role at the issuer. The gateway passes on the roles its token carries, and the dispatcher refuses every claim from an account without that one. Granting it to the worker's client is how an operator admits a worker that is not one of the stack's own.
 
-`startAgentSession` signs the worker in, asks the gateway its DID, and keeps its token fresh for as long as the process runs: it asks the issuer for a new one as each comes due, and at once when the gateway refuses one. The client is built over what it holds. Each takes the timing it waits: `discoverIssuer`, `startAgentSession` and the transport wait `DEFAULT_TRANSPORT_TIMING`, and the client waits `DEFAULT_CLIENT_TIMING`, the bounds Protocol gives (`client/timing.json`), from `@xynolog/core`. A worker that means other bounds builds its own record.
+A `ServiceToken` is the account's token at the issuer. An account has one in a process: make one, and give it to whatever else in the process signs in as the account. `startAgentSession` signs the worker in with it, asks the gateway its DID, and keeps its token fresh for as long as the process runs: it has the token renewed when it comes due, and when the gateway refuses it. The client is built over what it holds. Each takes the timing it waits: `discoverIssuer`, `ServiceToken`, `startAgentSession` and the transport wait `DEFAULT_TRANSPORT_TIMING`, and the client waits `DEFAULT_CLIENT_TIMING`, the bounds Protocol gives (`client/timing.json`), from `@xynolog/core`. A worker that means other bounds builds its own record.
 
 ```typescript
 import {
-  HttpContentTransport, HttpTransport, JOB_CLAIM_CHANNELS, JOB_COMMIT_CHANNELS, XynologClient,
+  HttpContentTransport, HttpTransport, JOB_CLAIM_CHANNELS, JOB_COMMIT_CHANNELS, ServiceToken, XynologClient,
   discoverIssuer, privateKeyFromPem, startAgentSession, type AgentSession, type HttpEndpoint,
 } from '@xynolog/sdk';
 import { DEFAULT_CLIENT_TIMING, DEFAULT_TRANSPORT_TIMING, baseUrl } from '@xynolog/core';
@@ -61,9 +61,13 @@ async function signIn(endpoint: HttpEndpoint, gatewayUrl: string): Promise<{ age
   // The knowledge base names its issuer. The worker signs in there as its
   // account, by its key, and the gateway names it by that account.
   const { issuer } = await discoverIssuer(endpoint, DEFAULT_TRANSPORT_TIMING);
+  const service = new ServiceToken(
+    { issuer, clientId, privateKey: await privateKeyFromPem(clientKey) },
+    DEFAULT_TRANSPORT_TIMING,
+  );
   const agent = await startAgentSession({
     baseUrl: gatewayUrl,
-    credential: { issuer, clientId, privateKey: await privateKeyFromPem(clientKey) },
+    service,
     logger: console,
     timing: DEFAULT_TRANSPORT_TIMING,
   });
@@ -184,7 +188,7 @@ Xynolog's own worker is the [Worker service](https://github.com/xynolog/images/b
 
 ```typescript
 import {
-  HttpContentTransport, HttpTransport, JOB_CLAIM_CHANNELS, JOB_COMMIT_CHANNELS, XynologClient,
+  HttpContentTransport, HttpTransport, JOB_CLAIM_CHANNELS, JOB_COMMIT_CHANNELS, ServiceToken, XynologClient,
   annotationOfSpan, discoverIssuer, privateKeyFromPem, reconcile, startAgentSession,
   type Annotation, type HeldMarkJob, type HttpEndpoint, type QuotedText,
 } from '@xynolog/sdk';
@@ -236,9 +240,13 @@ async function main(): Promise<void> {
   }
 
   const { issuer } = await discoverIssuer(endpoint, DEFAULT_TRANSPORT_TIMING);
+  const service = new ServiceToken(
+    { issuer, clientId, privateKey: await privateKeyFromPem(clientKey) },
+    DEFAULT_TRANSPORT_TIMING,
+  );
   const agent = await startAgentSession({
     baseUrl: gatewayUrl,
-    credential: { issuer, clientId, privateKey: await privateKeyFromPem(clientKey) },
+    service,
     logger: console,
     timing: DEFAULT_TRANSPORT_TIMING,
   });

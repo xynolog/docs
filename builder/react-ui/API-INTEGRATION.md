@@ -94,7 +94,7 @@ to `undefined`.
 - `client.browse.tagSchemas()` — tag schemas
 - `client.browse.events(rId)` — a resource's event log, each event with the `agent` who did it
 - `client.match.resources(search, filters?)` — resources found by text; the list envelope with a `matchKind`, `'lexical'` or `'semantic'`
-- `client.gather.referencedBy(rId)` — the references elsewhere bound to this resource
+- `client.gather.referencedBy(rId)` — a page of the references elsewhere bound to this resource, with the `total` of them
 
 Subscribing to a per-resource read such as `client.browse.annotations(rId)`
 (or `client.browse.resource(rId)`) is also what **acquires the resource's SSE
@@ -271,14 +271,14 @@ cache, and `createSearchPipeline` — comes from `@xynolog/sdk`.
 
 ## Testing
 
-See [TESTING.md](TESTING.md) for the full testing guide. To stub a read, mock
-the `BrowseNamespace` method (exported from `@xynolog/sdk`) to return a
-`CacheObservable` of a ready state. `testTiming` is the test tree's timing record
+See [TESTING.md](TESTING.md) for the full testing guide. To stub a read, make
+the test's browser with `createTestXynologWrapper`, spy on the method of its client's `browse`
+to return a `CacheObservable` of a ready state, and render with that browser. `testTiming` is the test tree's timing record
 ([TESTING.md](TESTING.md#timing)):
 
 ```tsx
-import { renderWithProviders, screen } from '@xynolog/react-ui/test-utils';
-import { BrowseNamespace, CacheObservable, type CacheState } from '@xynolog/sdk';
+import { createTestXynologWrapper, renderWithProviders, screen } from '@xynolog/react-ui/test-utils';
+import { CacheObservable, type CacheState } from '@xynolog/sdk';
 import type { components } from '@xynolog/core';
 import { of } from 'rxjs';
 
@@ -287,11 +287,12 @@ type ListResourcesResponse = components['schemas']['ListResourcesResponse'];
 
 it('renders resources', async () => {
   const list: ListResourcesResponse = { resources: [resource], total: 1, offset: 0, limit: 20 };
-  vi.spyOn(BrowseNamespace.prototype, 'resources').mockReturnValue(
+  const { browser, client } = createTestXynologWrapper(testTiming);
+  vi.spyOn(client.browse, 'resources').mockReturnValue(
     CacheObservable.from(of<CacheState<ListResourcesResponse>>({ status: 'ready', value: list })),
   );
 
-  renderWithProviders(<RecentResources />, testTiming);
+  renderWithProviders(<RecentResources />, { browser });
 
   await screen.findByText(resource.name);
 });
