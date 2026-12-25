@@ -444,7 +444,7 @@ const resource = await xynolog.browse.resource(resourceId).fresh();   // Resourc
 // Text content
 const content = await xynolog.browse.resourceContent(resourceId);
 
-// Binary representation — verbatim stored bytes; the stored media type comes back as `contentType`
+// The bytes of the resource's content, its display, as stored; the stored media type comes back as `contentType`
 const { data, contentType } = await xynolog.browse.resourceRepresentation(resourceId);
 
 // Event history: each event as the log holds it, with the `agent` who did it

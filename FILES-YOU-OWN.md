@@ -10,7 +10,7 @@ keep are rebuilt from them.
 
 ## What you keep
 
-- **Your sources, where they are.** Each resource's bytes are a file in the repository, and Xynolog
+- **Your sources, where they are.** Each file of a resource is in the repository, and Xynolog
   reads it in place. Nothing is copied into a store of Xynolog's own.
 - **The record.** The event log is append-only JSON lines under `.xynolog/events/`: a stream for
   each resource, and one for the knowledge base itself. Each event names who sent it, by a
@@ -68,8 +68,11 @@ itself:
 ```
 
 The annotation's `target.source` is the resource the stream belongs to. The stream's first event,
-`yield:created` or `yield:cloned`, names that resource's file as its `storageUri`, `file://` and
-its path in the repository, and a `yield:moved` names each later path as its `toUri`.
+`yield:created` or `yield:cloned`, names the file that is the resource's content as its
+`storageUri`, `file://` and its path in the repository. A `yield:representation-added` names a
+further file of the resource, such as the drawing a picture was made from, as the `storageUri` of
+its `representation`. A `yield:moved` names the path a file left as its `fromUri`, and its new one
+as its `toUri`.
 
 Protocol's conformance suite keeps
 [a small knowledge base](https://github.com/xynolog/protocol/tree/main/conformance/ocaml/archivist/fixtures/typescript-tree/kb)
@@ -87,7 +90,8 @@ Which resource is, or has been, at a path:
 ```sh
 find .xynolog/events -name '*.jsonl' -exec cat {} + |
   jq -r --arg uri 'file://shared/copy.md' \
-    'select(.payload.storageUri == $uri or .payload.toUri == $uri) | .resourceId' |
+    'select(.payload | .storageUri == $uri or .toUri == $uri or .representation.storageUri == $uri) |
+      .resourceId' |
   sort -u
 ```
 

@@ -40,10 +40,17 @@ The full layout of the log and the views is
 
 Resources reference their content via a **representation's** `storageUri` (e.g.
 `file://README.md`) — Xynolog reads files where they live in the working tree rather than
-copying them into a separate store. The URI lives on the representation, not on the
-resource, because bytes are a fact about a *rendition*: a resource may carry an original,
-a thumbnail and a preview, each with its own location. Read it with
-`getStorageUri(resource)` rather than reaching into `representations[...]` by hand.
+copying them into a separate store.
+
+A resource can hold several files. Each is a representation, with a `rel` that says what it is for
+([the roles](https://github.com/xynolog/protocol/blob/main/definitions/schemas/components/schemas/representation.ml)):
+a sketch's picture is its `display`, and the drawing the picture was made from is a `source`.
+**A resource's content is its display**, the file it was created with: what a reader shows, and
+what annotations attach to. A resource has one, and where it is in the list says nothing.
+
+The URI lives on the representation, not on the resource, because each file has a location of its
+own. Read the display's with `getStorageUri(resource)` rather than reaching into
+`representations[...]` by hand.
 
 ## The event log
 
@@ -72,10 +79,10 @@ the last event applied. It is derived from the event log and can be rebuilt at a
     "name": "Document Title",
     "representations": [
       {
-        "rel": "original",
+        "rel": "display",
         "mediaType": "text/markdown",
         "storageUri": "file://README.md",
-        "checksum": "sha256:…",
+        "checksum": "d7e46c7d…",
         "byteSize": 1234
       }
     ]

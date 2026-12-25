@@ -63,7 +63,8 @@ Real KBs organise their content however suits the domain. Two examples:
   ```
 
 Neither layout is prescribed by Xynolog. The path you choose at creation time is recorded
-as the `storageUri` on the resource's primary representation.
+as the `storageUri` of the resource's [display](../architecture/FILESYSTEM.md#content), the file
+that is its content. Any further file the resource holds has a `storageUri` of its own.
 The event log is append-only, so the creating event's path never changes — but the location
 the projection serves is **maintained across moves**: a later `yield:moved` relocates it,
 and reads through `getStorageUri(resource)` follow.
