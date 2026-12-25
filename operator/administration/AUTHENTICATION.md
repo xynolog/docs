@@ -238,7 +238,7 @@ This creates one client in the realm, `xynolog-worker-alice`. It is the client t
 
 - confidential, authenticating by signed JWT with that key;
 - its client-credentials grant enabled;
-- its token stamped with the flat `roles` `xynolog-service` and `xynolog-worker`, and with this knowledge base's audience.
+- its token stamped with `xynolog-worker` as its one role, in the flat `roles`; with a `kind` of `agent`; with its client id as its `name`; and with this knowledge base's audience.
 
 It prints the knowledge base's domain, the client id, the gateway's address, and the `xynolog worker kb add` line that adds this knowledge base on the worker's machine, to send back. None of it is secret. Before anything reaches the realm, it refuses a private key, a key that is not RSA, and the label `local`. If the knowledge base's documents state the gateway at a loopback address, it warns, since a worker on another machine cannot reach one.
 
@@ -259,7 +259,7 @@ Create the client yourself. It is the same client:
 - **Confidential**, authenticating by a **signed JWT**: RFC 7523's client assertion, RS256. Keycloak calls this authenticator "Signed JWT".
 - **The worker's public key registered on it**, under the key id each assertion names: the `kid` of the JWK Set that `xynolog worker key` prints. An issuer given the PEM must be given that key id too; Keycloak refuses an assertion naming a key id its client does not hold.
 - **The client-credentials grant enabled**, and nothing else: no browser flow, no password grant.
-- **A flat `roles` claim** carrying `xynolog-service` and `xynolog-worker`, a **`kind`** of `agent`, and an **`aud`** carrying this knowledge base's resource identifier ([At the issuer](#at-the-issuer)).
+- **A flat `roles` claim** carrying `xynolog-worker` and not `xynolog-service`, a **`kind`** of `agent`, a **`name`**, what the worker is called here, and an **`aud`** carrying this knowledge base's resource identifier ([At the issuer](#at-the-issuer)).
 
 The worker's assertion names the client as its `iss` and its `sub`, and the issuer's token endpoint as its `aud`, so the issuer must accept that audience. Its whole shape is [`protocol/definitions/tables/session/client_assertion_cases.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/session/client_assertion_cases.ml). A worker written with any Xynolog SDK (TypeScript, Python, Rust, Go or Kotlin) signs it, each SDK held to that table, so a participant's own worker is admitted the same way as Xynolog's.
 
@@ -279,7 +279,7 @@ A worker started another way is given the same in its document: one `knowledgeBa
 
 At each knowledge base the worker asks which knowledge base it reached before it claims, and refuses one that answers another domain. A knowledge base that revokes the grant, or that cannot be reached, stops only its own work: the worker keeps working for the others ([Worker Service § Knowledge bases](https://github.com/xynolog/protocol/blob/main/contract/WORKER-SERVICE.md#knowledge-bases)).
 
-The record names a worker's work by its account, `agents:<subject>`, and the engine it ran in each write's `generator`, so two people's workers running one model are two agents there. What a worker is called is what it says of itself: Xynolog's worker says its client id, and readers name it from that.
+The record names a worker's work by its account, `agents:<subject>`, and the engine it ran in each write's `generator`, so two people's workers running one model are two agents there. What a worker is called is the `name` its token carries, as a person is called by theirs, so the knowledge base's issuer decides it and the worker does not. The realm the launcher runs calls each worker by its client id.
 
 ## Security Best Practices
 
@@ -306,17 +306,19 @@ An operator federating a **different** issuer owes Xynolog the following. Everyt
 
 **A person's token also needs** the claims [Validation layers](#validation-layers-per-request) lists — a `sub`, an `email`, and an `email_verified` that is not `false`. `name` is optional, and is what every annotation and resource they author is attributed to.
 
-**A service account's token also needs** a flat `roles` array containing `xynolog-service` — an array of strings at the top level, deliberately not Keycloak's nested `realm_access.roles`. An issuer with its own group model maps it into that claim.
+**The token of a service's account also needs** a flat `roles` array containing `xynolog-service` — an array of strings at the top level, deliberately not Keycloak's nested `realm_access.roles`. An issuer with its own group model maps it into that claim.
 
 **And a `kind` claim holding `agent`**, a string at the top level. It marks the account an agent's rather than a person's: every service's account and every worker's carries it, and a person's never does. It is a kind, not a role, because roles are capabilities that people and agents can both be granted.
 
-**A worker's token also needs `xynolog-worker`** in that same array. The gateway stamps the token's roles onto everything the worker emits, and the dispatcher admits a `job:claim` only from a token carrying it — `xynolog-service` is what every sidecar has, so it cannot be what distinguishes a worker. A worker that is not yours is admitted by its key: see [Admitting a worker someone else runs](#admitting-a-worker-someone-else-runs).
+**A worker's token carries `xynolog-worker`** in that same array, and not `xynolog-service`: a worker is none of the knowledge base's own services, and an account carries only its own role. The gateway stamps the token's roles onto everything the worker emits, and the dispatcher admits a `job:claim` only from a token carrying `xynolog-worker`. Its `name` says what the worker is called. A worker with none does its jobs, and nothing says what it is called. A worker that is not yours is admitted by its key: see [Admitting a worker someone else runs](#admitting-a-worker-someone-else-runs).
 
 **For people to sign in at all**, the issuer needs a public client that supports the device grant (for `xynolog login`) and an authorization endpoint that enforces PKCE with redirect URIs covering the Browser.
 
 **Each Xynolog service needs its own client**, not one shared between them: the archivist, dispatcher, gateway, librarian, smelter, weaver and worker each authenticate as themselves, and a shared credential would let any one of them act as any other. For the Keycloak the launcher runs, named by `spec.issuer.shared`, the launcher creates all seven in the knowledge base's realm. For an issuer at `spec.issuer.external` you create them there and supply each secret as `XYNOLOG_OIDC_CLIENT_SECRET_<SERVICE>` — but the worker's: the worker proves itself with a key, signing each sign-in (a JWT client assertion, RFC 7523), so its client, `xynolog-worker-local`, authenticates by signed JWT and holds the public key `xynolog worker key` prints. See [Maintenance](./MAINTENANCE.md) for rotation.
 
-`xynolog start` preflights every one of these against whatever issuer is configured and reports what it finds, so a federation that does not conform says so at startup rather than one 401 at a time. For a realm the launcher runs, `xynolog identity sync` repairs what the preflight finds: it creates missing service-account clients, reconciles an existing client's roles mapper (a realm created before the worker role existed) and its kind mapper (a realm created before the `kind` claim), and the worker's client's key (this machine's), adds the loopback redirect URIs, turns the implicit flow off, and sets the access-token lifetime to match `spec.issuer.shared`. It reconciles configuration only and never touches accounts.
+`xynolog start` checks every one of these against whatever issuer is configured and reports what it finds, so a federation that does not conform says so at startup rather than one 401 at a time. It refuses an account that lacks its role or carries another's, and warns of a worker with no `name`.
+
+In a realm the launcher runs, every start first brings Xynolog's own accounts up to date, and says what it changed: it creates a client the realm lacks, and has the token of each service and of each worker, the granted ones too, say what is listed here. It changes no person's account, no secret and no worker's key. `xynolog identity sync` does the same without starting anything, and does what a start leaves to you: it puts this machine's key on its own worker's client, adds the loopback redirect URIs and web origins, turns the implicit flow off, and sets the access-token lifetime to match `spec.issuer.shared`. A token already issued says what it said until it expires.
 
 ### API
 
