@@ -389,7 +389,7 @@ xynolog.browse.entityTypes().subscribe((types) => {
 });
 ```
 
-Adding the same entity type twice is idempotent: the second `frame:add-entity-type` for an existing type is a no-op.
+Adding a type the vocabulary already has changes nothing: no event is recorded or published. So a script can add its types each time it starts.
 
 ### Tag schemas
 
@@ -412,9 +412,9 @@ const LEGAL_IRAC_SCHEMA: TagSchema = {
   ],
 };
 
-// Register at startup. Idempotent — re-runs with identical content
-// are silent at the projection layer; differing content overwrites
-// and logs a warning.
+// Register at startup. A schema equal to the registered one with its
+// id changes nothing, and no event is recorded. One that differs
+// replaces it.
 await xynolog.frame.addTagSchema(LEGAL_IRAC_SCHEMA);
 
 // Now a delegated tagging pass can use it.
@@ -432,7 +432,7 @@ xynolog.browse.tagSchemas().subscribe((st) => {
 });
 ```
 
-For the full per-flow contract — including the `__system__`-stream event-sourcing layer, projection materialization, and "most-recent wins + log warning" conflict semantics — see [`protocol/contract/flows/FRAME.md`](https://github.com/xynolog/protocol/blob/main/contract/flows/FRAME.md). There are no schema-evolution operations (rename / remove / version / migrate).
+The full contract is [`protocol/contract/flows/FRAME.md`](https://github.com/xynolog/protocol/blob/main/contract/flows/FRAME.md): what each call records in the vocabulary's stream, when two schemas are equal, and what happens when several callers add the same thing at once. There are no schema-evolution operations (rename / remove / version / migrate).
 
 ## Browse
 
