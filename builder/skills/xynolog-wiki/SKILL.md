@@ -136,10 +136,16 @@ async function resolveReference(rId: ResourceId, ann: Annotation, name: string):
     return;
   }
 
-  // Step 5b: generate a resource; the knowledge base binds the reference to it
+  // Step 5b: generate a resource; the knowledge base binds the reference to it.
+  // The file's name is the name's letters (\p{L}) with their marks (\p{M}), and digits (\p{N}).
+  const words = name.toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}]*/gu);
+  if (!words) {
+    console.log(`Passed over "${name}": it has no letter or digit to name a file by`);
+    return;
+  }
   const generated = await xynolog.yield.delegate({
     title: name,
-    storageUri: `file://generated/${name.toLowerCase().replace(/\s+/g, '-')}.md`,
+    storageUri: `file://generated/${words.join('-')}.md`,
     context,
   });
   const { result } = generated;
@@ -149,6 +155,8 @@ async function resolveReference(rId: ResourceId, ann: Annotation, name: string):
 ```
 
 `name` is the text the reference covers, as step 2 prints it: `getAnnotationExactText(ann)`. For a text resource that is the annotation's `TextQuoteSelector`.
+
+The page's file is named by the letters and digits in `name`, in any language, and a name with none is passed over. The page for ".NET" can't go to `generated/.net.md`: a path with a file or folder name that begins with `.` is refused, and only once the model has written the page. Names that differ only in other characters, such as C++ and C#, get the same file, and the later page replaces the earlier one: give those files of their own.
 
 ## Complete script
 
@@ -228,9 +236,15 @@ async function runWikiPipeline(resourceIdStr: string): Promise<void> {
         continue;
       }
 
+      // The file's name is the name's letters (\p{L}) with their marks (\p{M}), and digits (\p{N})
+      const words = name.toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}]*/gu);
+      if (!words) {
+        console.log(`Passed over "${name}": it has no letter or digit to name a file by`);
+        continue;
+      }
       const generated = await xynolog.yield.delegate({
         title: name,
-        storageUri: `file://generated/${name.toLowerCase().replace(/\s+/g, '-')}.md`,
+        storageUri: `file://generated/${words.join('-')}.md`,
         context,
       });
       const { result } = generated;

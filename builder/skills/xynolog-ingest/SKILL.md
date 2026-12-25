@@ -92,7 +92,7 @@ const { resourceId } = await xynolog.yield.resource({
 console.log(`+ ${file.path} is ${resourceId}`);
 ```
 
-`storageUri` is `file://` followed by the file's path in the knowledge base's working tree. The upload puts the bytes there, so a corpus that is already in the repository keeps its paths. The event an upload appends under `.xynolog/events/` is the record of the resource: commit it with the file.
+`storageUri` is `file://` followed by the file's path in the knowledge base's working tree. The upload puts the bytes there, so a corpus that is already in the repository keeps its paths. A path with a file or folder name that begins with `.`, such as `.github/page.md` or `notes/.draft.md`, is refused: a resource's file can't be in a hidden place. The event an upload appends under `.xynolog/events/` is the record of the resource: commit it with the file.
 
 `format` decides what later skills can do with the resource. `mark.delegate` reads Markdown, plain text, HTML, JSON and PDF, and an image can be annotated by hand. [Media Types](../../../architecture/MEDIA-TYPES.md) has the whole table.
 
