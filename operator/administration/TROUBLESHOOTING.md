@@ -87,13 +87,23 @@ A realm that does not list the Browser's origin refuses the token exchange from 
 
 Each signs in to Keycloak's own admin, in its `master` realm, from this machine. A start does so to create the knowledge base's realm, and to see whether its accounts are up to date. Where the realm exists and they are, a start that is refused warns and goes on. The error carries Keycloak's reason:
 
-- **`Invalid user credentials`** — the bootstrap admin password is not the one the realms' database was created with. Keycloak creates that admin on its first boot only; the launcher keeps the password for the machine, in `shared/keycloak-admin-password` under its data home, and `$KC_BOOTSTRAP_ADMIN_PASSWORD` overrides it. If nobody has the first password any more, give the admin the one the launcher keeps. Make a second admin beside the running Keycloak (it asks for a password; use your container engine):
+- **`Invalid user credentials`** — the bootstrap admin password is not the one the realms' database was created with. Keycloak creates that admin on its first boot only; the launcher keeps the password for the machine, in `shared/keycloak-admin-password` under its data home, and `$KC_BOOTSTRAP_ADMIN_PASSWORD` overrides it. If nobody has the first password any more, give the admin the one the launcher keeps, through a second admin made inside the running container. Open a shell there with your container engine:
 
   ```bash
-  container exec -it xynolog-keycloak /opt/keycloak/bin/kc.sh bootstrap-admin user --username rescue
+  container exec -it xynolog-keycloak bash
   ```
 
-  Sign in to the admin console as `rescue`, in the `master` realm. Under *Users*, set the password of `admin` to the one in `shared/keycloak-admin-password`, not temporary, and delete `rescue`. No realm and no account is lost.
+  Then, in that shell. The first command makes the second admin and asks for a password of your choosing, the second asks for that password again, and the third asks for the new password of `admin`: give it the one in `shared/keycloak-admin-password`. The last deletes the second admin.
+
+  ```bash
+  cd /opt/keycloak/bin
+  ./kc.sh bootstrap-admin user --username rescue
+  ./kcadm.sh config credentials --server http://localhost:8080 --realm master --user rescue
+  ./kcadm.sh set-password -r master --username admin
+  ./kcadm.sh delete users/$(./kcadm.sh get users -r master -q username=rescue --fields id --format csv --noquotes) -r master
+  ```
+
+  No realm and no account is lost, and Keycloak keeps running.
 - **`HTTPS required`** — the master realm accepts plain HTTP only from an address it counts as private, and some runtimes deliver this machine's connections from one it does not (Docker Desktop does). `xynolog start` lets the master realm answer plain HTTP, from inside the Keycloak container, every time it starts one, and warns when it cannot.
 
 ### A service never picks up work
