@@ -31,16 +31,18 @@ To copy a whole knowledge base out, or bring one back, see [Backup](BACKUP.md). 
 
 ## Upgrading a stack
 
-There is no schema migration: the gateway holds no database, and Keycloak manages its own schema. Upgrading is stopping and starting on newer images:
+There is no schema migration: the gateway holds no database, and Keycloak manages its own schema. Upgrading is naming newer images, then stopping and starting:
 
-```bash
-xynolog stop
-xynolog start      # pulls the images the documents name
-```
+1. **Upgrade the launcher**: `brew upgrade xynolog`.
+2. **Name the images release it goes with** in every document that names one of Xynolog's images. A document is written once, at the release of the launcher that wrote it, and a newer launcher leaves it as it is.
+   - **The worker's and the Browser's documents** are this machine's, and serve every knowledge base here: `spec.worker.image` in the file `xynolog settings worker --path` names ([The worker](CONFIGURATION.md#the-worker)), and `spec.image` in the one `xynolog settings browser --path` names ([The Browser](CONFIGURATION.md#the-browser)). Delete one you never changed, and the next start writes it again, at the release the launcher goes with.
+   - **The knowledge base's own**, in `.xynolog/stack/`: write the same release into each Xynolog `image`.
+3. **Stop and start**, in each knowledge base:
 
-The documents in `.xynolog/stack/` name each service's image. With the `:latest` tags `xynolog init` writes, every start pulls the current release. To run a version you name, write that tag into each Xynolog `image` in the documents, and into the Browser's own document, `spec.image` in the file `xynolog settings browser --path` names ([Configuration](CONFIGURATION.md#the-browser)).
-
-Upgrade the launcher as well (`brew upgrade xynolog`): the launcher and the images share one version.
+   ```bash
+   xynolog stop
+   xynolog start      # pulls the images the documents name
+   ```
 
 Then watch the stack come up:
 
