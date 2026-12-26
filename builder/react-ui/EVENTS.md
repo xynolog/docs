@@ -8,8 +8,7 @@ For the underlying class model (`XynologBrowser`, `XynologClient`,
 channel list, see sdk's `typescript/core/src/bus-protocol.ts` —
 `EventMap` is the single source of truth.
 
-What only someone working on react-ui itself needs, the wire log in e2e tests
-and two gotchas in the implementation, is in the package's
+What only someone working on react-ui itself needs is in the package's
 [EVENTS.md](https://github.com/xynolog/sdk/blob/main/typescript/react-ui/docs/EVENTS.md).
 
 ## Two buses
