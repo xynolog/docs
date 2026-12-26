@@ -310,7 +310,7 @@ is held and has nothing under the shape.
     `TextQuoteSelector` when `textUnder` found anything. The archivist appends
     **`mark:added`** and replies `mark:create-ok`.
 12. **Or AI detection.** `job:create` → the Worker's `source::read`
-    (`images/worker/jobs/src/source.rs`) reads the stored artifact through
+    (`images/packages/rust/worker-jobs/src/source.rs`) reads the stored artifact through
     `browse.resource_anchored_text`, behind the same settle barrier the canvas
     waits on. A worker never extracts. The model returns a verbatim quote; the
     SDK's `reconcile` finds it in the text, and `annotation_of_span` builds the

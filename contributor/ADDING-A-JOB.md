@@ -15,9 +15,9 @@ The steps add a `mark` job of a new motivation, which is the usual case. Each wa
 | 1 | [State the job](#1-state-the-job-in-the-spec) | `protocol/definitions/schemas/components/schemas`, `protocol/definitions/gateway/openapi.ml`, `protocol/definitions/tables/service_telemetry/telemetry.ml` | protocol's `make validate`; `protocol/conformance/ocaml/worker_service/exported.ml` |
 | 2 | [Regenerate the types](#2-regenerate-the-types) | sdk, at a Protocol pin that has the job | sdk's `make check-generated` (CI's `generated` job) |
 | 3 | [Admit it](#3-admit-it-the-dispatcher) | `images/packages/rust/dispatcher-handlers/src/admission.rs` | the dispatcher's build; `protocol/conformance/ocaml/dispatcher/create.ml` |
-| 4 | [Do it](#4-do-it-the-worker) | `images/worker/jobs/src` | the worker's build; images' `make test-rust` |
-| 5 | [State how its reply is read](#5-state-how-its-reply-is-read) | `protocol/definitions/tables/worker/parser_cases.ml` | `images/worker/jobs/tests/parser_cases.rs`; protocol's `make validate` |
-| 6 | [Hold a Worker service to it](#6-hold-a-worker-service-to-it) | `protocol/conformance/ocaml/worker_service` | `images/worker/jobs/tests/prompt_cases.rs` |
+| 4 | [Do it](#4-do-it-the-worker) | `images/packages/rust/worker-jobs/src` | the worker's build; images' `make test-rust` |
+| 5 | [State how its reply is read](#5-state-how-its-reply-is-read) | `protocol/definitions/tables/worker/parser_cases.ml` | `images/packages/rust/worker-jobs/tests/parser_cases.rs`; protocol's `make validate` |
+| 6 | [Hold a Worker service to it](#6-hold-a-worker-service-to-it) | `protocol/conformance/ocaml/worker_service` | `images/packages/rust/worker-jobs/tests/prompt_cases.rs` |
 | 7 | [Write the rule](#7-write-the-rule) | `protocol/contract/WORKER-SERVICE.md` | nothing checks it |
 | 8 | [Give it an engine](#8-give-it-an-engine) | a knowledge base's Inference document; nothing in the launcher | `TestEveryEngineJobHasAFilter`, in cli's `internal/launcher` |
 | 9 | [Word it in each client](#9-word-it-in-each-client) | cli's `internal/launcher/verbs/mark.go`, sdk's `typescript/react-ui/translations` | `TestEveryMotivationHasItsNoun`; `delegate-progress-copy.test.ts`; `translations-census.test.ts` |
@@ -43,7 +43,7 @@ What the job needs no schema of its own for:
 
 What the dispatcher adds to a job it hands over is stated in [`job_params.ml`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/components/schemas/job_params.ml): the job's `resourceId`, and for a tagging job `schema`, the tag schema its `schemaId` names. Something added for the new job is a property there.
 
-The worker's telemetry is the spec's too. [`protocol/definitions/tables/service_telemetry/telemetry.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/service_telemetry/telemetry.ml) lists the values of `job.motivation` on the worker's three rows of a job, and of `detection.label` on its rows of a detection, where the label is the worker's own word for the kind (`tag`). The Worker service's suite holds the first to `MarkJobParams` (`exported.ml`), and the worker's tests the second to the labels its calls are counted by (`images/worker/jobs/tests/telemetry.rs`).
+The worker's telemetry is the spec's too. [`protocol/definitions/tables/service_telemetry/telemetry.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/service_telemetry/telemetry.ml) lists the values of `job.motivation` on the worker's three rows of a job, and of `detection.label` on its rows of a detection, where the label is the worker's own word for the kind (`tag`). The Worker service's suite holds the first to `MarkJobParams` (`exported.ml`), and the worker's tests the second to the labels its calls are counted by (`images/packages/rust/worker-jobs/tests/telemetry.rs`).
 
 ## 2. Regenerate the types
 
@@ -67,7 +67,7 @@ The retry budget is set there too, by the verb: one retry for a `mark` job, whic
 
 ## 4. Do it: the worker
 
-The Worker service is Rust, in [`images/worker`](https://github.com/xynolog/images/tree/main/worker): the binary in `src`, and what it does of a job in the crate `xynolog-worker-jobs`, in [`jobs/src`](https://github.com/xynolog/images/tree/main/worker/jobs/src). Each module says at its head what it is. The ones a kind of job passes through:
+The Worker service is Rust, in [`images/worker`](https://github.com/xynolog/images/tree/main/worker): the binary in `src`, and what it does of a job in the crate `xynolog-worker-jobs`, in [`images/packages/rust/worker-jobs`](https://github.com/xynolog/images/tree/main/packages/rust/worker-jobs/src). Each module says at its head what it is. The ones a kind of job passes through:
 
 | Module | What it is |
 |---|---|
@@ -98,11 +98,11 @@ A kind's units read nothing and send nothing themselves. The text is read before
 - **It never states who asked.** Who asked for the job is the record's to say, from the job a commit cites.
 - **What stops it is a `WorkError`.** Whatever error its work ends in fails the job, and a `DeterministicJobError` fails it as a failure no second attempt can mend.
 
-A job is tested with no gateway, no dispatcher and no record: the test plays each, over the SDK's doubles (`images/worker/jobs/src/testing.rs`), and hands the job over by a real claim. The tests in `images/worker/jobs/tests/jobs/mark` give a job a model the test scripts, and hold what it asks, commits, checkpoints and reports, and how it ends: `kinds.rs` what is said of every kind, of each one, `pieces.rs` the walk over a text, `cancelling.rs` where a job stops, and a file of a kind's own, as tagging has `tagging.rs`, what only that kind does. [Testing § Running tests](TESTING.md#running-tests) is how they are run.
+A job is tested with no gateway, no dispatcher and no record: the test plays each, over the SDK's doubles (`images/packages/rust/worker-jobs/src/testing.rs`), and hands the job over by a real claim. The tests in `images/packages/rust/worker-jobs/tests/jobs/mark` give a job a model the test scripts, and hold what it asks, commits, checkpoints and reports, and how it ends: `kinds.rs` what is said of every kind, of each one, `pieces.rs` the walk over a text, `cancelling.rs` where a job stops, and a file of a kind's own, as tagging has `tagging.rs`, what only that kind does. [Testing § Running tests](TESTING.md#running-tests) is how they are run.
 
 ## 5. State how its reply is read
 
-What a worker does to a text and to a model's reply is stated in tables every worker runs, in whatever language it is written. A new `mark` job adds its cases to [`protocol/definitions/tables/worker/parser_cases.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/worker/parser_cases.ml): for one reply to one piece, what is read of it, what is passed over, and what is refused. Its runner, `images/worker/jobs/tests/parser_cases.rs`, reads a case by its `motivation` and fails on one it cannot read.
+What a worker does to a text and to a model's reply is stated in tables every worker runs, in whatever language it is written. A new `mark` job adds its cases to [`protocol/definitions/tables/worker/parser_cases.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/worker/parser_cases.ml): for one reply to one piece, what is read of it, what is passed over, and what is refused. Its runner, `images/packages/rust/worker-jobs/tests/parser_cases.rs`, reads a case by its `motivation` and fails on one it cannot read.
 
 The tables beside it hold what every kind shares, and a new kind adds to one only where it changes the rule: where a text is cut ([`chunk_cases.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/text/chunk_cases.ml)), how its pieces are planned ([`chunk_plan_cases.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/worker/chunk_plan_cases.ml)), and how a failure is classed ([`failure_class_cases.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/worker/failure_class_cases.ml)).
 
@@ -112,7 +112,7 @@ Each table is printed from its module in `protocol/definitions/tables`, at its f
 
 The [worker-service suite](https://github.com/xynolog/protocol/blob/main/conformance/ocaml/worker_service/README.md) starts the service as a process and meets it only at its boundary, so its cases judge an implementation in any language. A kind of job has a file there, as [`tagging.ml`](https://github.com/xynolog/protocol/blob/main/conformance/ocaml/worker_service/tagging.ml) is: a job queued as the dispatcher would hand it over, the stand-in provider's answers scripted, and then every request to the provider, every batch committed, every checkpoint, every progress report and the completion, each held whole.
 
-- Each prompt the case holds, and the request it is sent in, is a row of [`tables/worker/prompt_cases.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/worker/prompt_cases.ml) that the case names. `images/worker/jobs/tests/prompt_cases.rs` holds the worker's prompts, word for word, to the suite's at the Protocol commit images pins.
+- Each prompt the case holds, and the request it is sent in, is a row of [`tables/worker/prompt_cases.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/worker/prompt_cases.ml) that the case names. `images/packages/rust/worker-jobs/tests/prompt_cases.rs` holds the worker's prompts, word for word, to the suite's at the Protocol commit images pins.
 - The suite's README lists the file, with the rules it holds.
 - The comment that heads the file names the sections of `WORKER-SERVICE.md` it is about.
 
