@@ -41,7 +41,7 @@ a type to the spec enum without a capabilities row — or the reverse — fails 
 build. That is why behavior can be described by reading one table.
 
 The rules read from the table that more than one SDK applies (the format a
-clone takes, the name content is stored under) are stated as cases in
+clone takes, the file name a title makes) are stated as cases in
 [`protocol/definitions/tables/media_types/cases.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/media_types/cases.ml),
 and each SDK runs them.
 
