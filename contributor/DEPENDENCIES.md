@@ -42,7 +42,7 @@ If any nested copy is below the advisory's patched version, the override is stil
 
 ## Licences
 
-The service images pass a licence policy before they are published. For the Browser's image it reads the image's bill of materials, which lists every package installed from npm; for the Rust images, [`scripts/check-image-crates.mjs`](https://github.com/xynolog/images/blob/main/scripts/check-image-crates.mjs) reads the crates each binary links. [`.github/licenses/exceptions.txt`](https://github.com/xynolog/images/blob/main/.github/licenses/exceptions.txt) records what a person read where the scanner could not say: the licence of a package that states none, and a licence a package states under a name SPDX does not have. It answers for nothing the scanner did name, and what it supplies is held to the same allowlist.
+The service images pass a licence policy before they are published. [`scripts/check-image-crates.mjs`](https://github.com/xynolog/images/blob/main/scripts/check-image-crates.mjs) reads the crates each binary links, and the publish workflow reads each image's bill of materials for packages installed from npm or PyPI, of which they have none. [`.github/licenses/exceptions.txt`](https://github.com/xynolog/images/blob/main/.github/licenses/exceptions.txt) records what a person read where the scanner could not say: the licence of a package that states none, and a licence a package states under a name SPDX does not have. It answers for nothing the scanner did name, and what it supplies is held to the same allowlist.
 
 ## Related
 

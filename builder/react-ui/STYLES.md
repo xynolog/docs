@@ -37,7 +37,7 @@ Your build system must support:
 2. PostCSS processes all nested `@import` statements (including component CSS)
 3. All CSS is bundled into a single optimized file
 
-The package exports **source CSS files**, not built CSS, so your framework's build system processes them. Vite does it with no configuration: the Xynolog Browser's own stylesheet starts with this import.
+The package exports **source CSS files**, not built CSS, so your framework's build system processes them. Vite does it with no configuration.
 
 ### Debugging
 

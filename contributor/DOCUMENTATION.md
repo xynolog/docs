@@ -13,7 +13,6 @@ Before changing an SDK itself, read [Reactive model](../builder/REACTIVE-MODEL.m
 
 - [CONTRIBUTING.md](https://github.com/xynolog/.github/blob/main/CONTRIBUTING.md): the pull-request process
 - [Architecture](../architecture/README.md): the actors, the stores, and why the pieces are shaped as they are
-- [Browser development](https://github.com/xynolog/images/blob/main/browser/docs/DEVELOPMENT.md): running the Browser from source against a stack
 - [Adding a media type](../architecture/MEDIA-TYPES.md#adding-a-media-type): what a media type declares, and what each declaration costs
 - [Protocol](https://github.com/xynolog/protocol/blob/main/contract/README.md): the flows, the bus, the transport contract
 - [Builder docs](../builder/README.md): the SDKs, as someone building on them sees them

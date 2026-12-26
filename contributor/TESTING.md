@@ -55,30 +55,26 @@ Each workspace's `vitest.config.*` merges it with `mergeConfig` and adds only wh
 
 | Workspace | Local configuration |
 |---|---|
-| images' `browser` | `jsdom`; [`vitest.setup.ts`](https://github.com/xynolog/images/blob/main/browser/vitest.setup.ts); the React plugin; the `@` → `src` alias; the `threads` pool with `maxConcurrency: 2`; `dangerouslyIgnoreUnhandledErrors`, for tests that throw on purpose; `tsconfig.test.json` for `vitest typecheck`; extra coverage excludes |
 | sdk's `typescript/react-ui` | `jsdom`; [`vitest.setup.ts`](https://github.com/xynolog/sdk/blob/main/typescript/react-ui/vitest.setup.ts); the `@` → `src` alias; a coverage `include` of `src/**/*.{ts,tsx}` |
 | sdk's `typescript/core` | the `@` → `src` alias; a coverage `include` of `src/**/*.ts` |
 | sdk's `typescript/` `http-transport`, `observability`, `sdk` | nothing |
 
 A coverage `include` also reports the files it matches that no test loads; without one, a report covers only the files the tests load.
 
-The two jsdom setup files:
-
-- **The Browser's** adds the jest-dom matchers; polyfills `DOMMatrix`, `matchMedia` and `getAnimations`; fixes `window.location` at `http://localhost:3000/`; stubs `URL.createObjectURL`; resolves relative `fetch` URLs against `http://localhost:3000`; mocks `react-router`'s hooks, `react-i18next` (serving the real English strings from the generated `messages/en.json`) and `@/i18n/routing`; and cleans up after each test.
-- **react-ui's** adds the jest-dom and jest-axe matchers; fills jsdom's gaps (`DOMMatrix`, `scrollIntoView`, a `focus` that moves `document.activeElement`); cleans up after each test; and replaces `globalThis.fetch` with one that throws `Unit test attempted a network request: <url>`.
+react-ui's setup file adds the jest-dom and jest-axe matchers; fills jsdom's gaps (`DOMMatrix`, `scrollIntoView`, a `focus` that moves `document.activeElement`); cleans up after each test; and replaces `globalThis.fetch` with one that throws `Unit test attempted a network request: <url>`.
 
 ### Environment variables
 
 No Vitest suite takes configuration from the shell. A test that exercises code which reads a variable sets it and restores it; a setup file sets only what production code in its process reads.
 
-`NODE_ENV` selects nothing. Vitest sets it to `test` when it is unset; no code compares it to `test`, and the only reads — react-ui's error boundaries and the Browser's translation manager — check for `development` to show diagnostics.
+`NODE_ENV` selects nothing. Vitest sets it to `test` when it is unset; no code compares it to `test`, and the only reads in the packages' source, in react-ui's error boundaries, check for `development` to show diagnostics.
 
 ### Test doubles, not services
 
 Workspace suites run with nothing listening. CI's package matrix starts no database, vector store or model server.
 
 - **The SDK.** `@xynolog/sdk/testing` provides a real `XynologClient` (`createTestClient`) or `XynologSession` (`createTestSession`) over `FaultyTransport`, the scriptable in-memory transport from `@xynolog/core/testing`. An operation the test did not script throws `No response scripted for bus operation "<op>"` rather than answering with a fabricated reply. `stubGateway()` supplies gateway operations that each reject with their own name; `inMemoryContent()` stores content and throws on an unknown id. The other SDKs ship the same doubles for what is built on them: Rust's `xynolog::testing`, Python's `xynolog.testing`, Go's `xynologtest`, Kotlin's `xynolog.testing` (for Kotlin and Java tests alike), Swift's `XynologTesting`, C#'s `Xynolog.Testing`, OCaml's `Xynolog.Testing` and Haskell's `Xynolog.Testing`. Each double is given its global channels, as a wire transport is, and carries only what that transport's stream would: a frame on one of those channels, or on a resource-scoped channel while its resource is held. A helper that builds a full client gives the double the generated full-client set (`BRIDGED_CHANNELS`); a test that needs other channels, such as a worker's claim channels, passes its own list.
-- **React.** `@xynolog/react-ui/test-utils` assembles those doubles into providers: `renderWithProviders` renders inside a real `XynologBrowser` whose active session runs on them. The Browser's tests import it directly.
+- **React.** `@xynolog/react-ui/test-utils` assembles those doubles into providers: `renderWithProviders` renders inside a real `XynologBrowser` whose active session runs on them.
 - **Property axioms.** `@xynolog/core/testing/axioms` holds the StateUnit and liveness axiom harnesses. It needs `fast-check` in the importing package's devDependencies.
 - **An identity provider.** `@xynolog/core/testing/issuer` is an in-process OIDC issuer: signing keys, signed tokens, and the discovery and JWKS documents. It serves nothing; the consumer answers the two URLs.
 - **A real broker where a mock would prove nothing.** The conformance harness's NATS plane spawns `nats-server` from `PATH`. A missing binary fails the run; it never skips.
@@ -96,12 +92,12 @@ Each repository runs its own suites, in containers, from its `Makefile`; `make h
 | Repository | Its suites |
 |---|---|
 | [sdk](https://github.com/xynolog/sdk/blob/main/CONTRIBUTING.md#building-and-testing) | Every SDK's, each in its language's container |
-| [images](https://github.com/xynolog/images) | The Browser's, the Rust workspace's and its Python tooling's |
+| [images](https://github.com/xynolog/images) | The Rust workspace's and its Python tooling's |
 | [protocol](https://github.com/xynolog/protocol/blob/main/conformance/README.md) | The conformance suites, against the implementations a run names |
 | [cli](https://github.com/xynolog/cli/blob/main/README.md#development) | The launcher's, which takes minutes |
 | desktop | Desktop's, its control client's among them |
 
-The Browser's own guide is [TESTING.md](https://github.com/xynolog/images/blob/main/browser/docs/TESTING.md), react-ui's is [TESTING.md](https://github.com/xynolog/sdk/blob/main/typescript/react-ui/docs/TESTING.md), and the gateway's is [TESTING.md](https://github.com/xynolog/images/blob/main/gateway/docs/TESTING.md).
+react-ui's own guide is [TESTING.md](https://github.com/xynolog/sdk/blob/main/typescript/react-ui/docs/TESTING.md), and the gateway's is [TESTING.md](https://github.com/xynolog/images/blob/main/gateway/docs/TESTING.md).
 
 **`node_modules` holds native binaries for the platform that installed it** (rolldown, lightningcss). Run tests in the same image family you installed with. An install made under the Alpine image (`node:<version>-alpine`) fails under the glibc one (`node:<version>`) with a `*.linux-<arch>-gnu.node` module-not-found, and the reverse fails the other way.
 
@@ -172,7 +168,7 @@ This stays invisible until the mock is given a throwing implementation. Then the
 
 ## End-to-end tests
 
-The suite at [`images/e2e/`](https://github.com/xynolog/images/tree/main/e2e) runs Playwright against a real stack. It exists for what no in-process test can see: timing on the event stream, races between a page's lifecycle and the bus, tear-down on navigation, a session rebuilt across sign-out and sign-in, and annotations that persist across a reload.
+The suite at [`images/e2e/`](https://github.com/xynolog/images/tree/main/e2e) runs Playwright against a real stack. It exists for what no in-process test can see: timing on the event stream, races between a page's lifecycle and the bus, and annotations that persist across a reload.
 
 It is deliberately small. A spec earns its place by guarding a path that has broken before and that a unit or integration test cannot catch.
 
@@ -226,6 +222,6 @@ Locally, run the suite for the code you changed. CI runs the whole matrix.
 ## Related
 
 - [Local Development](LOCAL-DEVELOPMENT.md): building a stack from your tree to test against
-- [Browser testing](https://github.com/xynolog/images/blob/main/browser/docs/TESTING.md), [react-ui testing](https://github.com/xynolog/sdk/blob/main/typescript/react-ui/docs/TESTING.md), [gateway testing](https://github.com/xynolog/images/blob/main/gateway/docs/TESTING.md): each part's own guide
+- [react-ui testing](https://github.com/xynolog/sdk/blob/main/typescript/react-ui/docs/TESTING.md), [gateway testing](https://github.com/xynolog/images/blob/main/gateway/docs/TESTING.md): each part's own guide
 - [The conformance suites](https://github.com/xynolog/protocol/blob/main/conformance/README.md): what they are and how the harness works
 - [Testing with the SDK's doubles](../builder/react-ui/TESTING.md): for anyone building on the SDK

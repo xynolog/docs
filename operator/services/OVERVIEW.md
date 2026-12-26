@@ -17,7 +17,7 @@ All eight are published to `ghcr.io/xynolog/`, for `linux/amd64` and `linux/arm6
 | [worker](https://github.com/xynolog/images/blob/main/worker/README.md) | `xynolog-worker` | 24100 | Rust, `images/worker` | The worker pool: claims annotation and generation jobs and runs them against a model |
 | [smelter](https://github.com/xynolog/images/blob/main/smelter/README.md) | `xynolog-smelter` | 24101 | Rust, `images/smelter` | Keeps the vector index in step with the record, and derives a PDF's anchored text |
 | [weaver](https://github.com/xynolog/images/blob/main/weaver/README.md) | `xynolog-weaver` | 24102 | Rust, `images/weaver` | Keeps the graph in step with the record |
-| [browser](https://github.com/xynolog/images/blob/main/browser/README.md) | `xynolog-browser` | 3000, or the port its document names ([The Browser](../administration/CONFIGURATION.md#the-browser)) | `images/browser` | Serves the Xynolog Browser's static files. The app itself runs in the user's web browser and connects to gateways from there |
+| browser | `xynolog-browser` | 3000, or the port its document names ([The Browser](../administration/CONFIGURATION.md#the-browser)) | TypeScript | Serves the Xynolog Browser's static files. The app itself runs in the user's web browser and connects to gateways from there |
 
 ## What each service needs
 
