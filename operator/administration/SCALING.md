@@ -43,7 +43,7 @@ the projections.
   than it needs scale; a single server serves many gateway replicas.
 - **Ollama** — local inference and embeddings. Inference concurrency, not user count, is its
   load; the anthropic Inference document moves LLM inference to the API and leaves embeddings local.
-- **The KB working tree and `.xynolog/events/`** — the system of record, mounted by the
+- **The KB working tree, with the event log under `.xynolog/`** — the system of record, mounted by the
   Archivist alone. Growth here is repository growth; it survives every container replacement.
 
 ## Scaling signals

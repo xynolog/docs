@@ -13,7 +13,7 @@ schema — nothing is transformed, so there is nothing to specify:
 
 ```bash
 tar -xzf kb.tar.gz                         # a working KB directory
-find .xynolog/events -name '*.jsonl'       # the history, one JSON object per line
+find .xynolog -name '*.jsonl'              # the history, one JSON object per line
 ```
 
 That is the design, not an omission. The content is already files at their natural paths and the
