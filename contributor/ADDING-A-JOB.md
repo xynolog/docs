@@ -14,7 +14,7 @@ The steps add a `mark` job of a new motivation, which is the usual case. Each wa
 |---|---|---|---|
 | 1 | [State the job](#1-state-the-job-in-the-spec) | `protocol/definitions/schemas/components/schemas`, `protocol/definitions/gateway/openapi.ml`, `protocol/definitions/tables/service_telemetry/telemetry.ml` | protocol's `make validate`; `protocol/conformance/ocaml/worker_service/exported.ml` |
 | 2 | [Regenerate the types](#2-regenerate-the-types) | sdk, at a Protocol pin that has the job | sdk's `make check-generated` (CI's `generated` job) |
-| 3 | [Admit it](#3-admit-it-the-dispatcher) | `images/dispatcher/handlers/src/admission.rs` | the dispatcher's build; `protocol/conformance/ocaml/dispatcher/create.ml` |
+| 3 | [Admit it](#3-admit-it-the-dispatcher) | `images/packages/rust/dispatcher-handlers/src/admission.rs` | the dispatcher's build; `protocol/conformance/ocaml/dispatcher/create.ml` |
 | 4 | [Do it](#4-do-it-the-worker) | `images/worker/jobs/src` | the worker's build; images' `make test-rust` |
 | 5 | [State how its reply is read](#5-state-how-its-reply-is-read) | `protocol/definitions/tables/worker/parser_cases.ml` | `images/worker/jobs/tests/parser_cases.rs`; protocol's `make validate` |
 | 6 | [Hold a Worker service to it](#6-hold-a-worker-service-to-it) | `protocol/conformance/ocaml/worker_service` | `images/worker/jobs/tests/prompt_cases.rs` |
@@ -59,7 +59,7 @@ In the TypeScript, the Rust, the Python and the Kotlin SDK, `mark.delegate` take
 
 ## 3. Admit it: the dispatcher
 
-`admit`, in [`images/dispatcher/handlers/src/admission.rs`](https://github.com/xynolog/images/blob/main/dispatcher/handlers/src/admission.rs), matches every member of `MarkJobParams`. A new member does not build until admission says what it checks for that job and what it adds. For a tagging job it reads the knowledge base's tag schemas, refuses a `schemaId` that names none of them, and adds the schema to the job it will hand over, so that a worker needs no registry. A job with nothing to check joins the members that add nothing.
+`admit`, in [`images/packages/rust/dispatcher-handlers/src/admission.rs`](https://github.com/xynolog/images/blob/main/packages/rust/dispatcher-handlers/src/admission.rs), matches every member of `MarkJobParams`. A new member does not build until admission says what it checks for that job and what it adds. For a tagging job it reads the knowledge base's tag schemas, refuses a `schemaId` that names none of them, and adds the schema to the job it will hand over, so that a worker needs no registry. A job with nothing to check joins the members that add nothing.
 
 The retry budget is set there too, by the verb: one retry for a `mark` job, which reads the same text again and takes up where its checkpoint left it, and none for a `yield` job, of which a second run would be another document.
 
