@@ -36,7 +36,7 @@ Two more channels go to the dispatcher: `job:checkpoint` records the units a job
 
 A worker does not sign in as a person. It is an agent, and an agent is an account, as a person is: a service account at the knowledge base's issuer, proved with the OAuth client-credentials grant. It proves itself with a key, not a secret: its client id is `XYNOLOG_OIDC_CLIENT_ID`, and `XYNOLOG_OIDC_CLIENT_KEY` holds its RSA private key, PKCS#8 PEM. The issuer holds the key's public half, registered on the worker's client by the knowledge base's operator (`xynolog worker key` prints it on the machine that runs the worker, and `xynolog identity grant` registers it), and each grant carries an assertion signed with the key (OpenID Connect's `private_key_jwt`), so no secret is sent. Every SDK reads such a PEM in a line and signs the assertion itself.
 
-The token the issuer grants is the worker's bearer at the gateway, and the gateway names the worker by that account: `did:web:<domain>:agents:<subject>`, an agent's DID, because the realm marks every agent's account as one (its tokens carry the claim `kind`, holding `agent`). That DID is what the work is attributed to. The model a worker runs is no part of who it is: each annotation it commits names the engine that made it. A process signs in once, whatever models it runs.
+The token the issuer grants is the worker's bearer at the gateway, and the gateway names the worker by that account: `did:web:<domain>:agents:<subject>`, an agent's DID, because the realm marks every agent's account as one (its tokens carry the claim `kind`, holding `agent`). That DID is what the work is attributed to. The model a worker runs is no part of who it is: [each act says that](#doing-a-job), as its `instrument`. A process signs in once, whatever models it runs.
 
 What a worker is called is the `name` its token carries, as a person is called by theirs. The issuer says it, and the worker does not: the gateway reads it from the token and publishes it as `principal:profile` with what the worker writes, and refuses that message from anybody. A worker whose token carries no `name` works all the same, and readers have no name for it. A realm the launcher runs calls each worker by its client id.
 
@@ -108,28 +108,30 @@ What it returns is the worker's claims:
 
 A held job says its own lifecycle: `job.start()`, then `job.progress(...)` and `job.checkpoint(...)` as often as there is something to say, then exactly one of `job.complete(result)`, `job.fail(message)` and `job.cancel()`. Each of those three says the outcome and releases the job in one call, and a second is refused. Progress and checkpoints count as activity.
 
+`job.start`, `job.commit`, `job.complete` and `job.fail` each take an `instrument`, last: what the worker did that with, a list of `Instrument`s, each with a `name`, and maybe a `provider`, a `version` and `settings`. A worker states its model, and who provides it, on `start`, on each `commit`, on the upload of what a `yield` job made and on `complete`, and on `fail` when its own work failed. Each message carries what its call was given, and the job keeps none for the next. It is the worker's own word, which the knowledge base records beside who acted, and never checks. A failure the SDK says of itself, as when the claims stop while a job is held, carries none.
+
 A completion is its verb's. Its `result` is what that verb reports: a `mark` job's counts or a decline, the resource a `yield` job made or a decline, and the gateway refuses a completion whose result is the other verb's. So a held job is typed by its verb, and `job.jobType` is checked before `complete` is called. Every `mark` job reports the same counts, whatever its motivation: `found`, what the model proposed, and `persisted`, what the log holds.
 
 ```typescript
-import type { HeldMarkJob, XynologClient } from '@xynolog/sdk';
+import type { HeldMarkJob, Instrument, XynologClient } from '@xynolog/sdk';
 
-/** Your work. A `mark` job reports how many passages the model proposed and how many were written. */
-type Work = (client: XynologClient, job: HeldMarkJob) => Promise<{ found: number; persisted: number }>;
+/** Your work, and what it is done with. A `mark` job reports how many passages the model proposed and how many were written. */
+type Work = (client: XynologClient, job: HeldMarkJob, instrument: Instrument[]) => Promise<{ found: number; persisted: number }>;
 
-async function runJob(client: XynologClient, job: HeldMarkJob, work: Work): Promise<void> {
+async function runJob(client: XynologClient, job: HeldMarkJob, instrument: Instrument[], work: Work): Promise<void> {
   // Nothing here says who the job is for. The gateway stamps this worker's
   // identity on every message, and the knowledge base derives who asked from the job.
-  await job.start();
+  await job.start(instrument);
   try {
     await job.progress({ percentage: 10, message: { code: 'analyzing' } });
 
-    const { found, persisted } = await work(client, job);
+    const { found, persisted } = await work(client, job, instrument);
 
-    await job.complete({ found, persisted });
+    await job.complete({ found, persisted }, instrument);
   } catch (err) {
     // A completion the gateway did not take has released the job already.
     if (job.settled) throw err;
-    await job.fail(err instanceof Error ? err.message : String(err));
+    await job.fail(err instanceof Error ? err.message : String(err), {}, instrument);
   }
 }
 ```
@@ -142,28 +144,27 @@ A progress message is a code, not a sentence: each client renders it in its read
 
 A worker reads the resource through the same client as any script: `client.browse.resourceContent(job.resourceId)` for its text, `job.params` for what the caller asked.
 
-It writes annotations by committing them for the job it holds: `job.commit(resourceId, annotations)`. That is `mark:commit`: one batch, answered only when every annotation is in the event log, and citing the job it fulfils. The knowledge base derives who the annotations are for from that job, so the batch says what produced them (`generator`) and never who asked. A batch that names a `creator` is refused, and so is one from a worker that cites no job.
+It writes annotations by committing them for the job it holds: `job.commit(resourceId, annotations, instrument)`. That is `mark:commit`: one batch, answered only when every annotation is in the event log, and citing the job it fulfils. The knowledge base derives who the annotations are for from that job, who made them from the account that sent them, and what they were made with from the `instrument` beside them, so an annotation says none of these. One that states a `creator`, a `generator`, a `wasAttributedTo` or an `instrument` of its own is refused, and so is a batch from a worker that cites no job.
 
 The SDK builds what a worker commits, with three functions:
 
 - `reconcile(text, quoted)` finds the words a model quoted in the text. A model is asked for no offsets, and what it says of where its words stand is never trusted: `quoted` is its `exact` words, and maybe the `prefix` and `suffix` it says stand around them. The answer is a span of the text (`start`, `end`, the text's own `exact`, `prefix` and `suffix`, and `anchorMethod`, how it was found), or `null` when the words are nowhere in the text.
-- `annotationOfSpan({ text, resourceId, generator, motivation, span, body })` builds the annotation of a span: its selectors, the `generator`, the `body` if the motivation has one, and an `id` derived from what the annotation is, so that committing a batch again after a retry changes nothing. For a PDF, give it the resource's anchored text as `anchored` in place of `text` (the `text` and `items` of the `extracted` answer of `client.browse.resourceAnchoredText`), and the span is anchored by where it is on the page. A span that is not the text's is refused: it throws a `SpanRefusedError`, whose `code` names the refusal.
-- `annotationOfResource({ resourceId, motivation, generator, body })` builds an annotation of a resource as a whole, with no selector: a link from a source to what was made from it.
+- `annotationOfSpan({ text, resourceId, motivation, span, body })` builds the annotation of a span: its selectors, the `body` if the motivation has one, and an `id` derived from what the annotation is, so that committing a batch again after a retry changes nothing. For a PDF, give it the resource's anchored text as `anchored` in place of `text` (the `text` and `items` of the `extracted` answer of `client.browse.resourceAnchoredText`), and the span is anchored by where it is on the page. A span that is not the text's is refused: it throws a `SpanRefusedError`, whose `code` names the refusal.
+- `annotationOfResource({ resourceId, motivation, body })` builds an annotation of a resource as a whole, with no selector: a link from a source to what was made from it.
 
 `reconcile` is one way to find a model's words in a text, with its own tolerance for a misquote: a worker that finds spans another way gives `annotationOfSpan` its own span (`start`, `end` and `exact`). The builders make nothing a hand-written payload could not, so nothing a knowledge base relies on rests on them.
 
 ```typescript
-import { annotationOfSpan, reconcile, type Annotation, type HeldMarkJob, type QuotedText } from '@xynolog/sdk';
-import type { components } from '@xynolog/core';
+import { annotationOfSpan, reconcile, type Annotation, type HeldMarkJob, type Instrument, type QuotedText } from '@xynolog/sdk';
 
 /**
- * Record the passages a model quoted of a text, as highlights. Resolves once
- * the record has the batch, with how many annotations it holds. A batch of
- * none sends nothing.
+ * Record the passages a model quoted of a text, as highlights made with
+ * `instrument`. Resolves once the record has the batch, with how many
+ * annotations it holds. A batch of none sends nothing.
  */
 async function recordHighlights(
   job: HeldMarkJob,
-  generator: components['schemas']['Agent'],
+  instrument: Instrument[],
   text: string,
   quoted: QuotedText[],
 ): Promise<number> {
@@ -171,14 +172,12 @@ async function recordHighlights(
   for (const words of quoted) {
     // Where the text has the words: a span of the text's own, or nothing.
     const span = reconcile(text, words);
-    if (span) annotations.push(annotationOfSpan({ text, resourceId: job.resourceId, generator, motivation: 'highlighting', span }));
+    if (span) annotations.push(annotationOfSpan({ text, resourceId: job.resourceId, motivation: 'highlighting', span }));
   }
-  await job.commit(job.resourceId, annotations);
+  await job.commit(job.resourceId, annotations, instrument);
   return annotations.length;
 }
 ```
-
-`generator` is the worker's own statement of what made the annotations: the agent it signed in as, by the DID the gateway named it with, and the engine it ran (`provider`, `model`). It carries no name: readers name the agent by [what its issuer calls it](#who-a-worker-is). The record refuses a `generator` whose `@id` is not the writer's own.
 
 The commit waits for the record's acknowledgement. When the answer is lost it sends the same batch again, for up to two minutes, and the record appends each annotation once, by its id. The record's refusal fails it at once. A commit that fails may still have been recorded, so a worker that did not hear counts nothing of the batch as done. The worker's stream must name `JOB_COMMIT_CHANNELS`, as the sign-in above does.
 
@@ -190,9 +189,9 @@ Xynolog's own worker is the [Worker service](https://github.com/xynolog/images/b
 import {
   HttpContentTransport, HttpTransport, JOB_CLAIM_CHANNELS, JOB_COMMIT_CHANNELS, ServiceToken, XynologClient,
   annotationOfSpan, discoverIssuer, privateKeyFromPem, reconcile, startAgentSession,
-  type Annotation, type HeldMarkJob, type HttpEndpoint, type QuotedText,
+  type Annotation, type HeldMarkJob, type HttpEndpoint, type Instrument, type QuotedText,
 } from '@xynolog/sdk';
-import { DEFAULT_CLIENT_TIMING, DEFAULT_TRANSPORT_TIMING, baseUrl, type components } from '@xynolog/core';
+import { DEFAULT_CLIENT_TIMING, DEFAULT_TRANSPORT_TIMING, baseUrl } from '@xynolog/core';
 
 const gatewayUrl = process.env.XYNOLOG_API_URL ?? 'http://localhost:4000';
 const url = new URL(gatewayUrl);
@@ -212,12 +211,11 @@ async function passagesOf(text: string): Promise<QuotedText[]> {
   return sentence ? [{ exact: sentence }] : [];
 }
 
+/** What the work is done with: your model, and who provides it. */
+const instrument: Instrument[] = [{ name: 'gemma3:4b', provider: 'ollama' }];
+
 /** Your work: read the resource, ask the model, and commit each passage where the text has it. */
-async function highlight(
-  client: XynologClient,
-  job: HeldMarkJob,
-  generator: components['schemas']['Agent'],
-): Promise<{ found: number; persisted: number }> {
+async function highlight(client: XynologClient, job: HeldMarkJob): Promise<{ found: number; persisted: number }> {
   const text = await client.browse.resourceContent(job.resourceId);
   const quoted = await passagesOf(text);
 
@@ -225,10 +223,10 @@ async function highlight(
   for (const words of quoted) {
     // Where the text has the words: a span of the text's own, or nothing.
     const span = reconcile(text, words);
-    if (span) annotations.push(annotationOfSpan({ text, resourceId: job.resourceId, generator, motivation: 'highlighting', span }));
+    if (span) annotations.push(annotationOfSpan({ text, resourceId: job.resourceId, motivation: 'highlighting', span }));
   }
   // Resolves once the record has the batch.
-  await job.commit(job.resourceId, annotations);
+  await job.commit(job.resourceId, annotations, instrument);
   return { found: quoted.length, persisted: annotations.length };
 }
 
@@ -251,9 +249,6 @@ async function main(): Promise<void> {
     timing: DEFAULT_TRANSPORT_TIMING,
   });
   console.log(`working as ${agent.did}`);
-  // What its annotations say made them: the agent, and the engine it ran.
-  const engine = { provider: 'ollama', model: 'gemma3:4b' };
-  const generator: components['schemas']['Agent'] = { '@type': 'Software', '@id': agent.did, ...engine };
 
   // What this worker's stream names: what claiming reads, and what a commit
   // of annotations awaits. It awaits nothing else, so it names nothing else.
@@ -289,13 +284,13 @@ async function main(): Promise<void> {
           await job.fail(`this worker runs no ${job.jobType} job`);
           return;
         }
-        await job.start();
+        await job.start(instrument);
         try {
-          const { found, persisted } = await highlight(client, job, generator);
-          await job.complete({ found, persisted });
+          const { found, persisted } = await highlight(client, job);
+          await job.complete({ found, persisted }, instrument);
         } catch (err) {
           if (job.settled) throw err;
-          await job.fail(err instanceof Error ? err.message : String(err));
+          await job.fail(err instanceof Error ? err.message : String(err), {}, instrument);
         }
       })().catch((err) => console.error(`job ${job.jobId}: could not report its outcome:`, err));
     },
@@ -339,25 +334,27 @@ let credential = KeyCredential {
 };
 // A worker signs in as a daemon does: as itself, the agent its work is
 // attributed to.
+let timing = TransportTiming::default();
 let agent = AgentToken::sign_in(
     gateway,
-    ServiceToken::new(Credential::Key(Box::new(credential)), http.clone()),
+    Arc::new(ServiceToken::new(
+        Credential::Key(Box::new(credential)),
+        http.clone(),
+        &timing,
+    )),
     http.clone(),
+    &timing,
     None,
 )
 .await?;
 println!("working as {}", agent.did());
-// What made the annotations it commits: the agent, as the gateway names
-// it, and the engine it ran. It carries no name: readers name the agent
-// by what its issuer calls it.
-let (provider, model) = ("ollama", "gemma3:4b");
-let generator = AgentSoftware {
-    id: Some(agent.did().to_string()),
-    provider: Some(provider.to_owned()),
-    model: Some(model.to_owned()),
-    ..AgentSoftware::new()
-}
-.into();
+// What it does its work with: the model, and who provides it. Each
+// message about a job says so for itself. It never says who did the
+// work: the knowledge base names the agent it signed in as.
+let used = vec![Instrument {
+    provider: Some("ollama".to_owned()),
+    ..Instrument::new("gemma3:4b")
+}];
 // Its stream names what claiming and committing read. This worker awaits
 // nothing else, so it names nothing else.
 let mut channels = JOB_CLAIM_CHANNELS.map(str::to_owned).to_vec();
@@ -369,10 +366,13 @@ let client = client(
         refresher: Some(agent.clone()),
         channels,
         http,
-        timing: Timing::default(),
+        timing,
         random: None,
     },
-    ClientOptions::default(),
+    ClientOptions {
+        timing: ClientTiming::default(),
+        cache_persistence: None,
+    },
 );
 
 // What it accepts: the `mark` jobs of one motivation.
@@ -388,7 +388,7 @@ let claims = client
 while let Some(handed) = claims.next().await {
     match handed {
         Ok(HeldJob::Mark(job)) => {
-            job.start().await?;
+            job.start(Some(used.clone())).await?;
             // Your work: read the resource, have its passages quoted,
             // and commit a highlight of each one the text has.
             let resource_id = job.resource_id().clone();
@@ -404,10 +404,9 @@ while let Some(handed) = claims.next().await {
                 };
                 let built = annotation_of_span(
                     &text,
-                    &found.span,
+                    &TextSpan::from(found),
                     &resource_id,
                     Motivation::Highlighting,
-                    &generator,
                     None,
                 )?;
                 // An annotation's id is worked out from what it is, so
@@ -417,17 +416,20 @@ while let Some(handed) = claims.next().await {
                 }
             }
             let result = MarkJobDone::new(quoted.len() as u64, highlights.len() as u64);
-            job.commit(&resource_id, highlights).await?;
+            job.commit(&resource_id, highlights, Some(used.clone()))
+                .await?;
             // A settle takes the job, so it cannot be settled twice. A
             // job dropped unsettled is failed, and the queue retries it.
-            job.complete(result.into()).await?;
+            job.complete(result.into(), Some(used.clone())).await?;
         }
         Ok(HeldJob::Yield(job)) => {
             let never = JobFailure {
                 failure_class: Some(FailureClass::Deterministic),
                 ..JobFailure::default()
             };
-            job.fail("this worker runs no yield job", never).await?;
+            // No work was done, so there is nothing it was done with.
+            job.fail("this worker runs no yield job", never, None)
+                .await?;
         }
         Err(refusal) => {
             eprintln!("claim refused: {}", refusal.message);
@@ -450,7 +452,8 @@ What differs from TypeScript is what the language gives:
 - `claims.next().await` gives the next held job, or `Err` with a claim that was refused. A stream that does not name `JOB_CLAIM_CHANNELS` is one refusal, `Unsubscribed`, and then the claims end.
 - A held job is matched by its verb, `HeldJob::Mark` or `HeldJob::Yield`, before `complete` is called.
 - `reconcile` gives `Some` of the span it found in the text, or `None`. `annotation_of_span` gives the annotation, or an `Err` that names why the span was refused (a `SpanRefusal`).
-- A held job commits its own annotations: `job.commit(&resource_id, annotations).await?` sends the batch as `mark:commit`, citing the job, and returns once the record has it. A worker that commits gives its transport `JOB_COMMIT_CHANNELS` beside `JOB_CLAIM_CHANNELS`.
+- What a call is done with is an `Option<Vec<Instrument>>`, which `start`, `commit`, `complete` and `fail` are each given: `None` where there is nothing to state.
+- A held job commits its own annotations: `job.commit(&resource_id, annotations, instrument).await?` sends the batch as `mark:commit`, citing the job, and returns once the record has it. A worker that commits gives its transport `JOB_COMMIT_CHANNELS` beside `JOB_CLAIM_CHANNELS`.
 - `complete`, `fail` and `cancel` take the job by value, so settling twice does not compile. A job dropped unsettled is failed.
 - `job.cancelled()` is a `tokio::sync::watch` receiver that turns true when a cancellation names the held job. `claims.stalled()` is a stream, read with `.next().await`: its first reader is given the stalls found before it came, the latest `ERRORS_KEPT_FOR_FIRST_READER_COUNT`.
 
@@ -460,14 +463,17 @@ The Python SDK is one package, `xynolog`. `AgentToken`, held with `async with`, 
 
 ```python
 from xynolog.annotations import QuotedText, annotation_of_span, reconcile
-from xynolog.claims import JOB_CLAIM_CHANNELS, JOB_COMMIT_CHANNELS, ClaimRefusal, HeldMarkJob, HeldYieldJob
+from xynolog.claims import JOB_CLAIM_CHANNELS, JOB_COMMIT_CHANNELS, HeldMarkJob, HeldYieldJob
 from xynolog.client import XynologClient
 from xynolog.http import AgentToken, HttpTransport, KeyCredential, ServiceToken, private_key_from_pem
 from xynolog.identifiers import AnnotationId
+from xynolog.timing import ClientTiming, TransportTiming
 from xynolog.types import (
-    Agent,
-    AgentSoftware,
     Annotation,
+    ClaimOptions,
+    ClaimRefusal,
+    Instrument,
+    JobFailure,
     JobProgress,
     MarkJobDone,
     MarkJobFilter,
@@ -475,6 +481,8 @@ from xynolog.types import (
 )
 
 PROVIDER, MODEL = "ollama", "gemma3:4b"
+# What the work is done with: your model, and who provides it.
+INSTRUMENT = [Instrument(name=MODEL, provider=PROVIDER)]
 
 
 async def passages(text: str) -> list[QuotedText]:
@@ -482,7 +490,7 @@ async def passages(text: str) -> list[QuotedText]:
     return [QuotedText(exact=text.partition("\n")[0])]
 
 
-async def highlight(client: XynologClient[HttpTransport], job: HeldMarkJob, generator: Agent) -> MarkJobDone:
+async def highlight(client: XynologClient[HttpTransport], job: HeldMarkJob) -> MarkJobDone:
     """Your work: read the resource, have its passages quoted, and commit a highlight of each one the text has."""
     text = await client.browse.resource_content(job.resource_id)
     quoted = await passages(text)
@@ -492,30 +500,34 @@ async def highlight(client: XynologClient[HttpTransport], job: HeldMarkJob, gene
         # What a model quotes is not trusted: it is found in the text, as the text has it, or it is dropped.
         span = reconcile(text, quote)
         if span is not None:
-            built = annotation_of_span(text, span, resource_id=job.resource_id, motivation="highlighting", generator=generator)
+            built = annotation_of_span(text, span, resource_id=job.resource_id, motivation="highlighting")
             # An annotation's id is worked out from what it is, so a passage quoted twice is one annotation.
             highlights[built.id] = built
-    await job.commit(job.resource_id, list(highlights.values()))
+    await job.commit(job.resource_id, list(highlights.values()), INSTRUMENT)
     return MarkJobDone(found=len(quoted), persisted=len(highlights))
 
 
 async def work(gateway: str, issuer: str, client_id: str, key: str) -> None:
     # The process signs in at its issuer as its account, by its key: the agent its work is attributed to.
-    service = ServiceToken(KeyCredential(issuer=issuer, client_id=client_id, private_key=private_key_from_pem(key)))
-    accepts = [MarkJobFilter(job_type="mark", params=MarkJobFilterParams(motivation="highlighting"))]
+    service = ServiceToken(
+        KeyCredential(issuer=issuer, client_id=client_id, private_key=private_key_from_pem(key)), timing=TransportTiming()
+    )
+    options = ClaimOptions(accepts=[MarkJobFilter(job_type="mark", params=MarkJobFilterParams(motivation="highlighting"))])
     async with (
-        AgentToken(gateway, service=service) as agent,
+        AgentToken(gateway, service=service, timing=TransportTiming()) as agent,
         # Its stream names what claiming and committing read. This worker awaits nothing else, so it names nothing else.
         HttpTransport(
-            gateway, token=agent.token, refresher=agent.refresh, channels=(*JOB_CLAIM_CHANNELS, *JOB_COMMIT_CHANNELS)
+            gateway,
+            token=agent.token,
+            refresher=agent.refresh,
+            channels=(*JOB_CLAIM_CHANNELS, *JOB_COMMIT_CHANNELS),
+            timing=TransportTiming(),
         ) as transport,
-        XynologClient(transport, transport.content, transport) as client,
+        XynologClient(transport, transport.content, transport, timing=ClientTiming()) as client,
     ):
         print(f"working as {agent.did}")
-        # What made the annotations it commits: the agent, as the gateway names it, and the engine it ran. It carries no name.
-        generator = AgentSoftware(type="Software", id=agent.did, provider=PROVIDER, model=MODEL)
         # Leaving this block stops the worker: a job it still holds is failed first, and the queue retries it.
-        async with client.job.claim(accepts) as claims:
+        async with client.job.claim(options) as claims:
             # Each job the worker comes to hold, one at a time. The next is claimed when this one settles.
             async for handed in claims:
                 match handed:
@@ -525,17 +537,17 @@ async def work(gateway: str, issuer: str, client_id: str, key: str) -> None:
                     case ClaimRefusal():
                         print(f"claim refused: {handed.message}")
                     case HeldYieldJob():
-                        await handed.fail("this worker runs no yield job", failure_class="deterministic")
+                        await handed.fail("this worker runs no yield job", JobFailure(failure_class="deterministic"))
                     case HeldMarkJob():
                         # A job left unsettled at the end of this block is failed.
                         async with handed as job:
-                            await job.start()
+                            await job.start(INSTRUMENT)
                             try:
-                                result = await highlight(client, job, generator)
+                                result = await highlight(client, job)
                             except Exception as error:
-                                await job.fail(str(error))
+                                await job.fail(str(error), instrument=INSTRUMENT)
                             else:
-                                await job.complete(result)
+                                await job.complete(result, INSTRUMENT)
 ```
 
 `gateway` is the gateway's origin and `issuer` is the issuer the knowledge base trusts. Nothing in the package reads the environment: the process reads its own `XYNOLOG_OIDC_CLIENT_ID` and `XYNOLOG_OIDC_CLIENT_KEY`, and passes what it found; `private_key_from_pem` reads the key. [The package's README](https://github.com/xynolog/sdk/blob/main/python/sdk/README.md#a-worker) has the rules this program keeps.
@@ -544,7 +556,7 @@ What differs from TypeScript is what the language gives:
 
 - `async for` over the claims gives each held job, or a `ClaimRefusal`. While nobody reads them, a job claimed waits for the next read, and of the refusals the latest `ERRORS_KEPT_FOR_FIRST_READER_COUNT` wait before it, in order. A stream that does not name `JOB_CLAIM_CHANNELS` raises at the first read, as `bus.unsubscribed`.
 - A held job is a `HeldMarkJob` or a `HeldYieldJob`, told apart before `complete` is called.
-- A held job commits its own annotations: `await job.commit(job.resource_id, annotations)` sends the batch as `mark:commit`, citing the job, and returns once the record has it. A worker that commits gives its transport `JOB_COMMIT_CHANNELS` beside `JOB_CLAIM_CHANNELS`.
+- A held job commits its own annotations: `await job.commit(job.resource_id, annotations, instrument)` sends the batch as `mark:commit`, citing the job, and returns once the record has it. A worker that commits gives its transport `JOB_COMMIT_CHANNELS` beside `JOB_CLAIM_CHANNELS`.
 - `async with job` fails a job its block left unsettled. Leaving the claims' block, or `await claims.aclose()`, stops the worker and fails the job it still holds.
 - `job.cancelled` is a watched value: `.value` now, and `async for` each value after it. `claims.stalled()` is a stream, read with `async for`: its first reader is given the stalls found before it came, the latest `ERRORS_KEPT_FOR_FIRST_READER_COUNT`.
 - A process is stopped by cancelling the task that runs `work`: the blocks it leaves on the way out stop the worker and close the client.
@@ -571,6 +583,7 @@ xynolog.state$.subscribe((state) => console.log(`connection: ${state}`));
 - **Settle every job, once.** Each held job ends in `job.complete(...)`, `job.fail(...)` or `job.cancel()`. The worker holds one job at a time and claims the next only when the one in hand settles.
 - **Give the transport its channels.** `JOB_CLAIM_CHANNELS`, `JOB_COMMIT_CHANNELS` when it commits annotations, and the reply channels of whatever else the worker awaits.
 - **Exit on `bus.unauthorized`.** A credential that cannot claim will never be able to. A crash the operator can see is better than a worker that idles forever.
-- **Never state who a job is for.** Not in a lifecycle event and not in what the worker writes. The knowledge base derives it from the job.
+- **Never state who a job is for, or who made what the worker writes.** Not in a lifecycle event and not in an annotation. The knowledge base derives the first from the job, and the second from the account the worker signed in as.
+- **State what the work was done with.** `job.start`, each `job.commit`, `job.complete`, and `job.fail` when the work itself failed: each is given the `instrument`, and none is carried over from another.
 - **The reference implementation** is Xynolog's own Worker service, written on the Rust SDK: [`main.rs`](https://github.com/xynolog/images/blob/main/worker/src/main.rs) for the process, [`agent.rs`](https://github.com/xynolog/images/blob/main/worker/src/agent.rs) for an agent's sign-in and its stream, [`engine.rs`](https://github.com/xynolog/images/blob/main/worker/src/engine.rs) for its claiming, [`held_job.rs`](https://github.com/xynolog/images/blob/main/worker/src/held_job.rs) for a held job from its claim to its settle, and [`work.rs`](https://github.com/xynolog/images/blob/main/worker/jobs/src/work.rs) for what a job's work commits, checkpoints and reports.
 - **Errors.** A call rejects with a `XynologError`: catch it and route on its `code`. See [Error Handling](../../Usage.md#error-handling).

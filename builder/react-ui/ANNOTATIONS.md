@@ -400,7 +400,9 @@ const highlight: Annotation = {
 ```
 
 `creator`, `generator` and `wasAttributedTo` are derived by the knowledge base at write time,
-never supplied by the emitter.
+never supplied by the emitter. An annotation's `instrument`, what it was made with, is its maker's
+own word, stated [beside the annotation](../Usage.md#instrument) in the call that writes it. An
+annotation sent with any of the four on it is refused.
 
 ### Selectors
 
