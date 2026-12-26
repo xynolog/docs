@@ -253,8 +253,8 @@ the jobs the worker concluded there among them.
   Datadog to the trace in Tempo / Jaeger / X-Ray.
 - **`busLog`** — grep-text, opt-in via `XYNOLOG_BUS_LOG=1` (a service process) or
   `window.__XYNOLOG_BUS_LOG__ = true` (browser). One line per
-  cross-process bus event. Targets developer terminal / stderr / e2e
-  fixture capture. A line written inside a span carries `trace=`, the
+  cross-process bus event, on stderr or in the page's console. A line
+  written inside a span carries `trace=`, the
   first 8 hex of the W3C trace-id, so a `busLog` timeline collates with
   traces in the APM UI. A line shows the frame's payload, less the value
   of a member whose name is one a credential goes by (`token`, `password`,
@@ -391,8 +391,8 @@ When no SDK is initialized, or no span is active, neither field is added.
 
 ## Related documentation
 
-- [Bus logging](https://github.com/xynolog/images/blob/main/e2e/docs/bus-logging.md) — `busLog` format,
-  enable flags, e2e capture API.
+- [Bus logging](https://github.com/xynolog/images/blob/main/e2e/docs/bus-logging.md) — how to turn
+  `busLog` on, and how to read it.
 - [Architecture](../../architecture/ACTOR-MODEL.md) — actor topology and event-bus
   design that the trace and metric attributes describe.
 - [Troubleshooting](./TROUBLESHOOTING.md) — incident workflows that

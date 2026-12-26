@@ -800,7 +800,7 @@ The client's transport must name `JOB_CLAIM_CHANNELS` in its stream: the two bro
 
 When something on the bus is silently not happening — a job-claim worker that isn't claiming, an SSE connection that dropped, a `mark:create-request` emit that didn't reach the gateway — there are two complementary tools.
 
-**Wire-level event logging.** Every event that crosses a transport boundary is logged as a single grep-friendly line: on stdout from a Node or a Python process, on stderr from a Rust one, and by `console.debug` in a browser:
+**Wire-level event logging.** Every event that crosses a transport boundary is logged as a single grep-friendly line: on stderr from a process, whatever its language, and by `console.debug` in a page:
 
 ```
 [bus EMIT] mark:create-request scope=res-abc cid=a89a670a {resourceId: ..., request: ...}
@@ -813,10 +813,10 @@ Toggle:
 
 ```bash
 XYNOLOG_BUS_LOG=1 <command>          # A process (the services, a worker, the CLI, scripts)
-window.__XYNOLOG_BUS_LOG__ = true;   # Browser (DevTools or e2e init)
+window.__XYNOLOG_BUS_LOG__ = true;   # A page (in its console)
 ```
 
-Cost when disabled: a single truthy check, zero allocations. Five op codes — `EMIT`, `RECV`, `SSE`, `PUT`, `GET` — cover every transport-level write and read. Failure modes are diagnosable from a missing line: gateway `EMIT` missing → request never reached the server; gateway `SSE` missing → handler emitted no result; Browser `RECV` missing → server wrote but bytes never parsed client-side. The full guide with the timeline format and e2e capture API is at [`images/e2e/docs/bus-logging.md`](https://github.com/xynolog/images/blob/main/e2e/docs/bus-logging.md).
+Cost when disabled: a single truthy check, zero allocations. Five op codes — `EMIT`, `RECV`, `SSE`, `PUT`, `GET` — cover every transport-level write and read. Failure modes are diagnosable from a missing line: gateway `EMIT` missing → request never reached the server; gateway `SSE` missing → handler emitted no result; client `RECV` missing → server wrote but bytes never parsed client-side. The full guide, with the timeline format, is at [`images/e2e/docs/bus-logging.md`](https://github.com/xynolog/images/blob/main/e2e/docs/bus-logging.md).
 
 When OpenTelemetry is initialized, every bus-log line gets a `trace=<8hex>` suffix that correlates the grep timeline with the trace UI.
 
