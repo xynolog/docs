@@ -160,10 +160,9 @@ export function useTranslationManager(): TranslationManager {
 }
 ```
 
-The Xynolog Browser's manager, `useMergedTranslationManager`
-(`images/browser/src/hooks/useMergedTranslationManager.ts`), reads the active
-locale's bundle from i18next and interpolates it with `interpolateTranslation`,
-the function the built-in managers use.
+To interpolate as the built-in managers do, read the string from i18next's
+bundle for the active locale and pass it, with its parameters and that locale,
+to `interpolateTranslation`, which `@xynolog/react-ui` exports.
 
 ### 3. Example: Custom Implementation
 

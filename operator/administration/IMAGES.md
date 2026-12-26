@@ -27,23 +27,13 @@ docker pull ghcr.io/xynolog/xynolog-browser:latest
 no knowledge-base configuration and mounts none: the app connects to knowledge
 bases from the person's web browser (see [HUMAN-UI.md](../../architecture/HUMAN-UI.md)).
 
-**Documentation:** [images/browser/README.md](https://github.com/xynolog/images/blob/main/browser/README.md)
-
-**Source:** [images/browser/](https://github.com/xynolog/images/tree/main/browser)
-
-**Dockerfile:** [images/browser/Dockerfile](https://github.com/xynolog/images/blob/main/browser/Dockerfile)
-
-**Workflow:** [.github/workflows/publish-browser.yml](https://github.com/xynolog/images/blob/main/.github/workflows/publish-browser.yml)
-
 ---
 
 ## The service images
 
 [![ghcr](https://img.shields.io/badge/ghcr-latest-blue)](https://github.com/orgs/xynolog/packages?repo_name=images)
 
-One is Node: the Browser. It installs the published `@xynolog/browser` npm package at the image's own version, so the image's version is always the npm version it carries. Its Dockerfile's `FROM` names its base.
-
-Seven are Rust: the gateway, the dispatcher, the Archivist, the Weaver, the Smelter, the Librarian and the worker. Each image compiles its binary from the commit it is published from and ships it on `alpine`, with no source and no toolchain, and builds or fetches nothing when it starts. The Archivist's also carries `git`, which it stages a knowledge base's changes with. The Weaver's binary has the store of every graph database it can write, the Librarian's the reader of every graph database and vector index it can read and the driver of every model provider, and the worker's the driver of every model provider too. The worker's also carries the `typst` program, which compiles a PDF its model writes. The Smelter's also carries PDFium, which reads a PDF, and the `tesseract` program with its English data, which reads a scanned page. Its PDFium is bblanchon's build for musl, the one [`smelter/pdfium/pdfium.json`](https://github.com/xynolog/images/blob/main/smelter/pdfium/pdfium.json) pins, with an archive and its checksum for each architecture, and its binary is linked against it dynamically, where the other six are linked statically.
+All seven are Rust: the gateway, the dispatcher, the Archivist, the Weaver, the Smelter, the Librarian and the worker. Each image compiles its binary from the commit it is published from and ships it on `alpine`, with no source and no toolchain, and builds or fetches nothing when it starts. The Archivist's also carries `git`, which it stages a knowledge base's changes with. The Weaver's binary has the store of every graph database it can write, the Librarian's the reader of every graph database and vector index it can read and the driver of every model provider, and the worker's the driver of every model provider too. The worker's also carries the `typst` program, which compiles a PDF its model writes. The Smelter's also carries PDFium, which reads a PDF, and the `tesseract` program with its English data, which reads a scanned page. Its PDFium is bblanchon's build for musl, the one [`smelter/pdfium/pdfium.json`](https://github.com/xynolog/images/blob/main/smelter/pdfium/pdfium.json) pins, with an archive and its checksum for each architecture, and its binary is linked against it dynamically, where the other six are linked statically.
 
 | Image | Built from | Dockerfile |
 |---|---|---|
@@ -57,7 +47,7 @@ Seven are Rust: the gateway, the dispatcher, the Archivist, the Weaver, the Smel
 
 Each one's port, configuration and dependencies are in [the service catalog](../services/OVERVIEW.md).
 
-The Browser has its own workflow, [publish-browser.yml](https://github.com/xynolog/images/blob/main/.github/workflows/publish-browser.yml); the seven services share [publish-service-images.yml](https://github.com/xynolog/images/blob/main/.github/workflows/publish-service-images.yml). How a release is published is in the contributor's [Release Process](../../contributor/RELEASE.md), and building all eight from a checkout is in [Local Development](../../contributor/LOCAL-DEVELOPMENT.md).
+They share one workflow, [publish-service-images.yml](https://github.com/xynolog/images/blob/main/.github/workflows/publish-service-images.yml). How a release is published is in the contributor's [Release Process](../../contributor/RELEASE.md), and building them from a checkout is in [Local Development](../../contributor/LOCAL-DEVELOPMENT.md).
 
 ---
 
@@ -67,7 +57,7 @@ Every image carries the same version, the one in [`version.json`](https://github
 
 - **The version**, such as `<version>` for a release or `<version>-build.<n>` for a development build.
 - **The commit**: `sha-<commit>`, the short SHA the image was built from.
-- **`latest`**, moved to a release when it is promoted. It is what `xynolog init` names in a new knowledge base's documents, and what the launcher names in the Browser's.
+- **`latest`**, which moves to each release as it is published. It is what `xynolog init` names in a new knowledge base's documents, and what the launcher names in the Browser's.
 
 A tag can be moved; a digest cannot. To pin exactly what you verified, reference the image by digest.
 

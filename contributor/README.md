@@ -12,7 +12,7 @@ Each part of Xynolog is a repository of its own, with its own CI ending in `CI G
 |---|---|
 | [protocol](https://github.com/xynolog/protocol) | The specs, the contract every implementation honours, and the conformance suites |
 | [sdk](https://github.com/xynolog/sdk) | The SDKs in nine languages, and the artifact bundle images, cli and desktop build against |
-| [images](https://github.com/xynolog/images) | The Browser and the seven service images |
+| [images](https://github.com/xynolog/images) | The seven service images |
 | [cli](https://github.com/xynolog/cli) | The `xynolog` launcher |
 | desktop | Xynolog Desktop |
 | [build-tools](https://github.com/xynolog/build-tools) | The scripts the other repositories share |
