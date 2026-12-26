@@ -43,15 +43,15 @@ xynolog start
 xynolog useradd --email you@example.com
 ```
 
-`useradd` prompts for the password. Open **http://localhost:3000**: the Browser lists the knowledge bases the launcher runs, and signing in happens at the knowledge base's identity provider.
-
-To run a knowledge base that already exists, clone it and run `xynolog start` from inside it.
-
-For the launcher's own verbs (`xynolog browse`, `xynolog mark`, `xynolog yield --upload`), sign the launcher in once:
+`useradd` prompts for the password. Then sign the launcher in, once:
 
 ```bash
 xynolog login
 ```
+
+It prints an address and a code, and the person approves the sign-in there, at the knowledge base's identity provider. The launcher's verbs (`xynolog browse`, `xynolog mark`, `xynolog yield --upload`) and `xynolog mcp` use that sign-in.
+
+To run a knowledge base that already exists, clone it and run `xynolog start` from inside it.
 
 ## Common operations
 
@@ -74,7 +74,6 @@ Run each from the knowledge base's directory.
 
 | Address | What answers |
 |---|---|
-| http://localhost:3000 | The Browser, one for every knowledge base here |
 | http://localhost:4000 | The knowledge base's gateway, which scripts and SDKs connect to |
 
 | Path in the knowledge base | Contents |
@@ -94,4 +93,4 @@ Everything derived from the event log (the database, the graph, the vectors, the
 - **A change of configuration takes a restart**: `xynolog stop`, then `xynolog start`.
 - **The knowledge base is a git repository.** Its resources, `.xynolog/config.yaml`, `.xynolog/stack/` and `.xynolog/events/` are committed. Secrets never are: a document names the environment variable that holds one.
 - **`xynolog` comes from Homebrew or the GitHub Release, never from npm.** If `which xynolog` resolves to an npm install, that copy is shadowing the launcher: uninstall it.
-- **Going further.** [Running knowledge bases on your computer](../../../operator/LOCAL-XYNOLOG.md) covers ports, the Browser and local-network access; [Configuration](../../../operator/administration/CONFIGURATION.md) covers the documents; [Troubleshooting](../../../operator/administration/TROUBLESHOOTING.md) covers what goes wrong.
+- **Going further.** [Running knowledge bases on your computer](../../../operator/LOCAL-XYNOLOG.md) covers ports and local-network access; [Configuration](../../../operator/administration/CONFIGURATION.md) covers the documents; [Troubleshooting](../../../operator/administration/TROUBLESHOOTING.md) covers what goes wrong.

@@ -41,7 +41,7 @@ corpus-generic and work on any corpus dropped into the same directory layout.
 
 Install the launcher first: steps 0 to 2 of the [Quick Start](builder/QUICK-START.md),
 which also say where an Anthropic key goes. Then clone a knowledge base and start it.
-One command starts the whole stack, including the Xynolog browser at http://localhost:3000:
+One command starts the whole stack:
 
 ```bash
 brew install xynolog/xynolog/xynolog   # once
@@ -57,15 +57,12 @@ ingest before you read and annotate. A plain `xynolog start` runs its local Olla
 Inference document, which needs no key. `xynolog start --config anthropic` runs on
 your Anthropic key instead.
 
-A new stack has no users, which is what `useradd` is for. Then open the browser,
-pick the knowledge base in its Knowledge Bases panel and sign in: steps 5 and 6
-of the Quick Start.
+A new stack has no users, which is what `useradd` is for. Then sign in with
+`xynolog login`: steps 5 and 6 of the Quick Start.
+[Working in a knowledge base](analyst/README.md) says what to work in.
 
 `xynolog logs` follows the stack, `xynolog status` health-checks it, and
-`xynolog stop` tears it down, the Browser with it. The Browser is the viewer of
-every KB rather than a member of one stack: every start ensures it, and
-`xynolog stop --service browser` stops it alone. Its Knowledge Bases panel
-discovers launcher-managed stacks automatically.
+`xynolog stop` tears it down.
 
 See [Running knowledge bases on your computer](operator/LOCAL-XYNOLOG.md) for the full local guide:
 choosing a config, the ports, and where things are kept.
@@ -108,8 +105,7 @@ Run a knowledge base on GitHub's machine instead of yours. The same launcher pla
 a KB stack in a **GitHub Codespace**. One command does several things:
 - creates the codespace, or resumes it;
 - waits for the stack, which the codespace's own launcher runs;
-- forwards the KB and its sign-in service (Keycloak) to local ports;
-- starts the browser on this machine, when it has a container runtime.
+- forwards the KB and its sign-in service (Keycloak) to local ports.
 
 ```bash
 xynolog start --runtime codespace --repo xynolog/kb-template
@@ -117,10 +113,10 @@ xynolog start --runtime codespace --repo xynolog/kb-template
 
 Each codespace KB gets its own pair of local ports: the KB on 4000 (or the
 lowest free port above it), and Keycloak on 8080 (or the lowest free port
-above it, which the launcher moves the codespace's Keycloak to match). So one
-local browser works — and signs in to — several cloud KBs at once via its
-Knowledge Bases panel. The summary names the codespace and both ports;
-`xynolog status` and `gh codespace list` show it too.
+above it, which the launcher moves the codespace's Keycloak to match). So you
+can be signed in to several cloud KBs, and work in them, at once. The summary
+names the codespace and both ports; `xynolog status` and `gh codespace list`
+show it too.
 
 **A new codespace KB has no users.** Create the first account the way the
 start summary says; it prompts for the password, and the account is made by
@@ -130,7 +126,11 @@ the launcher inside the codespace:
 xynolog useradd --repo xynolog/kb-template --email you@example.com
 ```
 
-Then sign in from the browser: the first sign-in asks for your name.
+Then sign in. The first sign-in asks for your name:
+
+```bash
+xynolog login --repo xynolog/kb-template
+```
 
 `xynolog stop --repo <owner/name>` stops the codespace and both forwards.
 Compute stops billing; storage bills until GitHub deletes the codespace 30

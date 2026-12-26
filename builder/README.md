@@ -93,7 +93,7 @@ The [Introduction](./INTRODUCTION.md) explains these ideas. [Architecture](../ar
 
 The SDK is a library, not a service. It runs no process of its own: you give a client a transport and somewhere to keep its session, and it lives inside whatever you are building.
 
-- **A web app.** The TypeScript SDK in the page, with the session in the browser's storage. [`@xynolog/react-ui`](https://github.com/xynolog/sdk/blob/main/typescript/react-ui/README.md) adds the resource viewer and the annotation components. The Xynolog Browser is built this way.
+- **A web app.** The TypeScript SDK in the page, with the session in the browser's storage. [`@xynolog/react-ui`](https://github.com/xynolog/sdk/blob/main/typescript/react-ui/README.md) adds the resource viewer and the annotation components.
 - **A desktop app.** The TypeScript SDK in a webview, as Xynolog's own desktop app has it, or the Rust or Swift SDK in a native app. A person signs in in their own browser and is sent back to the app.
 - **A mobile app.** The same shape as a desktop app. Nothing in the SDK assumes a browser or a server around it, and where a session is kept is an interface, so the app keeps it in the platform's own secure store.
 - **An ingestion or enrichment pipeline.** A script or a scheduled job, in any of the SDKs' languages. It signs in once, yields documents, and annotates them itself or has a model do it with `mark.delegate` and follows the job.

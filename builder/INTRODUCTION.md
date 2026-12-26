@@ -257,7 +257,7 @@ table, a comments field, a websocket. Xynolog's actual shape is another
 matter. The protocol registry alone defines some two hundred bus channels and
 more than forty correlated request/reply operations; the wire carries more than
 two hundred and fifty schemas; around them sit a launcher that runs the fleet in containers
-and codespaces, a browser app full of painstaking interface decisions, and a
+and codespaces, desktop apps full of painstaking interface decisions, and a
 deliberate split between the framework-free SDK and the react-ui binding
 above it. Any one app exercises a fraction of that surface — but *which*
 fraction is something you learn by building, and the expensive parts run

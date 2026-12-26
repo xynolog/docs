@@ -2,7 +2,7 @@
 
 Xynolog's architecture is organized around **actors** communicating through a central **event bus**. This page explains who the actors are, how they relate, and why this shape was chosen.
 
-For the SPA-side wiring, see [HUMAN-UI.md](HUMAN-UI.md). For the read/write actors that mediate the knowledge base, see [KNOWLEDGE-SYSTEM.md](KNOWLEDGE-SYSTEM.md). For the deployment layout that hosts these actors, see [CONTAINER-TOPOLOGY.md](../operator/CONTAINER-TOPOLOGY.md).
+For how a person's application connects, see [HUMAN-UI.md](HUMAN-UI.md). For the read/write actors that mediate the knowledge base, see [KNOWLEDGE-SYSTEM.md](KNOWLEDGE-SYSTEM.md). For the deployment layout that hosts these actors, see [CONTAINER-TOPOLOGY.md](../operator/CONTAINER-TOPOLOGY.md).
 
 ## Topology
 
@@ -70,7 +70,7 @@ The event bus is the only coupling between actors. An actor does not know who el
 |-|-------|-------|-------------|
 | 🧠 | **Reader** | browse, beckon | Navigates resources and annotations. Clicks, hovers, scrolls. Consumes the knowledge base without modifying it. |
 | 🧠 | **Analyst** | mark, bind, browse, beckon | Reads content, creates annotations (highlights, comments, assessments, tags), and resolves references to existing resources. The primary human intelligence in the system. |
-| 🧠 | **Author** | yield, mark | Composes new resources manually (via the compose page) and annotates them. Produces content that the knowledge base records. |
+| 🧠 | **Author** | yield, mark | Writes new resources and annotates them. Produces content that the knowledge base records. |
 | 🤖 | **Marker Agent** | mark, browse, beckon | Scans documents and proposes annotations — highlights, assessments, comments, tags, and entity references. Produces the same W3C annotations that human analysts do. |
 | 🤖 | **Generator Agent** | yield, gather | Assembles context around a reference annotation (gather), then synthesizes a new resource from it (yield). Creates content that the knowledge base records. |
 | 🤖 | **Linker Agent** | bind, gather | Resolves unresolved references by searching for matching resources and linking them. Performs entity resolution and coreference — the binding of a mention to its referent. |
@@ -84,8 +84,8 @@ In a running stack the AI actors are jobs: the dispatcher queues them and the wo
 
 A new resource enters as a **yield**, emitted by an actor like any other event, and the Stower records it. There is no separate intake path:
 
-- **A person** uploads a file, or writes one, on the Browser's compose page.
-- **A Feeder** finds content elsewhere and uploads it through the SDK. It is a client like any other, with no path of its own. The launcher's `xynolog yield --upload` is the smallest one; the [ingest skill](../builder/skills/xynolog-ingest/SKILL.md) and the Developer Guide's [ingest recipe](../builder/DEVELOPER-GUIDE.md#5-ingest-a-document) show how to write one.
+- **A person** uploads a file, with `xynolog yield --upload` or in an application.
+- **A Feeder** finds content elsewhere and uploads it through the SDK. It is a client like any other, with no path of its own. The [ingest skill](../builder/skills/xynolog-ingest/SKILL.md) and the Developer Guide's [ingest recipe](../builder/DEVELOPER-GUIDE.md#5-ingest-a-document) show how to write one.
 - **A Generator Agent** writes one from gathered context.
 
 ## Flows

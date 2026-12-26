@@ -198,7 +198,7 @@ assess(target).catch((e) => {
   - `critical`: adversarial, probing for weaknesses before a reviewer finds them
   - `balanced`: notes strengths and concerns
   - `constructive`: flags a problem and suggests an improvement
-- **Density** is the number of assessments to aim for in each 2,000 words; the Browser offers 1 to 10. Start at 3 to 5 for a focused review, and go higher only for dense technical or legal text where nearly every claim deserves scrutiny.
+- **Density** is the number of assessments to aim for in each 2,000 words. Start at 3 to 5 for a focused review, and go higher only for dense technical or legal text where nearly every claim deserves scrutiny.
 - **Assessment, comment or tag.** An assessment flags a problem. A comment helps the author revise or a reader understand. A tag classifies against a controlled vocabulary.
 - **Assessments feed aggregates.** To roll every flagged risk in a matter into one checklist or report, assess first and then run [`xynolog-aggregate`](../xynolog-aggregate/SKILL.md).
 - **What `mark.delegate` can read.** A resource with text: Markdown, plain text, HTML, JSON, or a PDF. A resource with no text at all, such as an image, fails the job. A document whose text could not be read (an encrypted or damaged PDF, or one that yields no text) completes with a `declined` result and a reason code.

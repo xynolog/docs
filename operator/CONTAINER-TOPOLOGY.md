@@ -2,7 +2,7 @@
 
 How a Xynolog stack splits into containers, and how those containers communicate. Two diagrams of one stack: who talks to whom, and what attaches to what.
 
-For what each container needs (its port, configuration, mounts and health check), see [the service catalog](services/OVERVIEW.md). For what the actors inside the containers do, see [Knowledge System](../architecture/KNOWLEDGE-SYSTEM.md); for the Browser, [Human UI](../architecture/HUMAN-UI.md).
+For what each container needs (its port, configuration, mounts and health check), see [the service catalog](services/OVERVIEW.md). For what the actors inside the containers do, see [Knowledge System](../architecture/KNOWLEDGE-SYSTEM.md); for the applications people use, [Human UI](../architecture/HUMAN-UI.md).
 
 ## Multi-container layout
 
@@ -11,28 +11,27 @@ A stack the launcher runs, on the documents `xynolog init` writes, is, in the gr
 - **its record**: the gateway, the dispatcher, the archivist and NATS;
 - **its index**: the librarian, the smelter, the weaver, Neo4j and Qdrant, which is the machine's: one serves every knowledge base here, each one's index in collections of its own;
 - **the issuer**: Keycloak and its PostgreSQL, where every knowledge base here has a realm of its own;
-- **the knowledge workers**: the Browser and the worker;
+- **the knowledge workers**: the worker;
 - **the providers**: Ollama (none when one is installed on the computer, or when every model is a hosted provider's);
 - **the telemetry**: the OpenTelemetry Collector, Jaeger and Prometheus. `--no-observe` leaves out the last two; the collector still runs.
 
 The first two are the knowledge base's own, Qdrant aside, and its containers are named for it, `xynolog-<kb>-<product>`, where `<kb>` is its did:web domain made safe for a name. Qdrant and the last four are shared: one of each serves every knowledge base here, named `xynolog-<name>` ([the launcher's names](services/OVERVIEW.md#the-launchers-names)).
 
-Xynolog's eight are published images that a stack pulls and configures at run time. Nothing about a knowledge base is built into them ([Container Images](administration/IMAGES.md)).
+Xynolog's seven are published images that a stack pulls and configures at run time. Nothing about a knowledge base is built into them ([Container Images](administration/IMAGES.md)).
 
 ### Who talks to whom
 
-The communication plane: the SDK clients, the SPA server, and every process-to-process edge — bus and bytes.
+The communication plane: the SDK clients, and every process-to-process edge — bus and bytes.
 
 ```mermaid
 graph TB
     subgraph CLIENTS ["clients — people and SDKs"]
-        USER["User's desktop<br/>web browser — runs the SPA · @xynolog/sdk"]
+        USER["A person's application<br/>SDK client"]
         INGEST["Content ingestion<br/>SDK client"]
         CURATE["Content curation<br/>SDK client"]
         AGENT["Agentic workflows<br/>SDK client"]
     end
 
-    BROWSERC["xynolog-browser<br/>static SPA server"]
     GW["xynolog-&lt;kb&gt;-gateway<br/>bus hub · token verifier · content proxy"]
     KC["xynolog-keycloak<br/>the issuer — this KB's realm in it"]
 
@@ -45,8 +44,7 @@ graph TB
         DISP["xynolog-&lt;kb&gt;-dispatcher<br/>owns the job queue · answers job:*"]
     end
 
-    USER -->|assets| BROWSERC
-    USER <-->|bus| GW
+    USER <--> GW
     INGEST <--> GW
     CURATE <--> GW
     AGENT <--> GW
@@ -71,7 +69,7 @@ graph TB
     classDef hub fill:#e8a838,stroke:#b07818,stroke-width:3px,color:#000
     classDef infra fill:#c97d5d,stroke:#8b4513,stroke-width:2px,color:#fff
 
-    class USER,INGEST,CURATE,AGENT,BROWSERC client
+    class USER,INGEST,CURATE,AGENT client
     class LIB,WORKER,SMELT,WEAVE,ARCH,DISP svc
     class GW hub
     class KC infra
@@ -83,10 +81,9 @@ Reading the diagram:
 
 - **Dotted edges are identity, and they come first.** Nobody reaches the gateway without visiting the issuer. People and SDK clients sign in there, and so does every service, as its own account: that account is the agent its work is attributed to. The gateway verifies each bearer against the issuer's published keys and keeps no account of its own.
 - **Bidirectional edges are the bus**: `POST /bus/emit`, and `POST /bus/subscribe` as Server-Sent Events. The gateway hosts no actors. Every service subscribes over those two endpoints like any other participant, and each rectangle names what runs inside it.
-- **The blue rectangles are the bus's clients**, and each speaks an SDK — TypeScript (`@xynolog/sdk`), Rust (`xynolog`) or Go: the Browser in a person's web browser, and the same client without a UI for ingestion, curation and agentic workflows. The `xynolog` launcher's verbs and its MCP server, `xynolog mcp`, are two of them.
+- **The blue rectangles are the bus's clients**, each built on an SDK: an application a person works in, and the same client without a UI for ingestion, curation and agentic workflows. The `xynolog` launcher's verbs and its MCP server, `xynolog mcp`, are two of them.
 - **Edges pointing at the archivist are plain HTTP.** The gateway proxies content for its clients, the workers among them, and reads from the archivist the events a reconnecting stream missed. The smelter dials the archivist directly for bytes, for a resource's annotations and to keep the anchored-text store, and the librarian for bytes.
 - **The dispatcher has no edge to the archivist.** Job ids, types, parameters and status flow through it, and content never does. A worker claims a job there, then reads bytes on the gateway and writes annotations through the bus.
-- **`xynolog-browser` only serves static files.** The app runs in the person's web browser and connects to gateways from there, so the container needs no config and no connection of its own.
 
 Two mechanisms behind the gateway hub are not drawn as edges:
 
@@ -227,15 +224,15 @@ The second diagram draws the mounts; this table states the rule. Every store is 
 | dispatcher | — | — | — (the job queue is JetStream on `xynolog-<kb>-nats`, not a mount) |
 | librarian | — | — | — (reads what the record holds on the bus) |
 | smelter | — | — (keeps its entries on the archivist's HTTP surface) | — |
-| worker · weaver · browser | — | — | — |
+| worker · weaver | — | — | — |
 
 The gateway and the librarian each mount one more store of their own, for their supervisor's events log.
 
-Every service but the Browser also mounts its own configuration document, read-only. Each infrastructure container has a data directory of its own.
+Every service also mounts its own configuration document, read-only. Each infrastructure container has a data directory of its own.
 
 ## One bus, one kind of participant
 
-The gateway exposes two endpoints that carry the work: `POST /bus/emit` and `POST /bus/subscribe`. Every other route is for sign-in metadata, tokens, content bytes or health. Every participant uses those two endpoints through an SDK, whether it is the Browser, a script, an agent, or one of Xynolog's own services. A new kind of participant joins the same way, with no change to the gateway.
+The gateway exposes two endpoints that carry the work: `POST /bus/emit` and `POST /bus/subscribe`. Every other route is for sign-in metadata, tokens, content bytes or health. Every participant uses those two endpoints through an SDK, whether it is an application a person works in, a script, an agent, or one of Xynolog's own services. A new kind of participant joins the same way, with no change to the gateway.
 
 The wire protocol is [EVENT-BUS.md](https://github.com/xynolog/protocol/blob/main/contract/EVENT-BUS.md). The actors, and why people and agents are the same kind of participant, are in [the actor model](../architecture/ACTOR-MODEL.md).
 
@@ -250,7 +247,7 @@ The outer launcher never reaches into the containers. When something must happen
 
 ## Inside each container
 
-Each image runs `tini` as its first process, which runs the one service: a Rust binary for the gateway, the dispatcher, the Archivist, the Weaver, the Smelter, the Librarian and the worker, and a Node entry point for the Browser. When the launcher starts a stack it also sets `XYNOLOG_SUPERVISE`, which has the container restart a crashed service and kill a hung one, because a laptop has no scheduler to do that. On a platform that has one, leave it unset ([Deployment](administration/DEPLOYMENT.md#what-your-platform-provides)).
+Each image runs `tini` as its first process, which runs the one service, a Rust binary. When the launcher starts a stack it also sets `XYNOLOG_SUPERVISE`, which has the container restart a crashed service and kill a hung one, because a laptop has no scheduler to do that. On a platform that has one, leave it unset ([Deployment](administration/DEPLOYMENT.md#what-your-platform-provides)).
 
 ## Related
 

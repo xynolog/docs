@@ -10,7 +10,7 @@ For working in a knowledge base, see **[../analyst/](../analyst/)**. For buildin
 
 One stack serves one knowledge base. It is:
 
-- **Eight Xynolog images**: the gateway, the dispatcher, the archivist, the librarian, the worker, the smelter, the weaver and the Browser.
+- **Seven Xynolog images**: the gateway, the dispatcher, the archivist, the librarian, the worker, the smelter and the weaver.
 - **The infrastructure they talk to**: an identity provider, a message broker, a graph database, a vector store, and models for inference and embedding.
 - **The knowledge base itself**: a git working tree holding the content and the event log. That is the system of record. Everything else is rebuilt from it.
 

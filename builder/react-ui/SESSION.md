@@ -282,43 +282,6 @@ export function useShellStateUnit(): ShellStateUnit {
 State-unit factories never construct an `EventBus`: they reach the bus
 through the client or browser they are given.
 
-### `useKBDiscovery` — launcher-published KBs
-
-The Xynolog launcher publishes an export view of every KB it manages
-(knowledge bases running here, and codespace forwards) as a `DiscoveryDocument`, which the
-Browser image serves at `DISCOVERY_URL_PATH` (`@xynolog/core`). The sdk
-owns every consumer-side semantic — validation via the core type guards,
-the `version` compatibility gate, the **typed absent-vs-managed
-distinction** (`absent` = "no launcher detected"; `managed` with an empty
-list = "the launcher is here and manages nothing"), ETag/304 polling, and
-diffing keyed `did ?? host:port` (`httpDiscovery` / `textDiscovery` /
-`subscribeDiscovery`).
-
-`useKBDiscovery` is the React binding, and it is deliberately thin — it
-owns lifecycle, nothing else:
-
-```tsx
-import { useKBDiscovery } from '@xynolog/react-ui';
-import { DEFAULT_TRANSPORT_TIMING } from '@xynolog/core';
-
-const { state, kbs } = useKBDiscovery({ timing: DEFAULT_TRANSPORT_TIMING }); // same-origin httpDiscovery(timing)
-// state: DiscoveryState | null (null before the first poll)
-// kbs:   DiscoveredKB[] — the managed list, [] otherwise
-```
-
-- Polls only while `enabled` (default `true` — pass `false` when the
-  consuming surface is closed) **and** the document is visible; pause and
-  resume reuse one transport, so `httpDiscovery`'s remembered ETag turns
-  the resume poll into a 304.
-- Options: `enabled?`, `intervalMs?` (sdk default applies), and either
-  `timing`, the transport timing of the same-origin `httpDiscovery` it reads
-  with, or `transport` (tests and non-default URLs; the injection seam is the
-  test seam).
-- **No merge policy** — react-ui owns no KB registry. What a discovered KB
-  *means* next to a registered one (adoption, removal rendering, health)
-  is the consuming app's policy; discovery yields descriptors and auth
-  stays per-KB, user-driven (the sdk never creates sessions from them).
-
 ## Non-React consumers
 
 Because session/browser live in `@xynolog/sdk`, CLI and MCP can use them

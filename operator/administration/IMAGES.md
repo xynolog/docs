@@ -1,39 +1,22 @@
 # Container Images
 
-The container images this repository publishes, how they are tagged, and how to verify one before you run it. What each service does and needs is in [the service catalog](../services/OVERVIEW.md).
+The container images [xynolog/images](https://github.com/xynolog/images) publishes, how they are tagged, and how to verify one before you run it. What each service does and needs is in [the service catalog](../services/OVERVIEW.md).
 
 ## Overview
 
-Eight images are published to GitHub Container Registry, as `ghcr.io/xynolog/<image>`, for `linux/amd64` and `linux/arm64`:
+Seven images are published to GitHub Container Registry, as `ghcr.io/xynolog/<image>`, for `linux/amd64` and `linux/arm64`:
 
-`xynolog-gateway`, `xynolog-dispatcher`, `xynolog-archivist`, `xynolog-librarian`, `xynolog-worker`, `xynolog-smelter`, `xynolog-weaver` and `xynolog-browser`.
+`xynolog-gateway`, `xynolog-dispatcher`, `xynolog-archivist`, `xynolog-librarian`, `xynolog-worker`, `xynolog-smelter` and `xynolog-weaver`.
 
-**Configuration is given at run time, never built in.** No image contains anything about a knowledge base, so one verified image serves every knowledge base, and a knowledge base's repository builds no image of its own. The launcher runs the image a knowledge base's documents name for each service, `ghcr.io/xynolog/xynolog-<service>:latest` as `xynolog init` writes them, and mounts each service's configuration into it. The Browser belongs to no knowledge base: it runs the image its own document names, `ghcr.io/xynolog/xynolog-browser:latest` as the launcher writes it ([Configuration](CONFIGURATION.md#the-browser)).
-
----
-
-## xynolog-browser
-
-[![ghcr](https://img.shields.io/badge/ghcr-latest-blue)](https://github.com/xynolog/images/pkgs/container/xynolog-browser)
-
-The Xynolog Browser: a single-page app served by a small static-file server.
-
-**Pull image:**
-```bash
-docker pull ghcr.io/xynolog/xynolog-browser:latest
-```
-
-**Environment variables:** `PORT` only (default `3000`). The container holds
-no knowledge-base configuration and mounts none: the app connects to knowledge
-bases from the person's web browser (see [HUMAN-UI.md](../../architecture/HUMAN-UI.md)).
+**Configuration is given at run time, never built in.** No image contains anything about a knowledge base, so one verified image serves every knowledge base, and a knowledge base's repository builds no image of its own. The launcher runs the image a knowledge base's documents name for each service ([Images](CONFIGURATION.md#images)), and mounts each service's configuration into it. The worker belongs to no knowledge base: it runs the image its own document names ([The worker](CONFIGURATION.md#the-worker)).
 
 ---
 
-## The service images
+## What is in them
 
 [![ghcr](https://img.shields.io/badge/ghcr-latest-blue)](https://github.com/orgs/xynolog/packages?repo_name=images)
 
-All seven are Rust: the gateway, the dispatcher, the Archivist, the Weaver, the Smelter, the Librarian and the worker. Each image compiles its binary from the commit it is published from and ships it on `alpine`, with no source and no toolchain, and builds or fetches nothing when it starts. The Archivist's also carries `git`, which it stages a knowledge base's changes with. The Weaver's binary has the store of every graph database it can write, the Librarian's the reader of every graph database and vector index it can read and the driver of every model provider, and the worker's the driver of every model provider too. The worker's also carries the `typst` program, which compiles a PDF its model writes. The Smelter's also carries PDFium, which reads a PDF, and the `tesseract` program with its English data, which reads a scanned page. Its PDFium is bblanchon's build for musl, the one [`smelter/pdfium/pdfium.json`](https://github.com/xynolog/images/blob/main/smelter/pdfium/pdfium.json) pins, with an archive and its checksum for each architecture, and its binary is linked against it dynamically, where the other six are linked statically.
+All seven are Rust. Each image compiles its binary from the commit it is published from and ships it on `alpine`, with no source and no toolchain, and builds or fetches nothing when it starts. The Archivist's also carries `git`, which it stages a knowledge base's changes with. The Weaver's binary has the store of every graph database it can write, the Librarian's the reader of every graph database and vector index it can read and the driver of every model provider, and the worker's the driver of every model provider too. The worker's also carries the `typst` program, which compiles a PDF its model writes. The Smelter's also carries PDFium, which reads a PDF, and the `tesseract` program with its English data, which reads a scanned page. Its PDFium is bblanchon's build for musl, the one [`smelter/pdfium/pdfium.json`](https://github.com/xynolog/images/blob/main/smelter/pdfium/pdfium.json) pins, with an archive and its checksum for each architecture, and its binary is linked against it dynamically, where the other six are linked statically.
 
 | Image | Built from | Dockerfile |
 |---|---|---|
@@ -57,7 +40,7 @@ Every image carries the same version, the one in [`version.json`](https://github
 
 - **The version**, such as `<version>` for a release or `<version>-build.<n>` for a development build.
 - **The commit**: `sha-<commit>`, the short SHA the image was built from.
-- **`latest`**, which moves to each release as it is published. It is what `xynolog init` names in a new knowledge base's documents, and what the launcher names in the Browser's.
+- **`latest`**, which moves to each release as it is published.
 
 A tag can be moved; a digest cannot. To pin exactly what you verified, reference the image by digest.
 
@@ -65,9 +48,8 @@ A tag can be moved; a digest cannot. To pin exactly what you verified, reference
 
 ## Supply-Chain Verification
 
-Every image published to GHCR — the Browser and all seven service
-images — carries two cryptographic attestations stored as OCI
-artifacts alongside the image:
+Every image published to GHCR carries two cryptographic attestations
+stored as OCI artifacts alongside the image:
 
 - **Build provenance** — SLSA-style attestation tying the image
   digest to the GitHub Actions workflow run, commit SHA, and
@@ -80,19 +62,15 @@ artifacts alongside the image:
 Each image is also scanned by Trivy for `HIGH` and `CRITICAL`
 vulnerabilities and for secrets before it is pushed. A vulnerability that
 has a fix available, or any secret, fails the publish, so such an image
-never reaches the registry. The secret scan skips only the files an allow
-rule of `.github/trivy-secret.yaml` names, and the vulnerability scan
-passes only the findings `.github/trivyignore.yaml` lists, each with its
-reason and an expiry date. The service images pass a licence policy as
-well.
+never reaches the registry. Each passes a licence policy as well.
 
 ### What `xynolog start` checks
 
-Before it tears down or runs anything, `xynolog start` verifies each of Xynolog's images that it is about to run: the services' images the knowledge base's documents name, and the Browser's.
+Before it tears down or runs anything, `xynolog start` verifies each of Xynolog's images that it is about to run: the services' images the knowledge base's documents name, and the worker's.
 
 - It reads the image's digest from its registry, and the build provenance attested of that digest. GHCR keeps an image's attestations under the tag `sha256-<digest>`.
 - It checks the attestation's signature against Sigstore's public trusted root, which it reads through TUF and keeps under the launcher's data directory until the root's metadata expires.
-- The signer must be GitHub Actions running this repository's publish workflow for that image, `publish-browser.yml` for the Browser and `publish-service-images.yml` for the seven services, at a release tag (`refs/tags/v…`). An image built from a branch, by another workflow or from another repository is refused.
+- The signer must be GitHub Actions running `publish-service-images.yml` of `xynolog/images` at a release tag (`refs/tags/v…`). An image built from a branch, by another workflow or from another repository is refused.
 
 A verified image is pulled and run by its digest, `name:tag@sha256:<digest>`, so a tag moved afterwards changes nothing that runs. An image that does not verify does not run, and the start stops before it touches the stack that is running.
 
@@ -103,17 +81,11 @@ An image tagged `:local` is built on this machine and never pulled, so no releas
 Requires the [GitHub CLI](https://cli.github.com/). No keys to
 manage — verification uses Sigstore's transparency log.
 
-The signer is the one `xynolog start` requires: the image's publish
-workflow of `xynolog/images`, at the release's tag.
+The signer is the one `xynolog start` requires: the publish workflow of
+`xynolog/images`, at the release's tag.
 
 ```bash
-# The Browser
-gh attestation verify \
-  oci://ghcr.io/xynolog/xynolog-browser:VERSION \
-  --repo xynolog/images \
-  --cert-identity https://github.com/xynolog/images/.github/workflows/publish-browser.yml@refs/tags/vVERSION
-
-# <image> is any of the seven services': xynolog-gateway, xynolog-archivist,
+# <image> is any of the seven: xynolog-gateway, xynolog-archivist,
 # xynolog-librarian, xynolog-worker, xynolog-smelter, xynolog-weaver,
 # xynolog-dispatcher
 gh attestation verify \
@@ -145,8 +117,7 @@ attestations were stripped.
 
 The SBOM attestation is itself an OCI artifact, signed by the same
 workflow as the build provenance. Verify it under the same signer, by its
-predicate type, and print the SPDX document it carries (for the Browser,
-its own workflow, as above):
+predicate type, and print the SPDX document it carries:
 
 ```bash
 gh attestation verify \

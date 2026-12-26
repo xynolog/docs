@@ -19,7 +19,6 @@
 - [Auth — Authentication](#auth)
 - [System — health and status](#system)
 - [Job — Worker Lifecycle](#job)
-- [KB Discovery — Launcher-Managed Endpoints](#kb-discovery)
 - [Bus Connection](#bus-connection)
 - [Debugging the bus](#debugging-the-bus)
 - [Error Handling](#error-handling)
@@ -263,7 +262,7 @@ xynolog.yield.delegate({
 // name. The worker takes the tokens out before storage and mints each
 // citation as a W3C linking annotation on the generated resource (target:
 // exactly the cited words; body → the cited source). Citations arrive as
-// ordinary references — navigable in the Browser — NOT inline links; ids
+// ordinary references — navigable in a viewer — NOT inline links; ids
 // absent from the context are dropped with a warn (hallucination guard).
 // Composes with task/structure; a delegated 'linking' pass afterwards still
 // works alongside it.
@@ -704,40 +703,6 @@ if (final.status === 'complete' && isReportedJobResult(final.result) && isMarkJo
 ```
 
 `isYieldJobResult` is the same for a `yield` job's. A delegation needs neither: its completion is typed by its verb.
-
-## KB Discovery
-
-Module-level (not a namespace — it runs *before* any client or session exists): the
-consumer side of the launcher's published KB view, for building "pick a knowledge base"
-surfaces without hand-typed hosts and ports.
-
-```typescript
-import { httpDiscovery, textDiscovery, subscribeDiscovery, parseDiscoveryDocument } from '@xynolog/sdk';
-import type { DiscoveredKB } from '@xynolog/core';
-
-// Browser, same origin as the Xynolog Browser: poll + diff.
-const sub = subscribeDiscovery(httpDiscovery(transportTiming), { intervalMs: 5_000 })
-  .subscribe(({ state, added, updated, removed }) => {
-    if (state.kind === 'absent') {
-      // No launcher detected (404 / SPA fallback / unreadable) — state.reason says which.
-    } else {
-      // 'managed' — state.kbs is authoritative; an EMPTY list means the
-      // launcher is present and manages nothing (distinct from absent).
-    }
-  });
-sub.unsubscribe();   // stops polling
-
-// Node (or any custom byte source): supply the IO, the sdk supplies the semantics.
-const fileTransport = textDiscovery(() => readFile(kbsJsonPath, 'utf8').catch(() => null));
-```
-
-Semantics the sdk owns so consumers don't re-derive them: schema validation against
-`@xynolog/core`'s generated `DiscoveryDocument` types (a structurally invalid or
-unknown-`version` document reads as `absent` with a diagnostic — never a partial parse);
-ETag/`If-None-Match` polling (a 304 emits nothing); and diffing keyed by
-`did ?? host:port`. Entries are endpoint descriptors only — discovery never creates
-sessions, and no credentials ever appear in the document. The subscription is a plain
-RxJS `Observable` (a poll loop has no terminal value): subscribe/unsubscribe, no `await`.
 
 ## Bus Connection
 

@@ -28,9 +28,9 @@ A laptop has no scheduler, and `xynolog start` exits once the stack is up. So on
 
 ### On a hosted machine
 
-`xynolog start --runtime codespace` runs the same stack in a GitHub Codespace. The launcher on your machine creates or resumes the codespace and forwards the knowledge base and its issuer to `localhost`. Inside the codespace, the codespace's own launcher runs the stack with Docker, exactly as on a laptop. Many can run at once, each forwarded to its own local port, and one Browser works in all of them.
+`xynolog start --runtime codespace` runs the same stack in a GitHub Codespace. The launcher on your machine creates or resumes the codespace and forwards the knowledge base and its issuer to `localhost`. Inside the codespace, the codespace's own launcher runs the stack with Docker, exactly as on a laptop. Many can run at once, each forwarded to its own local port.
 
-This is the smallest remote deployment, and it shows the shape of every larger one. The stack runs on a machine in a datacenter, next to the knowledge base's repository. The people and agents who work in it reach it over the network, from a Browser or the SDK on their own machines. An organization doing this work in earnest runs that same shape on infrastructure it controls, sized for its own corpus and its own analysts.
+This is the smallest remote deployment, and it shows the shape of every larger one. The stack runs on a machine in a datacenter, next to the knowledge base's repository. The people and agents who work in it reach it over the network, from their own machines. An organization doing this work in earnest runs that same shape on infrastructure it controls, sized for its own corpus and its own analysts.
 
 ### On your own platform
 
@@ -40,12 +40,11 @@ Xynolog publishes container images and states what each one needs. It ships no m
 
 ### What you are deploying
 
-Eight images, listed with their ports, configuration, mounts and dependencies in [the service catalog](../services/OVERVIEW.md). The table under [What each service needs](../services/OVERVIEW.md#what-each-service-needs) is the contract. In short:
+Seven images, listed with their ports, configuration, mounts and dependencies in [the service catalog](../services/OVERVIEW.md). The table under [What each service needs](../services/OVERVIEW.md#what-each-service-needs) is the contract. In short:
 
 - The **gateway** is the one service clients reach. Everything else talks to it, or to the infrastructure.
 - The **archivist** is the one service that mounts the knowledge base. Exactly one runs.
 - The **worker** needs only network addresses, so a pool of them can run wherever the models are.
-- The **Browser** image is static files. Serve it from anywhere, or have people use the desktop app instead.
 
 A stack the launcher has running is a worked example of the whole contract. `xynolog start --dry-run` prints every container's arguments, and the launcher's staging directory, which `xynolog status --verbose` names, holds each service's configuration exactly as that service reads it.
 
@@ -68,7 +67,7 @@ A stack the launcher has running is a worked example of the whole contract. `xyn
 
 **The working tree.** The archivist mounts the knowledge base's git clone at `/kb`, read-write, and no other container mounts it. On Kubernetes or OpenShift that is a `ReadWriteOnce` volume claimed by the one archivist pod; on a virtual machine it is a directory. Committing the event log and pushing it is how the record leaves the machine ([Maintenance](MAINTENANCE.md#the-event-log-is-the-thing-to-protect)).
 
-**Ingress and TLS.** Clients reach the gateway on 4000 and the Browser on 3000. Terminating TLS and routing to them is the platform's. The gateway serves long-lived Server-Sent Events streams, so the route must pass responses unbuffered, with an idle timeout above the gateway's 15-second heartbeat. The gateway's `publicUrl` is the address clients reach it at.
+**Ingress and TLS.** Clients reach the gateway on 4000. Terminating TLS and routing to it is the platform's. The gateway serves long-lived Server-Sent Events streams, so the route must pass responses unbuffered, with an idle timeout above the gateway's 15-second heartbeat. The gateway's `publicUrl` is the address clients reach it at.
 
 **Restart and liveness.** Each image runs one service process under `tini` and exits when that process dies, so your platform's restart policy and liveness probes work as they normally do. The probe endpoints are in [the catalog](../services/OVERVIEW.md#health). Do not set `XYNOLOG_SUPERVISE`: it turns on the in-container supervisor the launcher uses in place of a scheduler, and a container that restarts itself never looks unhealthy to yours.
 
@@ -135,7 +134,6 @@ However the stack was started:
 
 ```bash
 curl http://<gateway-host>:4000/api/health     # the gateway is up
-curl http://<browser-host>:3000/               # the Browser is being served
 ```
 
 Then sign in. A sign-in exercises the issuer, the gateway's verification and the archivist together, which a health endpoint does not. For a stack the launcher runs, `xynolog status` reports every service. See [Troubleshooting](TROUBLESHOOTING.md) when something is wrong.

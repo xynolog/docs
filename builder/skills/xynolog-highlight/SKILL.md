@@ -8,7 +8,7 @@ allowed-tools: Bash, Read, Write, Glob, Grep
 
 You are helping a user add highlighting annotations to a Xynolog resource. Highlights mark passages worth a reader's attention: key claims, important evidence, surprising findings, or anything the user wants to surface.
 
-This skill works in the annotation layer of [the layered data model](../README.md#the-layers). A `highlighting` annotation is a span anyone can query, so a later skill or the Browser can surface what was marked.
+This skill works in the annotation layer of [the layered data model](../README.md#the-layers). A `highlighting` annotation is a span anyone can query, so a later skill or an application can surface what was marked.
 
 ## Two modes
 
@@ -176,7 +176,7 @@ highlight(target).catch((e) => {
 ## Guidance for the AI assistant
 
 - **Ask what to highlight** if the user has not said: key claims, risks, supporting evidence, quotes. `instructions` is how the model learns what matters.
-- **Density is the main dial.** It is the number of highlights to aim for in each 2,000 words; the Browser offers 1 to 15. Start near 5 for a selective pass, go to 10 or more for dense technical material, and to 1 to 3 for a light editorial pass.
+- **Density is the main dial.** It is the number of highlights to aim for in each 2,000 words. Start near 5 for a selective pass, go to 10 or more for dense technical material, and to 1 to 3 for a light editorial pass.
 - **What `mark.delegate` can read.** A resource with text: Markdown, plain text, HTML, JSON, or a PDF. A resource with no text at all, such as an image, fails the job. A document whose text could not be read (an encrypted or damaged PDF, or one that yields no text) completes with a `declined` result and a reason code.
 - **Check results** with `await xynolog.browse.annotations(rId).fresh()`, filtered with `isHighlight` from `@xynolog/sdk`; `getAnnotationExactText` gives the passage each one marks.
 - **Manual mode is for corrections.** If the model missed one passage, add it by hand instead of running the job again.

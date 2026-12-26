@@ -40,11 +40,10 @@ Three things are for every reader:
 
 ## Analyst
 
-You work in a knowledge base through the Xynolog Browser.
+You work in a knowledge base: in Xynolog Desktop, in the terminal, or through an AI application.
 
-- [Working in the Browser](analyst/FEATURES.md): finding and adding resources, annotating, references, generation
-- [Getting the Browser and signing in](analyst/README.md#get-the-browser), as a container or the desktop app
-- [Keyboard shortcuts](analyst/KEYBOARD-NAV.md) and [accessibility](analyst/ACCESSIBILITY.md)
+- [Working in a knowledge base](analyst/README.md): the three ways to work, and signing in
+- [What an analyst does](analyst/FEATURES.md): finding and adding resources, annotating, references, generation
 - [A knowledge base to try](KNOWLEDGE-BASES.md)
 
 ## Builder
