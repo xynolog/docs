@@ -10,7 +10,7 @@ How Xynolog's test suites are organized, configured and run, and what CI gates o
 
 | Suite | Where | What it exercises | Needs |
 |---|---|---|---|
-| Workspace suites | every npm workspace of sdk's `typescript/` with a `test` script, and images' `browser` | Units and in-process integration: components, hooks, SDK namespaces, services composed over test doubles | Nothing running |
+| Workspace suites | every npm workspace of sdk's `typescript/` with a `test` script | Units and in-process integration: components, hooks, SDK namespaces, services composed over test doubles | Nothing running |
 | Rust | the Cargo workspaces of sdk's `rust/` and of images (`cargo test --workspace`) | The Rust SDK (its session, cache, bus and live queries, and the shared case tables), its transport, and the crates of images' Rust services. Among them are how a follower of the record takes each log against its case table; the Weaver's fold against the case table of what each event does to the graph, the Weaver over a transport that can fail and a graph in the process (its order, a store that fails, a start, reconcile, rebuild), and its binary as it starts, refuses to start and stops; the Librarian's answers, over doubles of the graph, the vector index, the record and a model, and its binary as it starts, refuses to start and stops; the Worker's jobs, over the SDK's doubles and a model the test scripts, its PDFs, compiled by the `typst` program, and its binary as it starts, refuses to start and stops; and the Smelter's reader with PDFium and its engine with the `tesseract` program, each against the real engine on the PDFs of the case table of what deriving a PDF's text comes to | The toolchain [`rust-toolchain.toml`](https://github.com/xynolog/sdk/blob/main/rust/rust-toolchain.toml) names; for the Smelter's reader and engine, the PDFium images' `smelter/pdfium/pdfium.json` pins and the `tesseract` program with its English data, which images' `make test-rust` runs them with in an Alpine container; for the Worker's PDFs, the `typst` program, which images' `make test-rust` takes from the image the worker's Dockerfile copies it from |
 | Go | cli, and sdk's `go/` | The launcher driving a fake runtime through real start and stop lifecycles; the Go bus client's wire contract | The Go toolchain each `go.mod` names |
 | Kotlin | sdk's `kotlin/sdk` (`./gradlew check`) | The Kotlin SDK: its transport, sign-in and session, its client, cache and live queries, its state units, a worker's claims, the shared case tables, and the programs its README shows, in Kotlin and in Java; the tests under `src/javaTest` call it as a Java program does, and `src/refusals` holds programs that must not compile | Nothing but a container runtime: the JDK image its `.java-version` names |
@@ -27,7 +27,7 @@ How Xynolog's test suites are organized, configured and run, and what CI gates o
 | Weaver conformance | [`protocol/conformance/ocaml/weaver`](https://github.com/xynolog/protocol/blob/main/conformance/ocaml/weaver/README.md) | The Weaver as a running process, black-box, behind a real gateway and a real Archivist, writing a real neo4j that the suite reads back with a reader of its own, and exporting telemetry the suite receives, against [WEAVER.md](https://github.com/xynolog/protocol/blob/main/contract/WEAVER.md) | A manifest naming a gateway, an Archivist and a Weaver; `git`; `nats-server`; a Neo4j of its own, named in `NEO4J_HOST` and `NEO4J_PASSWORD` |
 | Smelter conformance | [`protocol/conformance/ocaml/smelter`](https://github.com/xynolog/protocol/blob/main/conformance/ocaml/smelter/README.md) | The Smelter as a running process, black-box, behind a real gateway and a real Archivist, with an embedding provider the suite plays, writing a real Qdrant that the suite reads back, and exporting telemetry the suite receives, against [SMELTER.md](https://github.com/xynolog/protocol/blob/main/contract/SMELTER.md) | A manifest naming a gateway, an Archivist and a Smelter; the `tesseract` program with its English data; `git`; `nats-server`; a Qdrant of its own, named in `QDRANT_HOST` and `QDRANT_API_KEY` |
 | Librarian conformance | [`protocol/conformance/ocaml/librarian`](https://github.com/xynolog/protocol/blob/main/conformance/ocaml/librarian/README.md) | The Librarian as a running process, black-box, behind a real gateway and a real Archivist, reading a neo4j a real Weaver writes and a Qdrant a real Smelter writes, with an embedding provider and two models the suite plays, and exporting telemetry the suite receives, against [LIBRARIAN.md](https://github.com/xynolog/protocol/blob/main/contract/LIBRARIAN.md) | Everything the Weaver's and the Smelter's suites need, since it starts both, and a Librarian in its manifest: a Neo4j and a Qdrant of its own, named in `NEO4J_HOST`, `NEO4J_PASSWORD`, `QDRANT_HOST` and `QDRANT_API_KEY` |
-| End-to-end | [`images/e2e`](https://github.com/xynolog/images/blob/main/e2e/README.md) | The live Browser against a live gateway and knowledge base | A running stack and a user at its issuer |
+| End-to-end | [`images/e2e`](https://github.com/xynolog/images/blob/main/e2e/README.md) | A running stack, driven through its gateway with the TypeScript SDK | A running stack and a user at its issuer |
 
 The conformance suites import nothing from what they check. A run names the implementations it tests in a file of its own ([the implementation manifest](https://github.com/xynolog/protocol/blob/main/conformance/README.md#implementation-manifest)), so the same cases judge any implementation of the same spec.
 
@@ -168,40 +168,45 @@ This stays invisible until the mock is given a throwing implementation. Then the
 
 ## End-to-end tests
 
-The suite at [`images/e2e/`](https://github.com/xynolog/images/tree/main/e2e) runs Playwright against a real stack. It exists for what no in-process test can see: timing on the event stream, races between a page's lifecycle and the bus, and annotations that persist across a reload.
+The suite at [`images/e2e/`](https://github.com/xynolog/images/tree/main/e2e) drives a real stack through its gateway with the TypeScript SDK, as an app does; Playwright runs it. It exists for what no in-process test can see: timing on the event stream, round-trips through every service, and a job that reports success and stored nothing.
 
 It is deliberately small. A spec earns its place by guarding a path that has broken before and that a unit or integration test cannot catch.
 
 - **Not in CI.** No workflow runs it. Run it against a stack you brought up, usually one built from your tree ([Local Development](LOCAL-DEVELOPMENT.md)).
-- **Seeded.** Its global setup signs in through the SDK and uploads the fixtures the specs assume.
-- **Real sign-in.** The fixture is handed to the stack's Keycloak and types the credentials into its page.
-- **One worker, no retries, Chromium only.** A flake is diagnosed, not retried away.
+- **The SDK the images are built with.** Its packages come from the SDK commit images pins, not from npm.
+- **Own documents.** A test uploads its own copy of what it works on, so nothing an earlier run left changes what it finds.
+- **Real sign-in.** Each test signs in at the stack's Keycloak. Its login page, where Playwright types the credentials, is the one page a test opens.
+- **One worker, no retries.** A flake is diagnosed, not retried away.
 - **Slow specs opt in.** `npm test` leaves out specs tagged `@slow`; `npm run test:slow` runs only those.
-- **Wire-level assertions.** A spec asserts on the bus as well as on the page: that a `mark:create-request` was emitted and a `mark:create-ok` arrived with the same correlation id. A page can end up right for the wrong reason; the wire cannot.
+- **Asserts on what was stored.** A job can complete and have stored nothing, so a spec reads back what it made, over a second session.
 
-It reads four variables: `E2E_EMAIL` and `E2E_PASSWORD`, which are required and have no default, and `E2E_BROWSER_URL` and `E2E_GATEWAY_URL`, which default to `http://localhost:3000` and `http://localhost:4000`.
+It reads three variables: `E2E_EMAIL` and `E2E_PASSWORD`, which are required and have no default, and `E2E_GATEWAY_URL`, which defaults to `http://localhost:4000`.
+
+In a checkout of images, with one of sdk beside it at the commit images pins:
 
 ```bash
-cd e2e                                     # in a checkout of images
+export SDK_REPO=../sdk
+python3 e2e/scripts/stage-sdk.py "$(bash build-tools/prepare-sdk-artifacts.sh typescript)" e2e
+cd e2e
 npm ci
 npx playwright install chromium
 npm test                                   # typechecks the specs, then runs them
 npm test -- specs/02-open-resource.spec.ts # one spec
 ```
 
-Use `npm test` rather than `npx playwright test`: its `pretest` typechecks the specs, and nothing else does.
+Use `npm test` rather than `npx playwright test`: its `pretest` typechecks the specs first, as `make check-e2e` does in CI.
 
 Everything else is in the suite's own docs:
 
 | Doc | What it covers |
 |---|---|
 | [README](https://github.com/xynolog/images/blob/main/e2e/README.md) | Running from a container, reaching the stack from inside one, and the full flow against a freshly built stack |
-| [running.md](https://github.com/xynolog/images/blob/main/e2e/docs/running.md) | Invocation: one spec, headed, `--repeat-each` |
-| [writing.md](https://github.com/xynolog/images/blob/main/e2e/docs/writing.md) | The spec template, fixture ordering, selectors |
-| [bus-logging.md](https://github.com/xynolog/images/blob/main/e2e/docs/bus-logging.md) | The bus log, the `bus` capture fixture and its helpers |
-| [debugging.md](https://github.com/xynolog/images/blob/main/e2e/docs/debugging.md) | Traces, pulling an error out of one, diagnostic specs |
+| [running.md](https://github.com/xynolog/images/blob/main/e2e/docs/running.md) | Invocation: one spec, `--repeat-each`, from a container or from the host |
+| [writing.md](https://github.com/xynolog/images/blob/main/e2e/docs/writing.md) | The spec template, the fixtures, and waiting without sleeping |
+| [bus-logging.md](https://github.com/xynolog/images/blob/main/e2e/docs/bus-logging.md) | The bus log: turning it on, and reading it |
+| [debugging.md](https://github.com/xynolog/images/blob/main/e2e/docs/debugging.md) | A failed test's report, diagnostic specs |
 | [containers.md](https://github.com/xynolog/images/blob/main/e2e/docs/containers.md) | Rebuilding the stack after a code change |
-| [jaeger.md](https://github.com/xynolog/images/blob/main/e2e/docs/jaeger.md), [page-errors.md](https://github.com/xynolog/images/blob/main/e2e/docs/page-errors.md) | The fixtures that attach traces and uncaught page errors to a report |
+| [jaeger.md](https://github.com/xynolog/images/blob/main/e2e/docs/jaeger.md) | The fixture that attaches a failed test's traces to its report |
 | [live-monitoring.md](https://github.com/xynolog/images/blob/main/e2e/docs/live-monitoring.md) | Hunting a bug on a running stack without Playwright |
 | [gotchas.md](https://github.com/xynolog/images/blob/main/e2e/docs/gotchas.md) | The sharp edges |
 
