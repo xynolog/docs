@@ -95,7 +95,7 @@ A kind's units read nothing and send nothing themselves. The text is read before
 - **It names its units.** A unit is the grain a job checkpoints at: the job's motivation for a job of one unit, an entity type for linking, a category for tagging. Its counts begin at the cursor the job was claimed with, so a resumed job's result is the whole text's.
 - **It stops for a cancellation after the piece it is on,** answers the units it had finished, and reports nothing more.
 - **It reports with `Reports::say`** (`reports.rs`), which is not awaited: a percentage and a code. What describes the whole job is said again in every report, because whoever follows a job holds only the last one.
-- **It never states who asked.** An annotation says what made it. Who asked for the job is the record's to say, from the job a commit cites.
+- **It never states who asked.** Who asked for the job is the record's to say, from the job a commit cites.
 - **What stops it is a `WorkError`.** Whatever error its work ends in fails the job, and a `DeterministicJobError` fails it as a failure no second attempt can mend.
 
 A job is tested with no gateway, no dispatcher and no record: the test plays each, over the SDK's doubles (`images/worker/jobs/src/testing.rs`), and hands the job over by a real claim. The tests in `images/worker/jobs/tests/jobs/mark` give a job a model the test scripts, and hold what it asks, commits, checkpoints and reports, and how it ends: `kinds.rs` what is said of every kind, of each one, `pieces.rs` the walk over a text, `cancelling.rs` where a job stops, and a file of a kind's own, as tagging has `tagging.rs`, what only that kind does. [Testing § Running tests](TESTING.md#running-tests) is how they are run.

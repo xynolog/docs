@@ -9,6 +9,7 @@
   - [Mark — Annotation CRUD and Delegation](#mark)
   - [Bind — Reference Linking](#bind)
   - [Frame — Schema Vocabulary](#frame)
+  - [Instrument — What an Act Was Done With](#instrument)
 - Reading
   - [Browse — Reading Resources and Annotations](#browse)
   - [Match — Search](#match)
@@ -433,6 +434,61 @@ xynolog.browse.tagSchemas().subscribe((st) => {
 ```
 
 For the full per-flow contract — including the `__system__`-stream event-sourcing layer, projection materialization, and "most-recent wins + log warning" conflict semantics — see [`protocol/contract/flows/FRAME.md`](https://github.com/xynolog/protocol/blob/main/contract/flows/FRAME.md). There are no schema-evolution operations (rename / remove / version / migrate).
+
+## Instrument
+
+A call that records something can say what it was done with: a model, a text extractor, an application, a pen. Each thing is an `Instrument`, with a `name`, and maybe a `provider`, a `version` and `settings`.
+
+```typescript
+import type { Instrument } from '@xynolog/sdk';
+
+const instrument: Instrument[] = [
+  { name: 'gemma3:27b', provider: 'ollama', settings: { temperature: 0.2 } },
+];
+
+// The calls of mark, bind and frame take it last.
+const { annotationId } = await xynolog.mark.annotation({
+  motivation: 'highlighting',
+  target: { source: resourceId, selector: [{ type: 'TextQuoteSelector', exact: 'Hello World' }] },
+}, instrument);
+await xynolog.mark.updateEntityTypes(resourceId, ['Draft'], ['Draft', 'Question'], instrument);
+
+// An upload states it in its request, and each further file states its own.
+const { resourceId: sketchId } = await xynolog.yield.resource({
+  name: 'Harbour',
+  file: picture,
+  format: 'image/png',
+  storageUri: 'file://sketches/harbour.png',
+  instrument: [{ name: 'Sketchbook', version: '3.1' }],
+  representations: [{
+    file: thumbnail,
+    format: 'image/png',
+    rel: 'thumbnail',
+    storageUri: 'file://sketches/harbour-small.png',
+    instrument: [{ name: 'ImageMagick' }],
+  }],
+});
+
+// So does a clone.
+const { token } = await xynolog.yield.cloneToken(resourceId);
+await xynolog.yield.createFromToken({ token, name: 'Clone', content, instrument });
+
+// What was made shows it, and so does each event of the history.
+const highlighted = await xynolog.browse.annotation(resourceId, annotationId).fresh();
+console.log(highlighted.instrument?.map(({ name }) => name));
+```
+
+| Takes one | Calls |
+|---|---|
+| Last, after the call's other arguments | `mark.annotation`, `mark.delete`, `mark.archive`, `mark.unarchive`, `mark.updateEntityTypes`, `bind.body`, `frame.addEntityType`, `frame.addEntityTypes`, `frame.addTagSchema` |
+| In its request | `yield.resource` and each of its `representations`, `yield.representation`, `yield.createFromToken` |
+| Last, on a job a worker holds | `job.start`, `job.commit`, `job.complete`, `job.fail`: see the [worker skill](./skills/xynolog-worker/SKILL.md#doing-a-job) |
+
+- **It is the caller's own word.** The knowledge base records it beside who acted, and never checks it.
+- **Each call says its own.** None is kept for the next. Where there is nothing to say, leave it out: an empty list is refused.
+- **A setting is a number, a text of at most 256 characters, or true or false.** One named as a credential is, such as `apiKey`, is refused. What is recorded stays in the event log, so put no secret under any other name.
+- **Who acted is never sent.** The knowledge base names them, a person or software alike, from the account that made the call. An annotation that states a `creator`, a `generator`, a `wasAttributedTo` or an `instrument` of its own is refused.
+- **`mark.delegate` and `yield.delegate` take none.** The worker that does the job says what it used.
 
 ## Browse
 
