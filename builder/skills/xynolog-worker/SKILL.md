@@ -180,7 +180,7 @@ async function recordHighlights(
 
 `generator` is the worker's own statement of what made the annotations: the agent it signed in as, by the DID the gateway named it with, and the engine it ran (`provider`, `model`). It carries no name: readers name the agent by [what its issuer calls it](#who-a-worker-is). The record refuses a `generator` whose `@id` is not the writer's own.
 
-The commit waits for the record's acknowledgement. When none comes it asks the record whether the batch landed, and fails only if that cannot be established. When the job settles, it says how its commits were established; the worker states none of that itself. The worker's stream must name `JOB_COMMIT_CHANNELS`, as the sign-in above does.
+The commit waits for the record's acknowledgement. When the answer is lost it sends the same batch again, for up to two minutes, and the record appends each annotation once, by its id. The record's refusal fails it at once. A commit that fails may still have been recorded, so a worker that did not hear counts nothing of the batch as done. The worker's stream must name `JOB_COMMIT_CHANNELS`, as the sign-in above does.
 
 Xynolog's own worker is the [Worker service](https://github.com/xynolog/images/blob/main/worker/README.md), in Rust. It is a service's code and exports nothing to build on. What it does with a text and with a model's reply is written rule by rule in [WORKER-SERVICE.md](https://github.com/xynolog/protocol/blob/main/contract/WORKER-SERVICE.md), and the parts a table can state exactly are case tables in [`protocol/definitions/tables/worker`](https://github.com/xynolog/protocol/tree/main/definitions/tables/worker), which a worker in any language can run against its own code.
 
