@@ -301,10 +301,15 @@ if (done.result && 'resourceId' in done.result) {
   console.log(resourceName, resourceId, truncated ? '(truncated)' : '');
 }
 
-// Clone
+// Clone: a new resource, stored where you say, as an upload is
 const { token } = await xynolog.yield.cloneToken(resourceId);
 const source = await xynolog.yield.fromToken(token);
-await xynolog.yield.createFromToken({ token, name: 'Clone', content });
+await xynolog.yield.createFromToken({
+  token,
+  name: 'Clone',
+  content,
+  storageUri: 'file://docs/clone.md',
+});
 ```
 
 What the files of a resource are, and which one is its content, is in [FILESYSTEM.md § Content](../architecture/FILESYSTEM.md#content).
@@ -471,7 +476,13 @@ const { resourceId: sketchId } = await xynolog.yield.resource({
 
 // So does a clone.
 const { token } = await xynolog.yield.cloneToken(resourceId);
-await xynolog.yield.createFromToken({ token, name: 'Clone', content, instrument });
+await xynolog.yield.createFromToken({
+  token,
+  name: 'Clone',
+  content,
+  storageUri: 'file://docs/clone.md',
+  instrument,
+});
 
 // What was made shows it, and so does each event of the history.
 const highlighted = await xynolog.browse.annotation(resourceId, annotationId).fresh();
