@@ -234,7 +234,7 @@ A start keeps a running Keycloak and PostgreSQL that run what the document says,
 
 ## The Browser
 
-The Browser serves every knowledge base here and belongs to none, so its document is kept in the launcher's state home, not in a knowledge base's repository: `stack/browser.yaml`, held to [`Browser`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/stack/browser.ml) and read as strictly as the documents above.
+The Browser serves every knowledge base here and belongs to none, so its document is kept in the launcher's state home, not in a knowledge base's repository: `stack/browser.yaml`, held to a schema of its own and read as strictly as the documents above.
 
 ```yaml
 apiVersion: xynolog.org/v1alpha1
