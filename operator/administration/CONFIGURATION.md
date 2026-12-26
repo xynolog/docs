@@ -117,7 +117,7 @@ A start with no `--config` runs the choice recorded for the knowledge base: the 
 
 Each job and each actor has its engine stated by itself, keyed as a job is described ([`ArchivistEngines`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/components/schemas/archivist_engines.ml)): a `mark` job by its motivation, under `spec.engines.jobs.mark`, a `yield` job at `spec.engines.jobs.yield`, and the librarian's two actors that call a model, the `gatherer` and the `matcher`, under `spec.engines.actors`. Nothing stands in for an engine the document leaves out: a job with none is done by no software worker, and the librarian does not start without both actors' engines. An engine is how software does a job; a person who holds the worker role claims jobs from the same queue and uses none. `xynolog init` gives every job and actor the one model chosen; anything finer is your edit, and providers can be mixed: a stronger model for the jobs that reason, a lighter or local one for the high-volume ones.
 
-The shared worker serves a knowledge base only when one of its jobs has an engine ([The worker](#the-worker)). With no job's engine stated, a start takes the knowledge base off the worker's list and says so.
+The document a stack starts on gives the knowledge base's own worker, `local`, its jobs and their engines. Each other document in `inference/` defines a worker of its name, which does that document's jobs beside `local` once it is switched on ([The workers](#the-workers)). With no job's engine stated, a document's worker has nothing to do, and a start says so.
 
 An engine's `provider` is one of seven, and each one an engine names needs its entry in `spec.providers`, which says how it is reached ([`Provider`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/stack/provider.ml)):
 
@@ -257,9 +257,39 @@ The first command that needs it (a start, `xynolog identity sync`, `xynolog sett
 
 A start keeps a running Browser that runs what its document says, and restarts one that does not.
 
-## The worker
+## The workers
 
-The worker does the jobs of the knowledge bases here, and its image, memory and log level belong to no knowledge base. So its document is kept in the launcher's state home beside the Browser's, not in a knowledge base's repository: `stack/workers.yaml`, held to [`WorkerPool`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/stack/worker_pool.ml) and read as strictly as the documents above.
+A worker does the jobs of the knowledge bases it serves, with the models it has. A machine runs any number of them. Each has a name, a container, a key and a configuration document of its own, and an account of its own at every knowledge base it serves.
+
+| Worker | Where its jobs and engines are stated | Where it is on |
+|---|---|---|
+| `local`, every knowledge base's own | The Inference document the stack starts on | On until you switch it off |
+| One named for another of a knowledge base's Inference documents | That document, `.xynolog/stack/inference/<name>.yaml` | At that knowledge base, once you switch it on |
+| One this machine provides, by the name you give it | `spec.workers` in this machine's `workers.yaml` | Where you switch it on. A knowledge base that starts for the first time switches it on when the document it starts on names every provider the worker uses |
+
+`xynolog worker list` shows every one: the knowledge bases it serves or can, whether it is on there, and what it does each job with.
+
+### Adding a worker
+
+```bash
+xynolog worker add cloud --inference anthropic     # or ollama; --model <id> chooses the model
+xynolog worker kb add --worker cloud               # inside the knowledge base, or with --root <path>
+```
+
+The first adds a worker to this machine, with a key of its own and one model for every job. The second switches it on for a knowledge base. Where the stack runs, the worker gets its account there and starts work at once, and nothing else restarts; where it does not, the next start does that. The Control API does both too.
+
+```bash
+xynolog worker kb remove --worker cloud            # switch it off for this knowledge base
+xynolog worker remove cloud                        # remove it from this machine
+```
+
+A worker that is switched off stops work at that knowledge base, and its account there is locked, so it can no longer sign in; a token it already holds runs out within the realm's access-token lifetime. Switched on again it is the same worker, and what it did before is still its own. At an issuer you run the launcher cannot lock an account; it says so, and the lock is yours to set.
+
+Removing a worker stops it, locks its accounts and destroys its key. What it did stays in each record under its name. A knowledge base's own workers are not removed: they are its documents'.
+
+### The workers' document
+
+The image, the memory and the log level the workers run with belong to no knowledge base. So their document is kept in the launcher's state home beside the Browser's, not in a knowledge base's repository: `stack/workers.yaml`, held to [`WorkerPool`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/stack/worker_pool.ml) and read as strictly as the documents above.
 
 ```yaml
 apiVersion: xynolog.org/v1alpha1
@@ -273,19 +303,39 @@ spec:
     resources:
       limits:
         memory: 2G
+  workers:
+    - name: cloud
+      providers:
+        anthropic:
+          baseURL: https://api.anthropic.com
+          apiKey:
+            fromEnv: ANTHROPIC_API_KEY
+      jobs:
+        mark:
+          highlighting:
+            provider: anthropic
+            model: claude-sonnet-4-5-20250929
+        yield:
+          provider: anthropic
+          model: claude-sonnet-4-5-20250929
 ```
 
-The first command that needs it (a start that runs a worker, `xynolog settings worker`) writes it as above, from the launcher's catalog, and says where. `xynolog settings worker` shows it, and `xynolog settings worker --path` prints its path alone. Edit it, and the next start that runs a worker runs what it says:
+The first command that needs it (a start that runs a worker, `xynolog worker add`, `xynolog settings worker`) writes it from the launcher's catalog, with no `spec.workers`, and says where. `xynolog settings worker` shows it, and `xynolog settings worker --path` prints its path alone. Edit it, and the next start that runs a worker runs what it says:
 
-- **`spec.worker.image`**: the image the worker runs, verified as any of Xynolog's are ([Images](#images)); a `:local` one runs a build of this checkout.
-- **`spec.worker.resources.limits.memory`**: its memory ceiling ([Memory](#memory)).
-- **`spec.logLevel`**: how much it logs.
+- **`spec.worker.image`**: the image every worker runs, verified as any of Xynolog's are ([Images](#images)); a `:local` one runs a build of this checkout.
+- **`spec.worker.resources.limits.memory`**: the memory ceiling of each worker, not of all together ([Memory](#memory)).
+- **`spec.logLevel`**: how much each logs.
+- **`spec.workers`**: the workers this machine provides, each with a `name`, the `providers` its engines are reached at, and its `jobs`. Both are written as an Inference document writes them ([Inference](#inference)), so a worker may do only some jobs, and each with a model of its own.
 
-Which jobs it does, and with which engines, is each knowledge base's: its Inference document's `spec.engines.jobs`.
+A name is one to forty lowercase letters, digits and inner hyphens. `local` is taken, and so is the name of any Inference document of a knowledge base here.
 
-One worker serves every knowledge base on its list. A start puts its own knowledge base on the list when one of its jobs has an engine, and takes it off when none does. A knowledge base someone else runs is added from inside one on the list, `xynolog worker kb add`, and is offered that one's engines ([What the worker's owner does with it](AUTHENTICATION.md#what-the-workers-owner-does-with-it)). `xynolog worker kb list` shows the list. Until each local knowledge base has a gateway port of its own, a start takes off the list any other local knowledge base whose gateway was on its port, and says so.
+### What a start does with them
 
-A start resolves every provider key the list's engines name, not its own knowledge base's alone, and refuses when one is missing, naming the knowledge base that names it. It writes the worker's configuration document to `shared/worker.json` in the state home, and keeps a running worker when that document, its image and its memory are what the start would run; it restarts the worker otherwise, and stops it when the list is empty.
+A start puts its knowledge base on the list of each worker that is on there. A knowledge base someone else runs is put on the list of a worker this machine provides by `xynolog worker kb add <domain>` ([What the worker's owner does with it](AUTHENTICATION.md#what-the-workers-owner-does-with-it)). Until each local knowledge base has a gateway port of its own, a start takes off every list any other local knowledge base whose gateway was on its port, and says so.
+
+It resolves every provider key the engines of those workers name, at every knowledge base they serve, and refuses when one is missing, saying what names it. Each worker is handed only the keys its own engines name. A start writes each worker's configuration document to `shared/worker-<name>.json` in the state home, and keeps a running worker when that document, its image and its memory are what the start would run; it restarts the worker otherwise, and stops one whose list is empty.
+
+`start`, `stop`, `status` and `logs` take `--worker <name>` for one worker, and `--service worker` for every one.
 
 ## A deployment of its own
 
@@ -344,12 +394,12 @@ The launcher walks up from the current directory looking for `.xynolog/`, as `gi
 | An engine's provider is one `spec.providers` says nothing of | Add `spec.providers.<provider>` |
 | `spec.providers.<provider>.baseURL` is not stated | State the address of the provider's API |
 | `spec.engines.actors.<actor>` is not stated | State a provider and a model. The librarian cannot start without both actors' engines |
-| The start says no job has an engine, and skips the worker | The stack runs with no worker, and no software does a job. To run one, state a job's engine under `spec.engines.jobs`. `xynolog start --service worker` on such a document is refused, since the worker would have nothing to do |
+| The start says no job has an engine, so no worker serves the knowledge base | The stack runs with no worker, and no software does a job. State a job's engine under `spec.engines.jobs`, or switch on a worker that has engines of its own ([The workers](#the-workers)). `xynolog start --service worker` is refused meanwhile, since there is no worker to start |
 | The documents name a variable (`fromEnv`) that is not set | Export it, or register its source with `xynolog settings secret set NAME` |
 | The documents name a variable the launcher keeps for a daemon it runs | Name a variable of your own |
 | `spec.vectors.type` is `memory` | Use `qdrant` ([Graph and vectors](#graph-and-vectors)) |
 | `<state home>/stack/browser.yaml is not a Browser`, naming each place by its line | Fix each place, or delete the file: the next start writes the launcher's ([The Browser](#the-browser)) |
-| `<state home>/stack/workers.yaml is not a WorkerPool`, naming each place by its line | Fix each place, or delete the file: the next start that runs a worker writes the launcher's ([The worker](#the-worker)) |
+| `<state home>/stack/workers.yaml is not a WorkerPool`, naming each place by its line | Fix each place, or delete the file: the next start that runs a worker writes the launcher's ([The workers](#the-workers)) |
 
 ## Related
 

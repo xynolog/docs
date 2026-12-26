@@ -11,11 +11,11 @@ A stack the launcher runs, on the documents `xynolog init` writes, is, in the gr
 - **its record**: the gateway, the dispatcher, the archivist and NATS;
 - **its index**: the librarian, the smelter, the weaver, Neo4j and Qdrant, which is the machine's: one serves every knowledge base here, each one's index in collections of its own;
 - **the issuer**: Keycloak and its PostgreSQL, where every knowledge base here has a realm of its own;
-- **the knowledge workers**: the Browser and the worker;
+- **the knowledge workers**: the Browser and the workers, a container for each;
 - **the providers**: Ollama (none when one is installed on the computer, or when every model is a hosted provider's);
 - **the telemetry**: the OpenTelemetry Collector, Jaeger and Prometheus. `--no-observe` leaves out the last two; the collector still runs.
 
-The first two are the knowledge base's own, Qdrant aside, and its containers are named for it, `xynolog-<kb>-<product>`, where `<kb>` is its did:web domain made safe for a name. Qdrant and the last four are shared: one of each serves every knowledge base here, named `xynolog-<name>` ([the launcher's names](services/OVERVIEW.md#the-launchers-names)).
+The first two are the knowledge base's own, Qdrant aside, and its containers are named for it, `xynolog-<kb>-<product>`, where `<kb>` is its did:web domain made safe for a name. Qdrant and the last four are shared by every knowledge base here, named `xynolog-<name>`, and each worker `xynolog-worker-<name>` ([the launcher's names](services/OVERVIEW.md#the-launchers-names)).
 
 Xynolog's eight are published images that a stack pulls and configures at run time. Nothing about a knowledge base is built into them ([Container Images](administration/IMAGES.md)).
 

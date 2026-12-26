@@ -35,7 +35,7 @@ There is no schema migration: the gateway holds no database, and Keycloak manage
 
 1. **Upgrade the launcher**: `brew upgrade xynolog`.
 2. **Name the images release it goes with** in every document that names one of Xynolog's images. A document is written once, at the release of the launcher that wrote it, and a newer launcher leaves it as it is.
-   - **The worker's and the Browser's documents** are this machine's, and serve every knowledge base here: `spec.worker.image` in the file `xynolog settings worker --path` names ([The worker](CONFIGURATION.md#the-worker)), and `spec.image` in the one `xynolog settings browser --path` names ([The Browser](CONFIGURATION.md#the-browser)). Delete one you never changed, and `xynolog settings worker` or `xynolog settings browser` writes it again and shows it: the release it names is the one the launcher goes with.
+   - **The workers' and the Browser's documents** are this machine's, and serve every knowledge base here: `spec.worker.image` in the file `xynolog settings worker --path` names ([The workers' document](CONFIGURATION.md#the-workers-document)), and `spec.image` in the one `xynolog settings browser --path` names ([The Browser](CONFIGURATION.md#the-browser)). Delete one you never changed, and `xynolog settings worker` or `xynolog settings browser` writes it again and shows it: the release it names is the one the launcher goes with. `xynolog worker add` changes the workers' document, so don't delete it once you have added a worker: its `spec.workers` is where they are.
    - **The knowledge base's own**, in `.xynolog/stack/`: write the same release into each Xynolog `image`.
 3. **Stop and start**, in each knowledge base:
 
@@ -57,7 +57,7 @@ Three things a start may do on an upgrade:
 - **Refuse over the database.** PostgreSQL's data is never cleared for you. If the Issuer document names a different database image than the one that wrote the data, the start refuses and names the fix ([Troubleshooting](TROUBLESHOOTING.md#an-image-version-mismatch-on-start)).
 - **Bring the realm's accounts up to date.** When what a service's or a worker's account must carry has changed, the start changes it in the realm the launcher runs, and says so. It needs Keycloak's admin password for that, which the launcher keeps for the machine. A start that is refused there says why ([Troubleshooting](TROUBLESHOOTING.md#xynolog-start-refuses-at-the-identity-preflight)). At an issuer you run, the accounts are yours to change ([At the issuer](AUTHENTICATION.md#at-the-issuer)).
 
-Upgrade the worker with the launcher. The launcher makes the worker's account for the worker of its own release, and an older one may do no job. A worker on another machine that serves this knowledge base is upgraded before it, by whoever runs it: one older than the knowledge base may take no job from it. A start warns when the worker's document names an older release than the launcher's.
+Upgrade the workers with the launcher. The launcher makes a worker's account for the worker of its own release, and an older one may do no job. A worker on another machine that serves this knowledge base is upgraded before it, by whoever runs it: one older than the knowledge base may take no job from it. A start warns when the workers' document names an older release than the launcher's.
 
 ## Secret rotation
 
@@ -67,11 +67,11 @@ Upgrade the worker with the launcher. The launcher makes the worker's account fo
 
 **A service account's secret (`XYNOLOG_OIDC_CLIENT_SECRET_<SERVICE>`)** is that service's own credential at the issuer. Each service has its own, so rotating one means changing it at the issuer and in the knowledge base's secrets store, then restarting that one service.
 
-**The worker's key (`XYNOLOG_OIDC_CLIENT_KEY`)** is the shared worker's, not a knowledge base's. Rotating it means deleting `shared/worker-key` under the launcher's data directory; the next start or `xynolog identity sync` makes a new one, and `xynolog identity sync` puts its public half on the worker's client in each realm the launcher runs. An issuer you run is given the new key by registering what `xynolog worker key` prints, and a knowledge base the launcher runs elsewhere by its operator granting it again under the same label (`xynolog identity grant`), which keeps the worker's account. The knowledge bases on the worker's list (`shared/worker-knowledge-bases.json`, beside the key) need nothing: each keeps its client id.
+**A worker's key (`XYNOLOG_OIDC_CLIENT_KEY`)** is that worker's, not a knowledge base's. Rotating it means deleting it under the launcher's data directory: `shared/worker-key` for `local`, `shared/worker-key-<name>` for any other. The next start makes a new one and puts its public half on the worker's client in the realm of the knowledge base it starts; each other knowledge base's realm is given it by that one's next start, or by `xynolog identity sync` there, and refuses the worker until then. An issuer you run is given the new key by registering what `xynolog worker key --worker <name>` prints, and a knowledge base the launcher runs elsewhere by its operator granting it again under the same name (`xynolog identity grant`), which keeps the worker's account. The knowledge bases a worker serves (`shared/workers.json`, beside the keys) need nothing: each keeps its client id. Keep that file: it says which key this machine last gave each account, and without it a start that has a new key takes the account for someone else's.
 
 **A daemon's password** (Neo4j, PostgreSQL, the broker) is tied to the data it initialized. Rotating one means deleting it from the secrets store and clearing that daemon's store: [Rotating a daemon's password](../services/SECRETS.md#values-the-launcher-keeps).
 
-**A provider's API key** (`ANTHROPIC_API_KEY` and the like) is yours. Change it where it lives, and restart the services that use it: the librarian and the worker.
+**A provider's API key** (`ANTHROPIC_API_KEY` and the like) is yours. Change it where it lives, and restart the services that use it: the librarian and the workers.
 
 Cutting off one person is not a rotation. Disable their account at the issuer. That stops new tokens and the refresh grant at once, and the access token they hold works until it expires. There is no session to invalidate at the gateway, which stores nothing about a caller.
 

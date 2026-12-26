@@ -108,7 +108,7 @@ and configure their SDK from them. The Worker service reads the ones
 | Variable                          | Default                                | Purpose                            |
 |-----------------------------------|----------------------------------------|------------------------------------|
 | `OTEL_EXPORTER_OTLP_ENDPOINT`     | (none — nothing is exported)           | OTLP HTTP collector URL            |
-| `OTEL_SERVICE_NAME`               | `xynolog-<service>`, such as `xynolog-gateway` | Service identity            |
+| `OTEL_SERVICE_NAME`               | `xynolog-<service>`, such as `xynolog-gateway`; a worker's is `xynolog-worker-<name>` | Service identity            |
 | `OTEL_CONSOLE_EXPORTER`           | `false`                                | Set `true` to print to the service's output (dev only) |
 | `OTEL_SDK_DISABLED`               | `false`                                | Set `true` to export nothing, whatever else is set |
 
@@ -211,7 +211,7 @@ variables as above.
 ### Which knowledge base
 
 Every service that serves one knowledge base exports under a resource naming it:
-`xynolog.kb`, the knowledge base's DID (`did:web:<site.domain>`). The worker serves
+`xynolog.kb`, the knowledge base's DID (`did:web:<site.domain>`). A worker serves
 several, so its resource names none. It carries `xynolog.kb` instead on each span and
 data point of its own rows, naming the knowledge base whose job the work was. What it
 shares with other services names none: the process's own metrics, and what a
@@ -231,7 +231,7 @@ curl -sG http://localhost:9090/api/v1/label/xynolog_kb/values | jq -r '.data[]'
 ```
 
 `xynolog status` reads only its own knowledge base's metrics out of the collector,
-the jobs the worker concluded there among them.
+the jobs its workers concluded there among them, summed over every worker.
 
 ## Two invariants
 
