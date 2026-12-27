@@ -146,7 +146,7 @@ A knowledge base's software does the new job once its Inference document gives t
 The wire carries no sentence, so each client has its own words for a job:
 
 - **The launcher** calls an annotation of each motivation by a noun, in `markNouns` ([`job.go`](https://github.com/xynolog/cli/blob/main/internal/launcher/verbs/job.go)), and `TestEveryMotivationHasItsNoun` holds that table to `Motivation.json`. `xynolog mark --delegate` takes the job's params as flags, and a param no flag gives is a flag added in the same file.
-- **The Browser** words a progress report from [sdk's `typescript/react-ui/translations`](https://github.com/xynolog/sdk/tree/main/typescript/react-ui/translations). `delegate-progress-copy.test.ts` holds that there is one noun for every motivation the spec has, and `translations-census.test.ts` that every locale has every key.
+- **`@xynolog/react-ui`** words a progress report from [its `translations`](https://github.com/xynolog/sdk/tree/main/typescript/react-ui/translations), for every application that shows one with it. `delegate-progress-copy.test.ts` holds that there is one noun for every motivation the spec has, and `translations-census.test.ts` that every locale has every key.
 
 A new progress code is words in both: the launcher's `progressText` ([`job.go`](https://github.com/xynolog/cli/blob/main/internal/launcher/verbs/job.go)), and a key in every locale. What a client shows a person to ask for the job with is that client's own.
 

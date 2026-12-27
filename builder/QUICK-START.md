@@ -51,7 +51,7 @@ To start from a knowledge base that already has content instead, clone one of th
 
 ## 4. Start it
 
-One command starts the whole stack and ensures the Xynolog browser is running at **http://localhost:3000**:
+One command starts the whole stack:
 
 ```bash
 xynolog start
@@ -69,17 +69,15 @@ xynolog useradd --email admin@example.com   # prompts for the password
 
 ## 6. Sign in
 
-Open **http://localhost:3000**. The Xynolog browser's Knowledge Bases panel discovers launcher-managed stacks automatically — pick yours and sign in with the email and password you just created. Sign-in happens at the identity provider, not at Xynolog, so you'll be handed to its page and back, and it asks for your name on first use.
-
-Sign the launcher in as well — it holds a session of its own, which the next step needs:
-
 ```bash
 xynolog login          # approve in a browser; only tokens come back
 ```
 
-No password reaches the launcher, and the session renews itself; `xynolog logout` ends it. It is the CLI's own session — an SDK app signs in separately.
+The command prints an address and a code. Open the address in a web browser, approve the code, and sign in with the email and password you just created. Sign-in happens at the identity provider, not at Xynolog, so no password reaches the launcher. The first time, it asks for your name.
 
-For local-network access notes, supply-chain verification, and the native desktop app alternative, see the **[analyst docs](../analyst/README.md)**.
+The session renews itself, and `xynolog logout` ends it. It is the launcher's own session: an application built on the SDK signs in separately.
+
+For the other ways to work in a knowledge base, see the **[analyst docs](../analyst/README.md)**.
 
 ## 7. Ingest content
 
@@ -93,13 +91,19 @@ xynolog yield --upload papers/attention-is-all-you-need.pdf
 
 ## 8. Annotate
 
-Open the document you just ingested and start marking it up — highlight a passage, tag an entity, link a claim to the source that supports it. You are not doing it alone: AI agents reach the same document over the same bus, proposing references and entity types for you to accept, refine, or throw out. Every annotation records who made it, human or agent, and the two are the same kind of participant here.
-
-The CLI asks for the same work. This has the stack detect references to concepts, given the resource id that step 7 printed:
+Have the stack read the document you just ingested and mark its references to concepts, given the resource id that step 7 printed:
 
 ```bash
 xynolog mark --delegate <resourceId> --motivation linking --entity-type Concept
 ```
+
+Then see what it made:
+
+```bash
+xynolog browse <resourceId> --annotations
+```
+
+What an agent marks is yours to keep, refine or delete, and you can mark the same document yourself: highlight a passage, comment on it, link a claim to the source that supports it. Every annotation records who made it, human or agent, and the two are the same kind of participant here. [What an analyst does](../analyst/FEATURES.md) has each step.
 
 ## 9. Work in it from an AI application
 
@@ -116,5 +120,5 @@ claude mcp add xynolog -- xynolog mcp
 Everything you just did travelled over one event bus, spoken as [eight verbs](https://github.com/xynolog/protocol/blob/main/contract/flows/README.md): `xynolog yield` and `xynolog mark` were two of them. The launcher speaks all eight (`xynolog browse --help`, and so on), and so does your code, through the SDK.
 
 - **[Building with the Xynolog SDK](README.md)**: the same verbs from TypeScript, Rust, Python, Go, Kotlin, Java, C#, Swift or Haskell
-- **[Working in the Browser](../analyst/FEATURES.md)**: what you can do with the document you just opened
+- **[What an analyst does](../analyst/FEATURES.md)**: what you can do with the document you just added
 - **[Running knowledge bases on your computer](../operator/LOCAL-XYNOLOG.md)**: what this page leaves out about the stack you just started

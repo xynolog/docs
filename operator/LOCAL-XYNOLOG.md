@@ -40,9 +40,9 @@ For a new one, `xynolog init` creates a knowledge base in the current directory 
 | `providers` | `inference` and `embedding`: Ollama, or a hosted provider's API | shared |
 | `telemetry` | `collector` (OpenTelemetry), `traces` (Jaeger) and `metrics` (Prometheus) | shared |
 
-A launcher that still runs [the Browser](#the-browser), where people work, has it in `knowledge-workers` too, as `browser`.
-
 A knowledge base is everything behind its gateway: its record and its index, which it runs for itself, and its realm at the issuer. Its vector store may be the machine's: an index that names `shared`, as `xynolog init` writes, keeps its vectors in the one Qdrant the launcher runs for every knowledge base here, in collections of its own ([The vector store's document](administration/CONFIGURATION.md#the-vector-stores-document)). `xynolog stop --service vectors` stops that Qdrant alone, and `xynolog stop --group index` stops it only with the last knowledge base. `status` shows each knowledge base with its record, its index and its realm, then each shared group once. A shared service serves every knowledge base here, whichever start ran it: a start keeps a running one that is current, and `xynolog stop` stops the shared services with the last knowledge base. Where a service runs (a container runtime, a codespace, a host process, somebody else's address) is a column of its row, not a section.
+
+The worker's image, memory and log level belong to no knowledge base, so they are in a document in the launcher's state home, `stack/workers.yaml` ([The worker](administration/CONFIGURATION.md#the-worker)).
 
 ## Choose a config
 
@@ -75,13 +75,9 @@ xynolog start --dry-run             # print what a start would run, and run noth
 
 `--service` takes one of [the launcher's names](services/OVERVIEW.md#the-launchers-names), and `--group` one of [the groups](#what-runs). A group's start and stop say what else they start or stop, and why; a shared group stops alone, and each knowledge base goes on without it. `xynolog stop` keeps every store, so the next start picks up where this one left off; `xynolog clean` is the only command that deletes them, and it never touches the knowledge base's own directory.
 
-## The Browser
+## Work in it
 
-Any start also makes sure the Browser is running, at `http://localhost:3000`. It is not part of the stack: one Browser serves every knowledge base here, running on this computer or forwarded from a codespace, and lists them under **Found on this machine**. `xynolog stop` closes it with the last knowledge base, and `xynolog stop --service browser` closes it alone.
-
-The Browser has a document of its own, as a knowledge base's services do: `stack/browser.yaml` in the launcher's state home, naming its image, its memory and the port it is published on. The first start writes it, and says where; `xynolog settings browser` shows it. Edit it, and the next start runs what it says: a port it moves needs `xynolog identity sync` too, so the realm allows sign-in from there ([Configuration](administration/CONFIGURATION.md#the-browser)). The worker's image, memory and log level belong to no knowledge base the same way, in `stack/workers.yaml` beside it ([Configuration](administration/CONFIGURATION.md#the-worker)).
-
-To use the Browser without running a stack, see [Get the Browser](../analyst/README.md#get-the-browser).
+`xynolog login` signs you in, and the launcher's commands then find, read, annotate and link what the knowledge base holds. [Working in a knowledge base](../analyst/README.md) has the other ways to work in one: the desktop app, and an AI application.
 
 ## Ports
 
@@ -89,7 +85,6 @@ A knowledge base running here, and the services it shares, publish these for you
 
 | Port | What |
 |---|---|
-| 3000 | The Browser, as its document names it ([The Browser](#the-browser)) |
 | 4000 | The gateway: the knowledge base's address, as its `knowledge-base.yaml` commits it |
 | 8080 | Keycloak, where people sign in, shared: one serves every knowledge base here, each in a realm of its own |
 | 7474, 7687 | Neo4j's console and its bolt port |
@@ -100,7 +95,7 @@ The services' own ports and the infrastructure's are in [the service catalog](se
 Each knowledge base on this Mac has a port block of its own. Its first start takes the lowest block no other knowledge base keeps, and it keeps that block until `xynolog forget` drops it. Block 0 is the ports above and in the catalog. Block 1 places each of them 10 higher, block 2 20 higher, and so on: on block 1, Neo4j is at 7484 and 7697, NATS at 4232, a Qdrant of the knowledge base's own at 6343, and the services behind the gateway at 24111–24115. Each container still listens on its own port inside; only where it is published moves. Two kinds of port are not in the block:
 
 - **The gateway's** is the one the knowledge base commits. `xynolog init` writes one no other knowledge base this Mac knows commits: 4000, else 4010, 4020, and so on.
-- **The shared services** keep their own ports whichever knowledge base runs: the Browser, the worker, Ollama, the telemetry, the issuer and the shared Qdrant. Keycloak and its PostgreSQL are where the issuer's document places them, 8080 and 5432 unless it says otherwise; `xynolog settings keycloak-port` moves Keycloak ([The issuer's document](administration/CONFIGURATION.md#the-issuers-document)). The shared Qdrant is where its document places it, 6330 unless it says otherwise ([The vector store's document](administration/CONFIGURATION.md#the-vector-stores-document)).
+- **The shared services** keep their own ports whichever knowledge base runs: the worker, Ollama, the telemetry, the issuer and the shared Qdrant. Keycloak and its PostgreSQL are where the issuer's document places them, 8080 and 5432 unless it says otherwise; `xynolog settings keycloak-port` moves Keycloak ([The issuer's document](administration/CONFIGURATION.md#the-issuers-document)). The shared Qdrant is where its document places it, 6330 unless it says otherwise ([The vector store's document](administration/CONFIGURATION.md#the-vector-stores-document)).
 
 Each start says where it publishes each service as it comes up.
 
@@ -108,7 +103,7 @@ Several knowledge bases run at once. Each one's containers are named for it ([th
 
 Where each port listens depends on the container runtime:
 
-- **Apple `container`:** what you open listens on `127.0.0.1`. What the containers dial listens on the bridge address, `192.168.64.1`, which answers this Mac and its containers and refuses other machines: the databases, the broker, the vector store, the collector and Jaeger's OTLP port, a containerized Ollama, the services' own ports, and Keycloak, whose address is the bridge address so that you and the containers sign in at the same URL, `http://192.168.64.1:8080`. The gateway and Neo4j's bolt port, which you and the containers both dial, take a second port on the bridge address, 10000 above their own: 14000 and 17687. So does the Browser, at 13000, for a browser that runs in a container, as the end-to-end suite's does.
+- **Apple `container`:** what you open listens on `127.0.0.1`. What the containers dial listens on the bridge address, `192.168.64.1`, which answers this Mac and its containers and refuses other machines: the databases, the broker, the vector store, the collector and Jaeger's OTLP port, a containerized Ollama, the services' own ports, and Keycloak, whose address is the bridge address so that you and the containers sign in at the same URL, `http://192.168.64.1:8080`. The gateway and Neo4j's bolt port, which you and the containers both dial, take a second port on the bridge address, 10000 above their own: 14000 and 17687.
 - **Docker and Podman:** every port listens on every interface, and Keycloak is at `http://keycloak.localhost:8080`.
 
 ## Reaching it from another machine
@@ -120,7 +115,7 @@ By default a stack under Apple `container` answers this Mac alone. `xynolog sett
 
 The address is read afresh at every start. When it changes, so does the issuer every token names, and people sign in again.
 
-Nothing else answers the network, the Browser included: a person on another machine runs a Browser of their own ([Get the Browser](../analyst/README.md#get-the-browser)) and adds the knowledge base at `<this Mac's address>`, port 4000. Every `lan` start says what answers the network and that it is plain HTTP: passwords at sign-in and every token cross the network unencrypted.
+Nothing else answers the network. A program on another machine, built on one of [the SDKs](../builder/README.md), reaches the knowledge base at `http://<this Mac's address>:4000`, and its person signs in at the issuer above. Every `lan` start says what answers the network and that it is plain HTTP: passwords at sign-in and every token cross the network unencrypted.
 
 `lan` is built for Apple `container`; under Docker and Podman a start with it refuses.
 
@@ -140,7 +135,7 @@ A stack's containers reach each other through your machine's own address, so the
 
 ## Images built from source
 
-The documents in `.xynolog/stack/` name the image each service runs, and the launcher pulls none tagged `:local`. To run images built from a checkout of [xynolog/images](https://github.com/xynolog/images) instead of the published ones, build them with [`make build`](https://github.com/xynolog/images/blob/main/LOCAL-BUILD.md), name the `:local` images in the documents, and the Browser's and the worker's in their own documents (`xynolog settings browser --path` and `xynolog settings worker --path` say where they are). See [Local Development](../contributor/LOCAL-DEVELOPMENT.md).
+The documents in `.xynolog/stack/` name the image each service runs, and the launcher pulls none tagged `:local`. To run images built from a checkout of [xynolog/images](https://github.com/xynolog/images) instead of the published ones, build them with [`make build`](https://github.com/xynolog/images/blob/main/LOCAL-BUILD.md), name the `:local` images in the documents, and the worker's in its own document (`xynolog settings worker --path` says where it is). See [Local Development](../contributor/LOCAL-DEVELOPMENT.md).
 
 ## Related
 

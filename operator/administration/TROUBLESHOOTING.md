@@ -42,7 +42,7 @@ container inspect xynolog-<kb>-gateway
 xynolog status
 ```
 
-Read which service is unhealthy before anything else. The Browser only serves static files, so a "Browser problem" is usually the gateway or the issuer seen through it.
+Read which service is unhealthy before anything else. What looks like a fault of the application you work in is usually the gateway's or the issuer's.
 
 If the gateway shows `exited`, read its logs — it starts no subprocesses of its own and has no database to reach, so the cause is in the server's own startup. Its `CMD` is the gateway binary and nothing else: no migration step, and nothing that can fail before the process begins.
 
@@ -77,9 +77,8 @@ A start proves every account and every sign-in client at the issuer before it st
 | Keycloak holds a service's client with another secret, or disabled | Delete the client in the admin console, and start again: the start creates it |
 | Keycloak holds `xynolog-worker-local` with another key than this machine's | The account is another machine's worker's, or this machine's key was made again. `xynolog identity sync` gives it to this machine, and takes it from the worker that has it |
 | A token does not say what this start has just set | Something else at the realm changes it: look for a client scope that does |
-| The Browser's redirect or web origin is missing, or the implicit flow is on | `xynolog identity sync` |
-
-A realm that does not list the Browser's origin refuses the token exchange from it: sign-in fails as `error=Verification` *after* a redirect that worked, because the Browser completes its exchange from its own origin and the realm returns no `Access-Control-Allow-Origin`. Moving the Browser to another port in its document needs a `sync` too, because web origins carry the port ([The Browser](CONFIGURATION.md#the-browser)).
+| The realm allows the implicit flow | `xynolog identity sync` |
+| A warning, with which the start goes on: the realm will not redirect to a loopback address | `xynolog identity sync`. Until then no application can sign a person in. `xynolog login` can: it needs no redirect |
 
 `xynolog identity sync` needs the shared Keycloak running, and its bootstrap admin password (`$KC_BOOTSTRAP_ADMIN_PASSWORD`, else the one the launcher keeps for the machine). It reaches launcher-run realms only. For your own issuer the refusal names the clients to create, and what their tokens must say.
 
@@ -168,7 +167,7 @@ xynolog stop                    # Sweeps every installed runtime
 xynolog stop --runtime docker   # Only if you mean exactly that one
 ```
 
-The Browser's port is its document's (`spec.port`, [The Browser](CONFIGURATION.md#the-browser)), and `xynolog settings keycloak-port` moves Keycloak's.
+`xynolog settings keycloak-port` moves Keycloak's port.
 
 ### Graph or vectors unavailable
 

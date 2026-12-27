@@ -329,8 +329,9 @@ A plural expression names a param and gives a branch per case:
 ## Language Switching
 
 Switching languages is the host's job. react-ui's `SettingsPanel` emits
-`settings:locale-changed` with the chosen locale; the host applies it — the
-Xynolog Browser re-routes to the same path under the new locale prefix:
+`settings:locale-changed` with the chosen locale, and the host applies it.
+A host whose routes begin with the locale goes to the same path under the new
+one:
 
 ```tsx
 import { useEventSubscription } from '@xynolog/react-ui';

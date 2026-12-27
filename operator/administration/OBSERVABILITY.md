@@ -2,7 +2,7 @@
 
 A stack can be observed three ways, each switched on separately:
 
-1. **Traces.** Every service and the Browser can export OpenTelemetry spans. A service exports nothing until it is given an OTLP endpoint; the launcher gives every service one.
+1. **Traces.** Every service can export OpenTelemetry spans, and so can a program built on an SDK. A service exports nothing until it is given an OTLP endpoint; the launcher gives every service one.
 2. **Metrics and log correlation.** Counters, histograms and gauges go to the same endpoint, and every structured log line carries the `trace_id` and `span_id` of the span it was written in.
 3. **The `busLog` timeline.** With `XYNOLOG_BUS_LOG=1`, a process writes one line per bus event, in a format made for `grep`. It is a developer's tool: see [Bus logging](https://github.com/xynolog/images/blob/main/e2e/docs/bus-logging.md).
 
@@ -28,7 +28,7 @@ In a span's name `{channel}` is the bus channel and `{jobType}` the job's type. 
 services' table's word for when a span is there: `traffic`, once
 the service has had something of its kind to do.
 
-An SDK's transports, in whatever process they run: the Browser, and the
+An SDK's transports, in whatever process they run: an application, a script, and the
 services that reach the bus through an SDK. The dispatcher, the Archivist, the Weaver, the Smelter
 and the Librarian make no span of their own. The first four export the two bus rows; the Librarian
 exports those and `content.get_anchored_text`, for the anchored text it reads; the Worker service
@@ -127,16 +127,13 @@ process's) and the transport reports to it:
 [`xynolog-telemetry`](https://github.com/xynolog/sdk/blob/main/rust/telemetry/README.md) says how.
 With none installed, nothing is recorded and no trace context is sent.
 
-### Browser (SPA)
+### A TypeScript client
 
-Build-time env, read by Vite. Set when building the SPA:
-
-| Variable                       | Purpose                                  |
-|--------------------------------|------------------------------------------|
-| `VITE_OTEL_OTLP_ENDPOINT`      | OTLP HTTP collector URL (with CORS open) |
-
-Without `VITE_OTEL_OTLP_ENDPOINT`, the SPA does not initialize the
-SDK — no spans emitted, no overhead.
+The transport reports through OpenTelemetry's global API, so an application, in a
+web page or anywhere else, that registers a tracer of its own sees the transport's
+spans in its traces. A Node program can call `initObservabilityNode` instead:
+[`@xynolog/observability`](https://github.com/xynolog/sdk/blob/main/typescript/observability/README.md) says how.
+With neither, nothing is recorded.
 
 ## Recommended targets
 
@@ -268,7 +265,7 @@ the jobs the worker concluded there among them.
 
 Alongside traces, every service exports metrics through the same OTLP
 endpoint. No extra config required — the `OTEL_EXPORTER_OTLP_ENDPOINT`
-you set for traces also drives metrics. The Browser exports spans only.
+you set for traces also drives metrics.
 
 The first table is what more than one service exports: the emits an SDK's transport sent, the
 requests the Worker service and the Librarian make of a model, and what every service says of
@@ -387,7 +384,7 @@ When no SDK is initialized, or no span is active, neither field is added.
 ## Limitations
 
 - **Calls out to models and stores are not traced.** A call to Anthropic, Ollama, Neo4j or Qdrant has no span of its own. Inference is metered, by call, token and duration, in the `xynolog.inference.*` metrics.
-- **The Browser's spans name the operation, not the URL.** Its transport calls are traced as `bus.emit:mark:create` and the like; the underlying `fetch` is not instrumented separately.
+- **A client's spans name the operation, not the URL.** An SDK's transport calls are traced as `bus.emit:mark:create` and the like; the HTTP request beneath one has no span of its own.
 
 ## Related documentation
 

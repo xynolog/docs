@@ -7,7 +7,8 @@ A knowledge-base stack on Windows is Linux containers under
 - **inside WSL2**, as the Linux build — the same binary a Linux machine runs;
 - **on Windows itself**, as `xynolog.exe`.
 
-Either way the Browser opens from Windows at `http://localhost:3000`.
+Either way the knowledge base answers at `http://localhost:4000` on Windows: WSL2 forwards
+`localhost` there.
 
 ## What you need
 
@@ -47,11 +48,8 @@ Either way the Browser opens from Windows at `http://localhost:3000`.
    xynolog start
    ```
 
-4. **Open the Browser from Windows** at `http://localhost:3000`, and enter `http://localhost:4000`
-   as the knowledge base URL. WSL2 forwards `localhost` to Windows.
-
-5. **Sign in a terminal** with `xynolog login`. It prints an address and a code; open the address
-   in your Windows browser.
+4. **Sign in** with `xynolog login`. It prints an address and a code; open the address in your
+   Windows browser.
 
 Everything else is as [Running knowledge bases on your computer](../LOCAL-XYNOLOG.md) describes it: `xynolog status`,
 `xynolog logs`, `xynolog stop`. The launcher's own files are where Linux keeps them, inside WSL:
@@ -80,8 +78,8 @@ Everything else is as [Running knowledge bases on your computer](../LOCAL-XYNOLO
    xynolog start
    ```
 
-3. **Open the Browser** at `http://localhost:3000`, and enter `http://localhost:4000` as the
-   knowledge base URL.
+3. **Sign in** with `xynolog login`. It prints an address and a code, and opens the address in your
+   web browser when you press Enter.
 
 ### Where the launcher keeps its files
 

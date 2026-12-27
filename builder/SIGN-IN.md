@@ -109,7 +109,7 @@ An agent renews its token by a new grant when the token is due, and at once when
 
 ## An application
 
-A web or a desktop application sends the person to the identity provider and finishes the sign-in when the provider sends them back (the authorization code grant, with PKCE). The registry keeps the knowledge bases a person has registered and which one
+A web or a desktop application sends the person to the identity provider and finishes the sign-in when the provider sends them back (the authorization code grant, with PKCE). The identity provider sends people back only to an address it has been told of: a loopback address, as a desktop application uses, works in every knowledge base the launcher runs, and a web application's own address is [added there](../operator/administration/AUTHENTICATION.md#at-the-issuer). The registry keeps the knowledge bases a person has registered and which one
 is active. In .NET, `BrowserSignIn` starts and completes the redirect using
 the application's `XynologBrowser`.
 
