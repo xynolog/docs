@@ -52,7 +52,7 @@ const xynolog = opened.session.client;
 
 ## Step 1: declare the entity types
 
-Declare every entity type any skill in the knowledge base will use, not only the kinds of document this ingest uploads. Detection skills name entity types on the references they create, and aggregating skills stamp them on the resources they compose. A detection or generation job that names a type nobody declared is refused, and `browse.entityTypes()`, where the Browser and other skills read the vocabulary, lists only what was declared.
+Declare every entity type any skill in the knowledge base will use, not only the kinds of document this ingest uploads. Detection skills name entity types on the references they create, and aggregating skills stamp them on the resources they compose. A detection or generation job that names a type nobody declared is refused, and `browse.entityTypes()`, where applications and other skills read the vocabulary, lists only what was declared.
 
 ```typescript
 const KB_ENTITY_TYPES = [
@@ -92,7 +92,7 @@ const { resourceId } = await xynolog.yield.resource({
 console.log(`+ ${file.path} is ${resourceId}`);
 ```
 
-`storageUri` is `file://` followed by the file's path in the knowledge base's working tree. The upload puts the bytes there, so a corpus that is already in the repository keeps its paths. A path with a file or folder name that begins with `.`, such as `.github/page.md` or `notes/.draft.md`, is refused: a resource's file can't be in a hidden place. The event an upload appends under `.xynolog/events/` is the record of the resource: commit it with the file.
+`storageUri` is `file://` followed by the file's path in the knowledge base's working tree. The upload puts the bytes there, so a corpus that is already in the repository keeps its paths. A path with a file or folder name that begins with `.`, such as `.github/page.md` or `notes/.draft.md`, is refused: a resource's file can't be in a hidden place. The event an upload appends under `.xynolog/events/` is the record of the resource, and the types step 1 declares are recorded in `.xynolog/vocabulary/`: commit both with the files.
 
 `format` decides what later skills can do with the resource. `mark.delegate` reads Markdown, plain text, HTML, JSON and PDF, and an image can be annotated by hand. [Media Types](../../../architecture/MEDIA-TYPES.md) has the whole table.
 

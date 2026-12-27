@@ -1,12 +1,12 @@
 # The services in a stack
 
-A Xynolog stack is eight of Xynolog's own container images and the infrastructure they need. This page is the one place their facts are stated: what each is, where it listens, what it reads, what it mounts and what it reaches. Other pages link here.
+A Xynolog stack is seven of Xynolog's own container images and the infrastructure they need. This page is the one place their facts are stated: what each is, where it listens, what it reads, what it mounts and what it reaches. Other pages link here.
 
 For how the containers connect, see [Container Topology](../CONTAINER-TOPOLOGY.md). For what the actors inside them do, see [Knowledge System](../../architecture/KNOWLEDGE-SYSTEM.md).
 
 ## Xynolog's own images
 
-All eight are published to `ghcr.io/xynolog/`, for `linux/amd64` and `linux/arm64`. See [Container Images](../administration/IMAGES.md) for tags and for verifying one.
+All seven are published to `ghcr.io/xynolog/`, for `linux/amd64` and `linux/arm64`. See [Container Images](../administration/IMAGES.md) for tags and for verifying one.
 
 | Service | Image | Port | Built from | What it does |
 |---|---|---|---|---|
@@ -17,7 +17,6 @@ All eight are published to `ghcr.io/xynolog/`, for `linux/amd64` and `linux/arm6
 | [worker](https://github.com/xynolog/images/blob/main/worker/README.md) | `xynolog-worker` | 24100 | Rust, `images/worker` | A worker: claims annotation and generation jobs and runs them against a model. A machine runs any number ([The workers](../administration/CONFIGURATION.md#the-workers)) |
 | [smelter](https://github.com/xynolog/images/blob/main/smelter/README.md) | `xynolog-smelter` | 24101 | Rust, `images/smelter` | Keeps the vector index in step with the record, and derives a PDF's anchored text |
 | [weaver](https://github.com/xynolog/images/blob/main/weaver/README.md) | `xynolog-weaver` | 24102 | Rust, `images/weaver` | Keeps the graph in step with the record |
-| [browser](https://github.com/xynolog/images/blob/main/browser/README.md) | `xynolog-browser` | 3000, or the port its document names ([The Browser](../administration/CONFIGURATION.md#the-browser)) | `images/browser` | Serves the Xynolog Browser's static files. The app itself runs in the user's web browser and connects to gateways from there |
 
 ## What each service needs
 
@@ -32,9 +31,8 @@ This is the contract a deployment satisfies, whoever does the deploying. The lau
 | worker | `/etc/xynolog/worker.json`, a [`WorkerConfig`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/worker/worker_config.ml) document | none | The gateway, for the bus and for bytes; inference | any number |
 | smelter | `/etc/xynolog/smelter.json`, a [`SmelterConfig`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/smelter/smelter_config.ml) document | Its document alone | The gateway's bus; vectors; embedding; the Archivist, for bytes, for a resource's annotations and to keep the anchored-text store | one |
 | weaver | `/etc/xynolog/weaver.json`, a [`WeaverConfig`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/weaver/weaver_config.ml) document | none | The gateway's bus; graph | one |
-| browser | none; `PORT` only | none | nothing | any number |
 
-Every service but the Browser has its own service account at the knowledge base's issuer, which it receives as `XYNOLOG_OIDC_CLIENT_ID` and `XYNOLOG_OIDC_CLIENT_SECRET`. A worker is the exception: each holds one key of its own, `XYNOLOG_OIDC_CLIENT_KEY`, and its document names its client at each knowledge base it serves. It signs in with that account, and the issuer's token is its bearer at the gateway, which names it by that account: the agent its work is attributed to.
+Every service has its own service account at the knowledge base's issuer, which it receives as `XYNOLOG_OIDC_CLIENT_ID` and `XYNOLOG_OIDC_CLIENT_SECRET`. A worker is the exception: each holds one key of its own, `XYNOLOG_OIDC_CLIENT_KEY`, and its document names its client at each knowledge base it serves. It signs in with that account, and the issuer's token is its bearer at the gateway, which names it by that account: the agent its work is attributed to.
 
 No service reads the knowledge base's TOML: each reads its document, which names every secret by the variable that holds it. [`tables/service_environment/variables.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/service_environment/variables.ml) lists every environment variable the gateway, the dispatcher and the Archivist read.
 
@@ -57,7 +55,7 @@ Each row is a role a stack needs, and the technology the launcher runs for it. A
 | `traces` | Jaeger | 16686 (UI), 14318 (OTLP) | The collector forwards traces to it |
 | `metrics` | Prometheus | 9090 | Scrapes the collector |
 
-The ports in both tables are where each container listens. The launcher publishes a knowledge base's at the same ports on its port block 0, 10 higher on block 1, and so on, and every document it stages names the published ones ([Ports](../LOCAL-XYNOLOG.md#ports)). The gateway is published at the port its document commits. The workers, the Browser, Ollama and the telemetry are shared, at their own ports (the worker `local` at 24100, and each other at one the launcher gives it, from 24106), and so is the Qdrant of the knowledge bases that name the shared vector store, at the port its document places it, 6330.
+The ports in both tables are where each container listens. The launcher publishes a knowledge base's at the same ports on its port block 0, 10 higher on block 1, and so on, and every document it stages names the published ones ([Ports](../LOCAL-XYNOLOG.md#ports)). The gateway is published at the port its document commits. The workers, Ollama and the telemetry are shared, at their own ports (the worker `local` at 24100, and each other at one the launcher gives it, from 24106), and so is the Qdrant of the knowledge bases that name the shared vector store, at the port its document places it, 6330.
 
 `embedding` never has a container of its own: an Ollama embedding is served by the Ollama that `inference` runs, and Voyage is a remote API. `xynolog start --no-observe` leaves out `traces` and `metrics`; the collector still runs.
 
@@ -73,7 +71,6 @@ None of these is fixed. Each role sits behind a driver interface, so a stack can
 4. `graph`, `vectors`, `inference`, `embedding`
 5. `archivist`, `librarian`, `dispatcher`
 6. `worker`, `smelter`, `weaver`
-7. `browser`
 
 `xynolog stop` takes it down in reverse. A scheduler need not reproduce the order exactly, because each service waits for what it depends on within a deadline: see [Retry and deadlines](../../architecture/RETRY-AND-DEADLINES.md).
 
@@ -98,9 +95,9 @@ These answer liveness: the process is up and serving. The gateway's `/api/health
 
 ## The launcher's names
 
-`--service <name>` on `xynolog start`, `stop`, `logs` and `status` takes a role name from the tables above: `gateway`, `dispatcher`, `archivist`, `librarian`, `worker`, `smelter`, `weaver`, `browser`, `identity`, `identity-store`, `messaging`, `graph`, `vectors`, `inference`, `embedding`, `collector`, `traces` or `metrics`. It takes exactly one, and `worker` is every worker; `--worker <name>` takes one of them. Omitting both means the whole stack. Each of these commands acts on the knowledge base whose clone you stand in, or the one `--root <path>` names: `xynolog logs --service gateway` follows that knowledge base's gateway.
+`--service <name>` on `xynolog start`, `stop`, `logs` and `status` takes a role name from the tables above: `gateway`, `dispatcher`, `archivist`, `librarian`, `worker`, `smelter`, `weaver`, `identity`, `identity-store`, `messaging`, `graph`, `vectors`, `inference`, `embedding`, `collector`, `traces` or `metrics`. It takes exactly one, and `worker` is every worker; `--worker <name>` takes one of them. Omitting both means the whole stack. Each of these commands acts on the knowledge base whose clone you stand in, or the one `--root <path>` names: `xynolog logs --service gateway` follows that knowledge base's gateway.
 
-Several knowledge bases run side by side on one machine, so each one's containers are named for it: `xynolog-<kb>-<product>`. `<product>` is `gateway`, `dispatcher`, `archivist`, `librarian`, `smelter`, `weaver`, `nats`, `neo4j` or `qdrant`. `<kb>` is the knowledge base's did:web domain, the `site.domain` in its [`.xynolog/config.yaml`](../administration/CONFIGURATION.md#xynologconfigyaml), with each run of characters outside `A-Z a-z 0-9 . _ -` replaced by one `-`. So `did:web:example.org:my-kb` runs its gateway as `xynolog-example.org-my-kb-gateway`. The shared services serve every knowledge base here and are named `xynolog-<name>`: `xynolog-worker-<name>` for each worker, such as `xynolog-worker-local`, `xynolog-browser`, `xynolog-keycloak`, `xynolog-postgres`, `xynolog-ollama`, `xynolog-otel-collector`, `xynolog-jaeger`, `xynolog-prometheus`, `xynolog-qdrant`.
+Several knowledge bases run side by side on one machine, so each one's containers are named for it: `xynolog-<kb>-<product>`. `<product>` is `gateway`, `dispatcher`, `archivist`, `librarian`, `smelter`, `weaver`, `nats`, `neo4j` or `qdrant`. `<kb>` is the knowledge base's did:web domain, the `site.domain` in its [`.xynolog/config.yaml`](../administration/CONFIGURATION.md#xynologconfigyaml), with each run of characters outside `A-Z a-z 0-9 . _ -` replaced by one `-`. So `did:web:example.org:my-kb` runs its gateway as `xynolog-example.org-my-kb-gateway`. The shared services serve every knowledge base here and are named `xynolog-<name>`: `xynolog-worker-<name>` for each worker, `xynolog-keycloak`, `xynolog-postgres`, `xynolog-ollama`, `xynolog-otel-collector`, `xynolog-jaeger`, `xynolog-prometheus`, `xynolog-qdrant`.
 
 `xynolog-qdrant` is the Qdrant of every knowledge base whose index names the shared vector store, as `xynolog init` writes; one whose index runs a Qdrant of its own runs it as `xynolog-<kb>-qdrant`.
 

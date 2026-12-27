@@ -157,13 +157,9 @@ declare global {
   const showSkeleton: (...args: unknown[]) => void;
   const showError: (...args: unknown[]) => void;
   const showLoadFailure: (...args: unknown[]) => void;
-  const showManualEntryOnly: (...args: unknown[]) => void;
-  const renderManagedKbs: (...args: unknown[]) => void;
   const retry: (...args: unknown[]) => void;
   const reauthenticate: (...args: unknown[]) => void;
   const celebrate: (...args: unknown[]) => void;
-  /** Bring-your-own IO for the textDiscovery snippet (node's fs.readFile shape). */
-  const readFile: (path: string, encoding: 'utf8') => Promise<string>;
   /** Test-framework stand-in for DEVELOPER-GUIDE testing snippets. */
   function expect(value: unknown): {
     toHaveLength(n: number): void;

@@ -4,12 +4,12 @@ Xynolog's packages live in several repositories: the SDKs, in nine languages, in
 
 ## The npm packages
 
-The npm packages are the client side: what a TypeScript application reaches a knowledge base with. They are organized in layers from low-level primitives up; the Browser (`images/browser`) sits on top. No service is built from them.
+The npm packages are the client side: what a TypeScript application reaches a knowledge base with. They are organized in layers from low-level primitives up, and an application sits on top. No service is built from them.
 
 ```mermaid
 graph BT
     %% Layer 4: Application
-    browser["images/browser<br/><i>Vite + React SPA</i>"]
+    app["an application"]
 
     %% Layer 3: What an application is built from
     react["@xynolog/react-ui<br/><i>React components & hooks</i>"]
@@ -24,9 +24,10 @@ graph BT
     core["@xynolog/core<br/><i>OpenAPI types, typed ids,<br/>bus protocol</i>"]
     obs["@xynolog/observability<br/><i>OTel helpers</i>"]
 
-    browser --> react
-    browser --> sdk
-    browser --> api
+    app --> react
+    app --> sdk
+    app --> api
+    app --> core
 
     react --> sdk
     react --> api
@@ -51,10 +52,10 @@ graph BT
     class api layer1
     class sdk layer2
     class react layer3
-    class browser layer4
+    class app layer4
 ```
 
-Each edge is an entry in that package's `package.json` `dependencies`.
+Each edge from a package is an entry in that package's `package.json` `dependencies`. The application's are the packages it can build on.
 
 ## The Rust crates
 
@@ -136,7 +137,6 @@ driver serves the wire, live, and worker conformance suites.
 | Image | Runs | From |
 |---|---|---|
 | `xynolog-worker` | `/usr/local/bin/xynolog-worker --config /etc/xynolog/worker.json`, a Rust binary | `images/worker` |
-| `xynolog-browser` | the built SPA | `images/browser` |
 | `xynolog-gateway` | a Rust binary | `images/gateway` |
 | `xynolog-archivist` | a Rust binary | `images/archivist` |
 | `xynolog-dispatcher` | a Rust binary | `images/dispatcher` |
@@ -148,7 +148,7 @@ driver serves the wire, live, and worker conformance suites.
 
 1. **One composition root per process.** Each service's entry point builds what that process needs and nothing else.
 
-2. **Strict API boundary.** `images/browser` holds no service's code. Its only `@xynolog/*` imports are `@xynolog/sdk`, `@xynolog/http-transport` and `@xynolog/react-ui` — every interaction with a knowledge base goes through the SDK over `HttpTransport`.
+2. **Strict API boundary.** An application holds no service's code: every interaction with a knowledge base goes through the SDK over `HttpTransport`.
 
 3. **Layered dependencies.** A package depends only on packages in lower layers. No circular dependencies.
 

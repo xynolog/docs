@@ -122,9 +122,6 @@ import { SearchModal, useXynolog } from '@xynolog/react-ui';
 
 ### Vite with React Router
 
-The Xynolog Browser's own wrapper is `GlobalSearchModal`
-(`images/browser/src/components/modals/GlobalSearchModal.tsx`).
-
 ```tsx
 import { SearchModal } from '@xynolog/react-ui';
 import { useNavigate } from 'react-router';

@@ -43,15 +43,15 @@ xynolog start
 xynolog useradd --email you@example.com
 ```
 
-`useradd` prompts for the password. Open **http://localhost:3000**: the Browser lists the knowledge bases the launcher runs, and signing in happens at the knowledge base's identity provider.
-
-To run a knowledge base that already exists, clone it and run `xynolog start` from inside it.
-
-For the launcher's own verbs (`xynolog browse`, `xynolog mark`, `xynolog yield --upload`), sign the launcher in once:
+`useradd` prompts for the password. Then sign the launcher in, once:
 
 ```bash
 xynolog login
 ```
+
+It prints an address and a code, and the person approves the sign-in there, at the knowledge base's identity provider. The launcher's verbs (`xynolog browse`, `xynolog mark`, `xynolog yield --upload`) and `xynolog mcp` use that sign-in.
+
+To run a knowledge base that already exists, clone it and run `xynolog start` from inside it.
 
 ## Common operations
 
@@ -74,15 +74,14 @@ Run each from the knowledge base's directory.
 
 | Address | What answers |
 |---|---|
-| http://localhost:3000 | The Browser, one for every knowledge base here |
 | http://localhost:4000 | The knowledge base's gateway, which scripts and SDKs connect to |
 
 | Path in the knowledge base | Contents |
 |---|---|
 | `.xynolog/config.yaml` | The knowledge base's name and its permanent `did:web` identity (committed) |
-| `.xynolog/events/` | The event log, which is the record of the knowledge base (committed) |
 | `.xynolog/stack/` | The stack's documents: its services and issuer, its indexes, its worker (committed) |
 | `.xynolog/stack/inference/<name>.yaml` | An Inference document: which provider and model serve each role (committed; `--config` selects one) |
+| Every other folder in `.xynolog/` | The event log, which is the record of the knowledge base (committed): [what each folder holds](../../../operator/PROJECT-LAYOUT.md#the-event-log) |
 
 Everything derived from the event log (the database, the graph, the vectors, the job queue) is kept outside the knowledge base, in a directory the launcher keeps for it. `xynolog status --verbose` lists those directories and their sizes. The secrets the launcher generates for a stack are kept there too, or in 1Password when `xynolog settings secret-store` names a vault.
 
@@ -92,6 +91,6 @@ Everything derived from the event log (the database, the graph, the vectors, the
 - **`xynolog status` is the first diagnostic.** It names the service that is unhealthy; `xynolog logs --service <name>` says why.
 - **Configuration is in the knowledge base**, in the documents under `.xynolog/stack/`. `xynolog start --list-configs` shows the Inference documents it has. Each service's own configuration is written from them and mounted into its container at `/etc/xynolog/<service>.json`; there is no such file on the host to edit.
 - **A change of configuration takes a restart**: `xynolog stop`, then `xynolog start`.
-- **The knowledge base is a git repository.** Its resources, `.xynolog/config.yaml`, `.xynolog/stack/` and `.xynolog/events/` are committed. Secrets never are: a document names the environment variable that holds one.
+- **The knowledge base is a git repository.** Its resources and everything in `.xynolog/` are committed. Secrets never are: a document names the environment variable that holds one.
 - **`xynolog` comes from Homebrew or the GitHub Release, never from npm.** If `which xynolog` resolves to an npm install, that copy is shadowing the launcher: uninstall it.
-- **Going further.** [Running knowledge bases on your computer](../../../operator/LOCAL-XYNOLOG.md) covers ports, the Browser and local-network access; [Configuration](../../../operator/administration/CONFIGURATION.md) covers the documents; [Troubleshooting](../../../operator/administration/TROUBLESHOOTING.md) covers what goes wrong.
+- **Going further.** [Running knowledge bases on your computer](../../../operator/LOCAL-XYNOLOG.md) covers ports and local-network access; [Configuration](../../../operator/administration/CONFIGURATION.md) covers the documents; [Troubleshooting](../../../operator/administration/TROUBLESHOOTING.md) covers what goes wrong.

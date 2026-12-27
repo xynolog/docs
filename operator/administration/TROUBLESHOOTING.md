@@ -26,7 +26,7 @@ Containers run without `--rm`, deliberately: a crashed container stays inspectab
 
 ## Reaching into a container
 
-The launcher has no `exec` verb. Use your container engine. A knowledge base's containers are named `xynolog-<kb>-<product>`, where `<kb>` is its did:web domain made safe for a name; the shared ones, such as the Browser, are `xynolog-<name>`, and a worker is `xynolog-worker-<name>` ([the launcher's names](../services/OVERVIEW.md#the-launchers-names)):
+The launcher has no `exec` verb. Use your container engine. A knowledge base's containers are named `xynolog-<kb>-<product>`, where `<kb>` is its did:web domain made safe for a name; the shared ones, such as Keycloak, are `xynolog-<name>`, and a worker is `xynolog-worker-<name>` ([the launcher's names](../services/OVERVIEW.md#the-launchers-names)):
 
 ```bash
 container exec -it xynolog-<kb>-gateway sh   # or docker exec / podman exec
@@ -42,7 +42,7 @@ container inspect xynolog-<kb>-gateway
 xynolog status
 ```
 
-Read which service is unhealthy before anything else. The Browser only serves static files, so a "Browser problem" is usually the gateway or the issuer seen through it.
+Read which service is unhealthy before anything else. What looks like a fault of the application you work in is usually the gateway's or the issuer's.
 
 If the gateway shows `exited`, read its logs — it starts no subprocesses of its own and has no database to reach, so the cause is in the server's own startup. Its `CMD` is the gateway binary and nothing else: no migration step, and nothing that can fail before the process begins.
 
@@ -77,9 +77,8 @@ A start proves every account and every sign-in client at the issuer before it st
 | Keycloak holds a service's client with another secret, or disabled | Delete the client in the admin console, and start again: the start creates it |
 | `xynolog-worker-<name>` holds a key this machine did not give it | Two machines that run one knowledge base each call its own worker `local`. If somebody else runs that worker, switch this machine's off here (`xynolog worker kb remove --worker <name>`) and add one with a name of its own ([Adding a worker](CONFIGURATION.md#adding-a-worker)). If it was this machine's, from before its key was made again, give the account the present key: `xynolog worker key --worker <name> > worker-key.json`, then `xynolog identity grant <name> --key worker-key.json` |
 | A token does not say what this start has just set | Something else at the realm changes it: look for a client scope that does |
-| The Browser's redirect or web origin is missing, or the implicit flow is on | `xynolog identity sync` |
-
-A realm that does not list the Browser's origin refuses the token exchange from it: sign-in fails as `error=Verification` *after* a redirect that worked, because the Browser completes its exchange from its own origin and the realm returns no `Access-Control-Allow-Origin`. Moving the Browser to another port in its document needs a `sync` too, because web origins carry the port ([The Browser](CONFIGURATION.md#the-browser)).
+| The realm allows the implicit flow | `xynolog identity sync` |
+| A warning, with which the start goes on: the realm will not redirect to a loopback address | `xynolog identity sync`. Until then no application can sign a person in. `xynolog login` can: it needs no redirect |
 
 `xynolog identity sync` needs the shared Keycloak running, and its bootstrap admin password (`$KC_BOOTSTRAP_ADMIN_PASSWORD`, else the one the launcher keeps for the machine). It reaches launcher-run realms only. For your own issuer the refusal names the clients to create, and what their tokens must say.
 
@@ -170,13 +169,13 @@ xynolog stop                    # Sweeps every installed runtime
 xynolog stop --runtime docker   # Only if you mean exactly that one
 ```
 
-The Browser's port is its document's (`spec.port`, [The Browser](CONFIGURATION.md#the-browser)), and `xynolog settings keycloak-port` moves Keycloak's.
+`xynolog settings keycloak-port` moves Keycloak's port.
 
 ### Graph or vectors unavailable
 
 Neither is optional at start: the Weaver and the Librarian each connect to the graph when they start, the Smelter and the Librarian each connect to the vector store, and a service that cannot connect exits. When one becomes unavailable under a running stack, writes and Browse's reads of the record continue, and what the lost store answers does not:
 
-- **Graph.** Graph queries fail: a search of resources by text, what refers to a resource, candidate search for a reference, and the graph neighborhood of a gathered context. The Weaver logs and counts each apply that fails, and catches up at its next start. See [the Librarian's two waits](https://github.com/xynolog/protocol/blob/main/contract/LIBRARIAN.md#the-two-waits).
+- **Graph.** Graph queries fail: a search of resources by text, what refers to a resource, candidate search for a reference, and the graph neighborhood of a gathered context. The Weaver logs and counts each apply that fails, and catches up at its next start. See [the Librarian's waits](https://github.com/xynolog/protocol/blob/main/contract/LIBRARIAN.md#the-waits).
 - **Vectors.** A search that matches nothing by text answers with nothing rather than with similar resources, Match ranks its candidates without semantic similarity, and a context gathered around an annotation comes without `semanticContext`; a context gathered around a resource fails. The Smelter logs each index write that fails, and reconciles the index against the catalog at its next start.
 
 ```bash
@@ -235,16 +234,33 @@ The usual causes of a 401, and what each looks like, are in [Authentication](AUT
 
 ### "Missing documents" after a restart
 
-Check the event log before concluding data was lost. `.xynolog/events/` in the KB's git repo is the system of record; the graph, the vector store, and the materialized views are all projections of it. Untracked event files are not disposable, and deleted ones are recoverable:
+Check the event log before concluding data was lost. It is under `.xynolog/` in the KB's git repo, and it is the system of record; the graph, the vector store, and the materialized views are all projections of it. Untracked event files are not disposable, and deleted ones are recoverable:
 
 ```bash
 cd /path/to/kb
-git status .xynolog/events
-git log --all -- .xynolog/events
-git restore --source=<commit> .xynolog/events/<file>
+git status .xynolog
+git log --all -- .xynolog
+git restore --source=<commit> .xynolog/<file>
 ```
 
 A projection that disagrees with the event log is a bug in the projection, not missing data. The archivist rebuilds the views from the log every time it starts.
+
+### The archivist refuses over events where no log is kept
+
+The archivist exits as it starts, and `xynolog logs --service archivist` says why:
+
+```
+[fatal] The knowledge base at /kb holds events where no log is kept, in .xynolog/events/__system__/events-000001.jsonl. Nothing was changed. Move that log to its place, or delete it, and start again.
+```
+
+It starts only when every event file under `.xynolog/` is in [a stream's folder](../PROJECT-LAYOUT.md#the-event-log). Events anywhere else would be in no view and no answer, and nothing would say so. What to do depends on the file it names:
+
+| The file is | What to do |
+|---|---|
+| In `.xynolog/events/__system__/` | Images 26.12.1 or older last ran this knowledge base. Follow [the steps for its record](MAINTENANCE.md#from-images-26121-or-older) from the first one. They save the vocabulary before they delete the folder |
+| In a stream's folder that was moved or renamed | Put the folder back. `git status .xynolog` shows where it was |
+| A copy of a stream | Move the copy out of `.xynolog/` |
+| In a folder that the layout does not list | Newer images have run this knowledge base. Name their release in the stack's documents ([Upgrading a stack](MAINTENANCE.md#upgrading-a-stack)) |
 
 ### An image-version mismatch on start
 

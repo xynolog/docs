@@ -43,15 +43,11 @@ not stay on a resource that is no longer open.
 `navigationMenu`, when given, renders in a dropdown under the header and receives a function that
 closes it.
 
-The Xynolog Browser's use is `images/browser/src/components/knowledge/KnowledgeNavigation.tsx`.
-
 ## SimpleNavigation
 
 Props: `SimpleNavigationProps`, with items of type `SimpleNavigationItem`. A title, a list of fixed
 items, and the same `Link`, `isCollapsed`, `icons` and dropdown (`dropdownContent`) as above. The
 collapse control emits `shell:sidebar-toggle`.
-
-The Xynolog Browser's use is `images/browser/src/components/moderation/ModerationNavigation.tsx`.
 
 ## NavigationMenu
 

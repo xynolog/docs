@@ -160,10 +160,9 @@ export function useTranslationManager(): TranslationManager {
 }
 ```
 
-The Xynolog Browser's manager, `useMergedTranslationManager`
-(`images/browser/src/hooks/useMergedTranslationManager.ts`), reads the active
-locale's bundle from i18next and interpolates it with `interpolateTranslation`,
-the function the built-in managers use.
+To interpolate as the built-in managers do, read the string from i18next's
+bundle for the active locale and pass it, with its parameters and that locale,
+to `interpolateTranslation`, which `@xynolog/react-ui` exports.
 
 ### 3. Example: Custom Implementation
 
@@ -330,8 +329,9 @@ A plural expression names a param and gives a branch per case:
 ## Language Switching
 
 Switching languages is the host's job. react-ui's `SettingsPanel` emits
-`settings:locale-changed` with the chosen locale; the host applies it — the
-Xynolog Browser re-routes to the same path under the new locale prefix:
+`settings:locale-changed` with the chosen locale, and the host applies it.
+A host whose routes begin with the locale goes to the same path under the new
+one:
 
 ```tsx
 import { useEventSubscription } from '@xynolog/react-ui';

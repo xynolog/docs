@@ -14,14 +14,14 @@ A stack the launcher runs has no scheduled chores. What needs attention:
 
 ## The event log is the thing to protect
 
-`.xynolog/events/` in the knowledge base's working tree, with the content beside it, is the system of record. The graph, the vector store and the views are derived from it, and none of them is worth backing up.
+The event log under `.xynolog/` in the knowledge base's working tree ([its folders](../PROJECT-LAYOUT.md#the-event-log)), with the content beside it, is the system of record. The graph, the vector store and the views are derived from it, and none of them is worth backing up.
 
 So most of maintenance is git discipline:
 
 ```bash
 cd /path/to/kb
-git status .xynolog/events        # uncommitted events are unprotected
-git add .xynolog/events && git commit -m "events"
+git status .xynolog               # uncommitted events are unprotected
+git add .xynolog && git commit -m "events"
 git push
 ```
 
@@ -31,11 +31,13 @@ To copy a whole knowledge base out, or bring one back, see [Backup](BACKUP.md). 
 
 ## Upgrading a stack
 
+**A knowledge base last run by images 26.12.1 or older** needs [some work on its record](#from-images-26121-or-older) before it starts on newer ones.
+
 There is no schema migration: the gateway holds no database, and Keycloak manages its own schema. Upgrading is naming newer images, then stopping and starting:
 
 1. **Upgrade the launcher**: `brew upgrade xynolog`.
 2. **Name the images release it goes with** in every document that names one of Xynolog's images. A document is written once, at the release of the launcher that wrote it, and a newer launcher leaves it as it is.
-   - **The workers' and the Browser's documents** are this machine's, and serve every knowledge base here: `spec.worker.image` in the file `xynolog settings worker --path` names ([The workers' document](CONFIGURATION.md#the-workers-document)), and `spec.image` in the one `xynolog settings browser --path` names ([The Browser](CONFIGURATION.md#the-browser)). Delete one you never changed, and `xynolog settings worker` or `xynolog settings browser` writes it again and shows it: the release it names is the one the launcher goes with. `xynolog worker add` changes the workers' document, so don't delete it once you have added a worker: its `spec.workers` is where they are.
+   - **The workers' document** is this machine's, and serves every knowledge base here: `spec.worker.image` in the file `xynolog settings worker --path` names ([The workers' document](CONFIGURATION.md#the-workers-document)). If you never changed it, delete it, and `xynolog settings worker` writes it again and shows it: the release it names is the one the launcher goes with. `xynolog worker add` changes it too, so don't delete it once you have added a worker: its `spec.workers` is where they are.
    - **The knowledge base's own**, in `.xynolog/stack/`: write the same release into each Xynolog `image`.
 3. **Stop and start**, in each knowledge base:
 
@@ -58,6 +60,58 @@ Three things a start may do on an upgrade:
 - **Bring the realm's accounts up to date.** When what a service's or a worker's account must carry has changed, the start changes it in the realm the launcher runs, and says so. It needs Keycloak's admin password for that, which the launcher keeps for the machine. A start that is refused there says why ([Troubleshooting](TROUBLESHOOTING.md#xynolog-start-refuses-at-the-identity-preflight)). At an issuer you run, the accounts are yours to change ([At the issuer](AUTHENTICATION.md#at-the-issuer)).
 
 Upgrade the workers with the launcher. The launcher makes a worker's account for the worker of its own release, and an older one may do no job. A worker on another machine that serves this knowledge base is upgraded before it, by whoever runs it: one older than the knowledge base may take no job from it. A start warns when the workers' document names an older release than the launcher's.
+
+### From images 26.12.1 or older
+
+Those images kept the entity types, the tag schemas, and what each person and agent is called in `.xynolog/events/__system__/`. Newer ones keep each in [a stream of its own](../PROJECT-LAYOUT.md#the-event-log), and the archivist refuses to start while the old folder is there. Nothing moves its lines for you: save the vocabulary, delete the folder, and add the vocabulary again. Do it once for each knowledge base, in one clone:
+
+1. **Stop the knowledge base, and commit its record as it is.** From then on, only git's history says who first added each type and schema, and when.
+
+   ```bash
+   cd /path/to/kb
+   xynolog stop
+   git add .xynolog && git commit -m "The record before the upgrade"
+   ```
+
+2. **Save the entity types and the tag schemas** outside the knowledge base, with [`jq`](https://jqlang.org/). A schema registered more than once is saved as it last was, and a line that is no JSON is passed over, as the archivist does.
+
+   ```bash
+   cat .xynolog/events/__system__/events-*.jsonl |
+     jq -rR 'fromjson? | select(.type == "frame:entity-type-added") | .payload.entityType' > ~/my-kb-entity-types.txt
+   cat .xynolog/events/__system__/events-*.jsonl |
+     jq -cR 'fromjson? | select(.type == "frame:tag-schema-added") | .payload.schema' |
+     jq -sc 'group_by(.id)[] | last' > ~/my-kb-tag-schemas.jsonl
+   ```
+
+   Look at both files before you go on. The first has an entity type on each line, and the second a tag schema. The second is empty only if none was ever registered.
+
+3. **Convert the lines that say what made something.** Newer images read them in another form. The script for it, and what to look at before you let it write, are in images' [`convert-instruments.sh`](https://github.com/xynolog/images/blob/main/archivist/tools/README.md#convert-instrumentssh). It builds its program from source, so it needs a clone of images and one of the SDK, each with its submodules. Check out the SDK at the commit that images' `upstream.lock.json` names, and set `SDK_REPO` to its path. Come back here where the README says to delete `__system__`.
+
+4. **Delete the folder,** look at `git diff`, and commit:
+
+   ```bash
+   rm -r .xynolog/events/__system__
+   git add .xynolog && git commit -m "The record as newer images read it"
+   ```
+
+5. **Clear the graph, and upgrade** as [above](#upgrading-a-stack). The graph still holds what the old lines said, and the weaver fills it again from the record. The gateway, the archivist, the weaver and the smelter all have to be of the newer release.
+
+   ```bash
+   xynolog clean --store graph
+   ```
+
+6. **Add the vocabulary again,** before anyone delegates a job: one that names a type or a schema the knowledge base does not have is refused. The start has added the default entity types, and adding one that is there changes nothing, so the whole list can go in:
+
+   ```bash
+   xynolog login
+   tr '\n' '\0' < ~/my-kb-entity-types.txt | xargs -0 -n1 xynolog frame --entity-type
+   ```
+
+   The launcher has no command that adds a tag schema. Run the script or the skill that registers yours, or write one: each line of `~/my-kb-tag-schemas.jsonl` is a schema as [`frame.addTagSchema`](../../builder/Usage.md#tag-schemas) takes it.
+
+7. **Commit `.xynolog` again, and push.** Every other clone pulls that before its next start, and starts on the newer images too: an older archivist would make the folder again.
+
+What a person or an agent is called comes back by itself, the next time they write.
 
 ## Secret rotation
 

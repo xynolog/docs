@@ -17,7 +17,6 @@ particularly `xynolog.job.queue.size` (worker fan-out trigger),
 
 | Service | Replicas | How, and why |
 |---|---|---|
-| browser | N | Serves the UI; no server-side state. |
 | gateway | N | Behind a load balancer, once the signal plane is broker-backed (`signal.type: nats`). No session affinity: reply ownership is shared across replicas, reconnect recovery answers from any of them, and replay reads the Archivist. Full requirements: [More than one gateway](./DEPLOYMENT.md#more-than-one-gateway). |
 | worker | N | Workers claim jobs from the dispatcher over the bus; a claim is granted once — atomic in the queue, held as stream leases on `jetstream` — so each job executes exactly once however many workers compete, and only a token carrying the worker role may claim. The worker is the one service built to run off-host: no mount, no broker credential, only network addresses — the gateway, for the bus and for bytes, and an inference provider — so a pool can live on a GPU box the rest of the stack never shares, and a worker that is not yours joins by having its client granted the worker role at the issuer ([Admitting a worker someone else runs](./AUTHENTICATION.md#admitting-a-worker-someone-else-runs)). Each process needs an account of its own: a worker that starts again fails the jobs its account still holds, so two processes on one account would end each other's. On one machine, add a worker for each process ([Adding a worker](./CONFIGURATION.md#adding-a-worker)); each may take the memory `workers.yaml` states. |
 | archivist | 1 | The single writer of the git-backed record, which is the system of record. This is a design invariant, not a capacity limit. |
@@ -26,7 +25,7 @@ particularly `xynolog.job.queue.size` (worker fan-out trigger),
 | librarian | 1 | A reader over the indices the projectors maintain; it owns no store. |
 | dispatcher | 1 | Owns the job queue and answers `job:*`. It subscribes to the bus as a fan-out client, so a second would also receive every `job:create` and create a second job record; the launcher runs one. |
 
-The split is deliberate: everything on the request path (browser, gateway, worker) replicates,
+The split is deliberate: everything on the request path (gateway, worker) replicates,
 while the record, its projections, and the job queue each have exactly one writer. Write throughput to the
 record scales vertically with the Archivist; read throughput scales with gateway replicas and
 the projections.
@@ -43,7 +42,7 @@ the projections.
   than it needs scale; a single server serves many gateway replicas.
 - **Ollama** — local inference and embeddings. Inference concurrency, not user count, is its
   load; the anthropic Inference document moves LLM inference to the API and leaves embeddings local.
-- **The KB working tree and `.xynolog/events/`** — the system of record, mounted by the
+- **The KB working tree, with the event log under `.xynolog/`** — the system of record, mounted by the
   Archivist alone. Growth here is repository growth; it survives every container replacement.
 
 ## Scaling signals
