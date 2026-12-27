@@ -155,7 +155,7 @@ A new progress code is words in both: the launcher's `progressText` ([`job.go`](
 A job of a verb that has none today is a new value of [`job_type.ml`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/components/schemas/job_type.ml), and more of the spec is told apart by that value. Protocol's compiler holds each of these to it:
 
 - [`JobCreateCommand`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/components/schemas/job_create_command.ml), the description a job is asked for with;
-- [`JobFilter`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/components/schemas/job_filter.ml), by which a claim names the verb's jobs;
+- [`JobFilter`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/components/schemas/job_filter.ml), by which a worker says that it takes the verb's jobs;
 - [`JobResult`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/components/schemas/job_result.ml), the results of every verb together, each closed, with no member that says which it is and no required member in common with another.
 
 The compiler holds the engines' job types to `JobType` too, so `ArchivistEngines` gains the verb under `jobs`. The dispatcher's admission says what resource the job is recorded under, and `budgets.ml` what its retry budget is.
