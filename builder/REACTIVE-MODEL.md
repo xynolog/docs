@@ -20,10 +20,10 @@ Every namespace method returns exactly one of these. Which one is the method's r
 |---|---|---|---|---|---|---|---|---|---|
 | `promise` | Asked once, answered once: the value, or a failure with a code. | `Promise<T>` | `async fn … -> Result<T, XynologError>` | `async def … -> T`, raising a `XynologError` | a method given a `context.Context`, returning `(T, error)` | `suspend fun … : T`, throwing a `XynologError`; for Java, its twin returning a `CompletableFuture<T>` | `Task<T>` or `Task` | `async throws -> T`, throwing an error with a code, such as `BusRequestError` | `IO value`, throwing an exception with a code, such as `BusRequestError` |
 | `stream` | A long-running operation: what it reports as it goes, then its final value. | `StreamObservable<T>` | `Running<T>` | `Running[T]` | `*Running[T]` | `Running<T>` | `Running<T>` | `Running<T>` | `Running report result` |
-| `delegation` | A job another party does: the job's events as it goes, the queue's naming of it the first of them and its completion the last. The completion is its verb's. | `DelegationObservable<C>` | `Delegation<C>` | `Delegation[C]` | `*Delegation[C]` | `Delegation<C>` | `Delegation<C>` | `Delegation<C>` | `Running (JobEvent completion) completion` |
+| `delegation` | A job somebody else does: the job as it stands at each change, first as the queue took it, and last as done. Awaited, it gives the last. One that failed or was cancelled ends it with an error. | `DelegationObservable` | `Delegation` | `Delegation` | `*Delegation` | `Delegation<C>` | `Delegation<C>` | `Delegation<C>` | `Running (JobEvent completion) completion` |
 | `upload` | An upload in flight: its progress, then what the upload is answered with: the id of the resource created, or the file added to one. | `UploadObservable<T>` | `Upload<T>` | `Upload[T]` | `*Upload[T]` | `Upload<T>` | `Upload<T>` | `Upload<T>` | `Running UploadProgress answer` |
 | `cache` | A live query. Building it touches nothing; its one-shot read asks the service now. | `CacheObservable<T>` | `Cached<T>` | `Cached[T]` | `*Cached[T]` | `Cached<T>` | `Cached<T>` | `Cached<T>` | `Query value` |
-| `claims` | A worker's claims: each job it comes to hold, one at a time, from the first claim on. A held job starts, reports and settles itself. | `ClaimsObservable` | `Claims` | `Claims` | `*Claims` | `Claims` | `Claims` | `Claims` | `Claims` |
+| `claims` | A worker's claims: each job it comes to hold, one at a time, from the first claim on. A held job reports and ends itself. | `ClaimsObservable` | `Claims` | `Claims` | `*Claims` | `Claims` | `Claims` | `Claims` | `Claims` |
 | `signal` | Fire-and-forget. Nothing is returned and nothing is awaited. | a method returning `void` | a plain `fn` | a plain `def` returning `None` | a method with no result | a plain `fun` returning `Unit` | a method returning `void` | a plain `func` returning nothing, which may `throw` | an `STM ()` action; `resourceViewed` is `IO ()` |
 | `count` | A drive at the other participants: how many the gateway reached, or no count when it kept none. | `Promise<number \| undefined>` | `async fn … -> Result<Option<u64>, XynologError>` | `async def … -> int \| None` | `(subscribers int, counted bool, err error)` | `suspend fun … : Long?` | `Task<int?>` | `async throws -> Int?` | `IO (Maybe Integer)` |
 | `events` | The events of one channel of the client's own bus, from now on, each told its reader in its place when its payload is not the channel's. | a property named `<method>$`, an `Observable` of each event's payload or, in its place, a `Refused` holding its `FrameRefusal` | `Typed<C, BusFrames>`, each `Result<Delivered<C>, StreamError>` | `Typed[P]`, each a `Heard[P]`: `Delivered[P] \| FrameRefusal` | `iter.Seq2[Delivered[P], error]`, given a context | `Typed<P>`, a `Flow` of `Heard<P>`: `Delivered<P>` or `FrameRefusal` | `IAsyncEnumerable<Heard<P>>`, each a `Heard<P>.Delivered` or a `Heard<P>.Refused` holding its `FrameRefusal` | `Typed<P>`, an `AsyncSequence` of `Heard<P>`: `.delivered(Delivered<P>)` or `.refused(FrameRefusal)` | a scoped `Stream` of `Heard p`: `Heard (Delivered p)` or `Refused FrameRefusal` |
@@ -31,7 +31,7 @@ Every namespace method returns exactly one of these. Which one is the method's r
 Three rules hold in every SDK:
 
 1. **A live query is never read by accident.** Building one touches nothing. Watching it gives its state: pending, ready or failed. A one-shot read is asked for by name, with `.fresh()`, so a cache read never silently becomes a round trip.
-2. **A long-running operation runs once.** Awaiting it gives the final value, reading it gives each report, and `.run()` gives both from one run. A delegated job is held to the same rule: awaiting it gives its completion, and reading it gives each of its events. The completion is typed by the verb that delegated the job, so a `mark` job's result is its counts or a decline, and a `yield` job's is the resource it made or a decline. Rust enforces this, since the operation is consumed by value. Python, Go, Kotlin, C#, Swift and Haskell refuse a second consumer when it runs, and have no `.run()`: reading gives each report and then the final value. TypeScript does not enforce it: awaiting and subscribing to the same instance starts it twice.
+2. **A long-running operation runs once.** Awaiting it gives the final value, reading it gives each report, and `.run()` gives both from one run. A delegated job is held to the same rule: awaiting it gives the job once it is complete, and reading it gives the job each time it changes. The complete job says what the knowledge base has recorded for it (`made`), and what whoever did it says of it (`result`). Rust enforces this, since the operation is consumed by value. Python, Go, Kotlin, C#, Swift and Haskell refuse a second consumer when it runs, and have no `.run()`: reading gives each report and then the final value. TypeScript does not enforce it: awaiting and subscribing to the same instance starts it twice.
 3. **A signal is not a request, and a drive is not a signal.** A signal returns nothing. A drive says how many participants it reached, which is information and not an acknowledgement.
 
 ## In TypeScript
@@ -47,7 +47,7 @@ The result: a script that just wants to read a resource never imports anything f
 Everything reactive in the SDK is an RxJS Observable:
 
 - **Live queries** (`browse.resource`, `browse.resources`, `browse.annotations`, `match.resources`, `gather.referencedBy`, etc.) — values that re-emit when bus events fire (including events from other participants).
-- **Bounded streams** (`mark.delegate`, `gather.annotation`, `match.search`, `yield.delegate`, `yield.resource`, `yield.representation`) — progress events plus a final result.
+- **Bounded streams** (`mark.delegate`, `gather.annotation`, `match.search`, `yield.delegate`, `yield.resource`, `yield.representation`) — what happens on the way, then a final result.
 - **Collaboration signals on the bus** — `mark.request`, `beckon.hover`, `bind.initiate`, `browse.click`, etc. emit; participants observe via `client.bus.on(channel)`. Fire-and-forget at the call site, fan-out across participants on the bus.
 - **Lifecycle state** (`client.transport.state$`, `client.transport.errors$`, `session.token$`, `session.user$`, `session.errors$`) — synchronous-snapshot `BehaviorSubject`s and the transport's error stream.
 - **Bus subscriptions** (`client.bus.on(channel)`) — raw fan-out of typed events; the channel-by-name escape hatch when no namespace method covers the case.
@@ -100,7 +100,7 @@ The subclass name documents which semantics apply. `.subscribe(...)` works on bo
 
 A third subclass — `UploadObservable<T>` — is what `yield.resource` and `yield.representation` return. Subscribers see the full upload-progress lifecycle (`started` → optional `progress` → `finished`); awaiting resolves to `T`, what the upload was answered with, which no event carries: `{ resourceId }` from `yield.resource`, and `{ representation }`, the file as the resource holds it, from `yield.representation`.
 
-A fourth — `DelegationObservable<C>` — is what `mark.delegate` and `yield.delegate` return. `C` is the completion of the job's verb: `MarkJobCompleteCommand` from `mark.delegate`, `YieldJobCompleteCommand` from `yield.delegate`. Subscribers see the job's events (`JobEvent<C>`): `created` first, the queue's answer to the job's creation, whose `jobId` is what `job.cancel` takes; `progress` while the worker runs; `failed` for a failure the queue will try again; `refused` for a frame of a job's progress, completion or failure that was refused, which names no job and is no word of it; and `complete` last. Awaiting resolves to the completion itself, the `job:complete` the job ended with, so `(await ...).result` is read without narrowing an event. That result is its verb's: a `mark` job's counts or a decline, the resource a `yield` job made or a decline. A completion that is another verb's errors the stream.
+A fourth — `DelegationObservable` — is what `mark.delegate`, `yield.delegate` and `yield.delegateAnchoredText` return. Subscribers are given the job itself, a `Job`, each time it changes. The first is the queue's answer to the job's creation, whose `metadata.id` is what `job.cancel` takes. After that the job's `status` says how it stands: `pending` while it waits, and again when a try failed and another is to be made, with how that try ended in `lastAttempt`; `running` while somebody has it, with who that is (`holder`) and how far they are (`progress`); then `complete`, `failed` or `cancelled`. Awaiting resolves to the job once it is complete, a `JobComplete`. Its `made` is what the knowledge base has recorded for the job: how many annotations, the resource, or the anchored text. Its `result` is what whoever did the job says of it. A job that failed or was cancelled is given as it ended, and then errors the stream, as `JobFailedError` or `JobCancelledError`.
 
 ### Return-shape discipline
 
@@ -108,8 +108,8 @@ Namespace methods return one of exactly seven shapes:
 
 - **`Promise<T>`** — atomic gateway ops (CRUD, auth, admin reads).
 - **`StreamObservable<T>`** (or **`UploadObservable<T>`** for an upload: `yield.resource` and `yield.representation`) — long-running operations with progress events plus a final value.
-- **`DelegationObservable<C>`** — a job another party does: its events, then its completion, which is its verb's.
-- **`ClaimsObservable`** — a worker's claims, from `job.claim`: each job the worker comes to hold, one at a time. It is read once, and a job it hands out says its own lifecycle and settles once.
+- **`DelegationObservable`** — a job somebody else does: the job each time it changes, the last of them complete.
+- **`ClaimsObservable`** — a worker's claims, from `job.claim`: each job the worker comes to hold, one at a time. It is read once, and a job it hands out says how it goes and ends once.
 - **`CacheObservable<T>`** — live queries with stale-while-revalidate semantics.
 - **`void`** — LOCAL collaboration signals; observation happens on the bus.
 - **`Promise<number | undefined>`** — wire drives at other participants (`beckon.attention` /
@@ -126,13 +126,13 @@ The discipline is enforceable. A namespace method's return type must be one of:
 
 - `Promise<T>`
 - `StreamObservable<T>` (or `UploadObservable<T>` / future bounded-stream subclasses)
-- `DelegationObservable<C>`
+- `DelegationObservable`
 - `ClaimsObservable`
 - `CacheObservable<T>`
 - `void`
 - `Promise<number | undefined>` (wire drives only)
 
-Plain `Observable<T>` does not appear on the public verb-namespace surface. (It still appears on lifecycle / escape-hatch surfaces — `client.transport.state$`, `client.transport.errors$`, `client.bus.on(channel)` — see "Plain Observables" below.) The rule is enforced: every namespace method is a row of [`protocol/definitions/tables/client/surface.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/client/surface.ml) with the shape of what it returns, `client-surface.test.ts` fails a method whose returned shape is not its row's, and every SDK is held to the same table. The table names two more shapes than this list, because it covers every namespace: `job`'s five lifecycle streams are `events`, and an upload's `UploadObservable<T>` is its own row.
+Plain `Observable<T>` does not appear on the public verb-namespace surface. (It still appears on lifecycle / escape-hatch surfaces — `client.transport.state$`, `client.transport.errors$`, `client.bus.on(channel)` — see "Plain Observables" below.) The rule is enforced: every namespace method is a row of [`protocol/definitions/tables/client/surface.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/client/surface.ml) with the shape of what it returns, `client-surface.test.ts` fails a method whose returned shape is not its row's, and every SDK is held to the same table. The table names two more shapes than this list, because it covers every namespace: `job.announce$`, how each job of the queue stands as it changes, is `events`, and an upload's `UploadObservable<T>` is its own row.
 
 ### What this looks like at the call site
 
@@ -161,10 +161,10 @@ xynolog.browse.resource(rId).subscribe((st) => {
   else render(st.value);
 });
 
-// 3. Want progress events from a delegated job? subscribe.
-xynolog.mark.delegate(rId, { motivation: 'linking', entityTypes }).subscribe((event) => {
-  if (event.kind === 'progress') updateProgress(event);
-  else if (event.kind === 'complete') celebrate();
+// 3. Want to watch a delegated job? subscribe.
+xynolog.mark.delegate(rId, { motivation: 'linking', entityTypes }).subscribe((job) => {
+  if (job.status === 'running') updateProgress(job.progress);
+  else if (job.status === 'complete') celebrate();
 });
 
 // 4. Want to compose with operators? pipe (unwrap states with the shipped helpers).
@@ -182,14 +182,14 @@ Four idiomatic shapes. The script-author who's never heard of RxJS uses the firs
 
 #### One consumption per instance — or use `.run()`
 
-`StreamObservable`, `DelegationObservable` and `UploadObservable` are **cold**: every `await` *and* every `.subscribe(...)` re-runs the producer. For a delegation or an upload that means doing **both** on the same instance creates the job, or sends the bytes, **twice**. Pick one per instance — `await` for just the result, `.subscribe(...)` for just progress.
+`StreamObservable`, `DelegationObservable` and `UploadObservable` are **cold**: every `await` *and* every `.subscribe(...)` re-runs the producer. For a delegation or an upload that means doing **both** on the same instance asks for the job, or sends the bytes, **twice**. Pick one per instance — `await` for just the result, `.subscribe(...)` for just progress.
 
 When you want **both** progress *and* the terminal result from a single execution, use **`.run(onNext)`**: it subscribes once, delivers every emission to `onNext`, and resolves the terminal value.
 
 ```ts
-const done = await xynolog.mark.delegate(rId, { motivation: 'linking', entityTypes }).run((event) => {
-  if (event.kind === 'progress') updateProgress(event);   // every progress emission
-});                                                        // resolves the job's completion
+const done = await xynolog.mark.delegate(rId, { motivation: 'linking', entityTypes }).run((job) => {
+  if (job.status === 'running') updateProgress(job.progress);   // the job, each time it changes
+});                                                             // resolves the job once it is complete
 ```
 
 (`CacheObservable` is exempt — `.fresh()` is a fresh fetch, not a re-subscription, so `.fresh()` + `.subscribe(...)` on a live query is fine.)
@@ -203,10 +203,11 @@ The authority for this list is Protocol's client surface, written in [`protocol/
 - `gather.annotation`
 - `match.search`
 
-**`DelegationObservable<C>`** (a delegated job; `then` resolves to the job's completion, a `C`):
+**`DelegationObservable`** (a delegated job; `then` resolves to the job once it is complete, a `JobComplete`):
 
-- `mark.delegate`, with `MarkJobCompleteCommand`
-- `yield.delegate`, with `YieldJobCompleteCommand`
+- `mark.delegate`
+- `yield.delegate`
+- `yield.delegateAnchoredText`
 
 **`UploadObservable<T>`** (special-case bounded stream for binary upload; `then` resolves to the upload's answer, a `T`):
 
@@ -369,9 +370,9 @@ The integrator writing a simple script doesn't know `@xynolog/sdk` uses RxJS unt
 The Rust client has the same nine shapes, with no reactive library under them.
 
 - **A long-running operation** is a `Running<T>`: `.await` it for the final value, `.next()` for each report, `.run(f)` for both. It is consumed by value, so it cannot be started twice.
-- **A delegated job** is a `Delegation<C>`: `.await` it for the job's completion, `.next()` for each of the job's events, the completion last. `C` is the completion of the job's verb: `MarkJobCompleteCommand` from `mark.delegate`, `YieldJobCompleteCommand` from `yield_.delegate`.
+- **A delegated job** is a `Delegation`: `.await` it for the job once it is complete, a `JobComplete`, or `.next()` for the job at each change, a `Job`, the complete one last. A job that failed or was cancelled is given, and then a `DelegationFailure`.
 - **A live query** is a `Cached<T>`: `.watch()` for its state as it changes, `.fresh().await?` for one read. It is not awaited itself.
-- **A worker's claims** are a `Claims`: `.next().await` for the next job the worker holds, or the next claim it was refused. A held job is settled by value, so it cannot be settled twice, and one dropped unsettled fails its job.
+- **A worker's claims** are a `Claims`: `.next().await` for the next job the worker holds, or the next claim it was refused. A held job is ended by value, by `complete`, `fail` or `release`, so it cannot be ended twice, and one dropped with no end said fails its job. `stop()` gives back a job still held.
 - **State** that TypeScript reads from a `BehaviorSubject` comes through a `tokio::sync::watch` receiver: the value now, and each value after it.
 - **Events** come as a `Stream`. A reader that falls behind is told how far (`Lagged`) and reads on.
 - **Composition** uses `futures::StreamExt` or `tokio-stream`. The crate brings no operator library.
@@ -383,9 +384,9 @@ The Rust README has [the table that maps each TypeScript shape to its Rust form]
 The Python client has the same nine shapes, on asyncio, with no reactive library under them.
 
 - **A long-running operation** is a `Running[T]`: `await` it for the final value, or read it with `async for` for each report and then the final value. It is consumed once.
-- **A delegated job** is a `Delegation[C]`: `await` it for the job's completion, or read it with `async for` for each of the job's events, the completion last. `C` is the completion of the job's verb: `MarkJobCompleteCommand` from `mark.delegate`, `YieldJobCompleteCommand` from `yield_.delegate`.
+- **A delegated job** is a `Delegation`: `await` it for the job once it is complete, or read it with `async for` for the job at each change, the complete one last. It is consumed once.
 - **A live query** is a `Cached[T]`: held with `async with`, it gives its state as it changes, and holds its resource's scope meanwhile; `await query.fresh()` is one read. It is not awaited itself. A state is `Pending`, `Ready` or `Failed`, and a `match` that leaves one out does not type-check.
-- **A worker's claims** are a `Claims`: read with `async for`, it gives each job the worker comes to hold, or a claim it was refused. A held job settles once; held with `async with` and left unsettled, it fails its job, as the claims do for the job they hold when they are closed.
+- **A worker's claims** are a `Claims`: read with `async for`, it gives each job the worker comes to hold, or a claim it was refused. A held job ends once, by `complete`, `fail` or `release`; held with `async with` and given no end there, it fails its job. Closing the claims gives back a job still held.
 - **State** that TypeScript reads from a `BehaviorSubject` is a `Watched[T]`: `.value` now, and `async for` each value after it. A reader that falls behind is given the latest.
 - **Events** are an async iterator with a queue per reader, so a reader that falls behind loses nothing.
 - **Composition** is the language's own: `async for`, `asyncio.TaskGroup`, `asyncio.timeout`. The package brings no operator library.
@@ -397,9 +398,9 @@ The Python README shows [each shape at the call site](https://github.com/xynolog
 The Go client has the same nine shapes, with no reactive library under them. What is read over time is an iterator ranged over with `for`, and a context stops the reading.
 
 - **A long-running operation** is a `*Running[T]`: `Wait(ctx)` for the final value, or range over `Events(ctx)` for each report and then the final value. It is consumed once: a second consumer is given an error.
-- **A delegated job** is a `*Delegation[C]`: `Wait(ctx)` for the job's completion, or range over `Events(ctx)` for each of the job's events (`JobCreated`, `JobProgressed`, `JobAttemptFailed`, `JobRefused`, `JobCompleted[C]`), read with a type switch, the completion last. A `JobRefused` is a frame of a job's progress, completion or failure that was refused: it names no job and is no word of it. `C` is the completion of the job's verb: `api.MarkJobCompleteCommand` from `Mark.Delegate`, `api.YieldJobCompleteCommand` from `Yield.Delegate`.
+- **A delegated job** is a `*Delegation`: `Wait(ctx)` for the job once it is complete, an `api.JobComplete`, or range over `Events(ctx)` for the job at each change, an `api.Job`, the complete one last. Its `Member()` is an `api.JobPending`, `api.JobRunning`, `api.JobComplete`, `api.JobFailed` or `api.JobCancelled`, read with a type switch. A job that failed or was cancelled is given, and then the error.
 - **A live query** is a `*Cached[T]`: range over `States(ctx)` for its state as it changes, which holds its resource's scope meanwhile; `Fresh(ctx)` is one read. It is not read by building it. A state is `Pending`, `Ready[T]` or `Failed`, read with a type switch.
-- **A worker's claims** are a `*Claims`: range over `All()` for each job the worker comes to hold, or a claim it was refused, given as the error. A held job settles once, by `Complete`, `Fail` or `Cancel`. `Close` stops claiming, and fails a job still held.
+- **A worker's claims** are a `*Claims`: range over `All()` for each job the worker comes to hold, or a claim it was refused, given as the error. A held job ends once, by `Complete`, `Fail` or `Release`. `Close` stops claiming, and gives back a job still held.
 - **State** that TypeScript reads from a `BehaviorSubject` is a `xynolog.Watched[T]`: `Value()` now, and `Changes(ctx)` each value after it. A reader that falls behind is given the latest.
 - **Events** are iterators with a queue per reader, so a reader that falls behind loses nothing. Each reader takes a context, and ends when it is done.
 - **Composition** is the language's own: `for` over an iterator, goroutines, and `context` for deadlines and cancelling. The module brings no operator library.
@@ -411,9 +412,9 @@ The Go README shows [each shape at the call site](https://github.com/xynolog/sdk
 The Kotlin client has the same nine shapes, on coroutines, with no reactive library under them but `kotlinx.coroutines`' `Flow`. A Java program calls the same client: each suspending member has a twin that returns a `CompletableFuture`, and each `Flow` reads as a `java.util.concurrent.Flow.Publisher` through `asPublisher()`.
 
 - **A long-running operation** is a `Running<T>`, a `Flow`: `await()` it for the final value, or collect it for each report and then the final value. It is consumed once: a second consumer is refused.
-- **A delegated job** is a `Delegation<C>`: `await()` it for the job's completion, or collect it for each of the job's events (`JobCreated`, `JobProgressed`, `JobAttemptFailed`, `JobRefused`, `JobCompleted<C>`), read with `when`, the completion last. A `JobRefused` is a frame of a job's progress, completion or failure that was refused: it names no job and is no word of it. `C` is the completion of the job's verb: `MarkJobCompleteCommand` from `mark.delegate`, `YieldJobCompleteCommand` from `yield.delegate`.
+- **A delegated job** is a `Delegation`: `await()` it for the job once it is complete, a `JobComplete`, or collect it for the job at each change, a `Job`, the complete one last. A `Job` is a `JobPending`, `JobRunning`, `JobComplete`, `JobFailed` or `JobCancelled`, read with `when`. A job that failed or was cancelled is given, and then thrown as a `JobError`.
 - **A live query** is a `Cached<T>`, a `Flow` of its states: collected, it gives its state as it changes, and holds its resource's scope meanwhile; `fresh()` is one read. It is not read by building it. A state is `Pending`, `Ready` or `Failed`, and a `when` that leaves one out does not compile.
-- **A worker's claims** are a `Claims`: `next()` gives the next job the worker comes to hold, and `refused()` each claim it was refused. A held job settles once, by `complete`, `fail` or `cancel`; closing one nobody settled fails it, and `stop()` ends the claiming and fails a job still held.
+- **A worker's claims** are a `Claims`: `next()` gives the next job the worker comes to hold, and `refused()` each claim it was refused. A held job ends once, by `complete`, `fail` or `release`; closing one with no end said fails it. `stop()` ends the claiming, and gives back a job still held.
 - **State** that TypeScript reads from a `BehaviorSubject` is a `Watched<T>`, a `Flow`: `value` now, and collected, that value and then each change. A reader that falls behind is given the latest.
 - **Events** are a `Flow` with a queue per reader, so a reader that falls behind loses nothing. Closing one stops its listening.
 - **Composition** is `kotlinx.coroutines`': `Flow`'s operators, structured concurrency, and `withTimeout` for deadlines. The SDK brings no operator library of its own.
@@ -422,19 +423,21 @@ The Kotlin README shows [a delegation followed in both languages](https://github
 
 ## In C#
 
-Await a `Running<T>` or a `Delegation<C>` for its completion, or enumerate
-it once with `await foreach`. Delegation events use `JobEvent<C>`, whose
-cases carry the job ID, progress, retryable failure, and typed completion,
-and, for a lifecycle frame the follower's reading refused, `Refused`, naming
-its channel, member and reason: it names no job and is no word of the job.
+Await a `Running<T>` for its final value or a `Delegation` for the job once it
+is complete, a `JobComplete`, or enumerate either once with `await foreach`.
+Enumerated, a `Delegation` gives the job at each change, a `Job`, the complete
+one last; its cases are the job's states, for a switch expression. A job that
+failed or was cancelled is given, and then thrown as a `JobError`.
 `Upload<T>` starts immediately. It can report progress to one enumerator
 and still be awaited for its answer: the created resource, or the file added to one.
 
 Enumerating a scoped `Cached<T>` query holds the resource scope until the
 enumerator ends. Use `FreshAsync` for a one-shot read. The closed
 `CacheState<T>` record makes a switch expression over all three states
-exhaustive. For a worker, await `Claims.NextAsync` for the next job and await
-`StopAsync` before disposing the client.
+exhaustive. For a worker, await `Claims.NextAsync` for the next job. A held job
+ends once, by `CompleteAsync`, `FailAsync` or `ReleaseAsync`; disposing one with
+no end said fails it. Await `StopAsync`, which gives back a job still held,
+before disposing the client.
 
 The [.NET SDK README](https://github.com/xynolog/sdk/blob/main/csharp/sdk/README.md) has runnable
 examples of following a delegation, running a worker, and watching a live

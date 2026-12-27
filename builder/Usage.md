@@ -18,7 +18,7 @@
   - [Beckon — Attention Coordination](#beckon)
 - [Auth — Authentication](#auth)
 - [System — health and status](#system)
-- [Job — Worker Lifecycle](#job)
+- [Job — Asking, Taking and Ending](#job)
 - [Bus Connection](#bus-connection)
 - [Debugging the bus](#debugging-the-bus)
 - [Error Handling](#error-handling)
@@ -36,7 +36,7 @@ Three framings hold the SDK's surface together. Skim them once and the per-names
 |---|---|---|
 | `Promise<T>` | past-tense or short noun (`mark.annotation`, `auth.me`) | atomic gateway ops — one round-trip, one value |
 | `StreamObservable<T>` | plain verb (`gather.annotation`, `match.search`) | long-running progress streams — `await` for the final value, `.subscribe(...)` for every emit |
-| `DelegationObservable<C>` | `delegate` (`mark.delegate`, `yield.delegate`) | a job another party does — `await` for the job's completion, which is its verb's, `.subscribe(...)` for each of its events |
+| `DelegationObservable` | `delegate` (`mark.delegate`, `yield.delegate`) | a job somebody else does — `await` for the job once it is complete, `.subscribe(...)` for the job each time it changes |
 | `CacheObservable<T>` | plain noun (`browse.resource`, `browse.annotations`) | live queries — `.subscribe(...)` for `CacheState` emissions (`pending`/`ready`/`failed`, kept live), `.fresh()` for an explicit one-shot fetch |
 | `void` | imperative verb (`beckon.hover`, `mark.request`) | local signals — fire-and-forget onto the client's own bus, coordinating one viewer's interface |
 | `Promise<number \| undefined>` | imperative verb aimed at other participants (`beckon.openResource`, `beckon.sparkleAll`) | wire drives — beckon every other participant's viewer; resolves with the `/bus/emit` subscriber count, or `undefined` when the gateway cannot count, so a driver can tell an empty room from a full one |
@@ -219,22 +219,23 @@ const { representation } = await xynolog.yield.representation(sketchId, {
 });
 console.log(representation.storageUri, representation.checksum);
 
-// AI generation from a gathered context —
-// DelegationObservable<YieldJobCompleteCommand>: subscribe for the job's events,
-// await for its completion. The params are one `yield` job's: `title`,
-// `storageUri` and `context` are required. A `failed` event is a setback
-// the queue will try again, on a stream that stays open; a failure that is
-// final rejects, as `job.failed`. The optional
+// AI generation from a gathered context — DelegationObservable: subscribe for
+// the job each time it changes, await for the job once it is complete. The
+// params are one `yield` job's: `yields`, `title`, `storageUri` and `context`
+// are required. A try that failed and is made again gives the job as `pending`,
+// with how it ended in `lastAttempt`, on a stream that stays open; a failure
+// that is final rejects, as `job.failed`. The optional
 // `entityTypes` are stamped on the synthesized resource (so
 // `browse.resources({ entityType: 'Character' })` finds it) and also
 // fed into the LLM prompt as a topical bias.
 xynolog.yield.delegate({
+  yields: 'resource',
   title: 'Generated Summary',
   storageUri: 'file://generated/summary.md',
   context: gatheredContext,
   entityTypes: ['Character', 'Hero'],
 }).subscribe({
-  next: (event) => console.log(event.kind, event),
+  next: (job) => console.log(job.status, job),
   complete: () => console.log('Resource generated'),
 });
 
@@ -268,6 +269,7 @@ xynolog.yield.delegate({
 // works alongside it.
 // The Q&A recipe: ask the question via `title`, then
 xynolog.yield.delegate({
+  yields: 'resource',
   title: 'What does the appendix say about retry budgets?',
   storageUri: 'file://generated/answer.md',
   context: resourceContext,
@@ -277,26 +279,29 @@ xynolog.yield.delegate({
   prompt: 'Be terse.',
   outputMediaType: 'text/markdown',
 }).subscribe({
-  next: (event) => console.log(event.kind, event),
+  next: (job) => console.log(job.status, job),
   complete: () => console.log('Resource generated'),
 });
 
-// The OUTCOME. Awaiting gives the job's completion, the `job:complete` it
-// ended with. Its `result` is a yield job's: the resource it made, or a
-// decline. The two share no member, so one check narrows it without a cast.
+// The OUTCOME. Awaiting gives the job once it is complete. `made` is what the
+// knowledge base has recorded for it: the resource, or nothing where the job
+// was declined. `result` is what whoever did the job says of it. One check
+// narrows each without a cast.
 const done = await xynolog.yield.delegate({
+  yields: 'resource',
   title: 'Generated Summary',
   storageUri: 'file://generated/summary.md',
   context: gatheredContext,
 });
-if (done.result && 'resourceId' in done.result) {
-  const { resourceId, resourceName, truncated } = done.result;
-  // resourceId is SAFE TO LINK: the worker emits job:complete only after
-  // every cite-minted citation annotation has attached — the ordering
+if (done.made && 'resourceId' in done.made) {
+  const { resourceId, resourceName } = done.made;
+  // resourceId is SAFE TO LINK: the job is complete only once every
+  // cite-minted citation annotation has attached — the ordering
   // guarantee documented in the Yield flow. (yield:create-ok fires earlier,
   // when the row exists, and answers only its own caller.)
   // truncated=true means the model stopped at the maxTokens ceiling — the
   // artifact is cut off, not complete. Say so; don't report a clean success.
+  const truncated = done.result && 'truncated' in done.result && done.result.truncated;
   console.log(resourceName, resourceId, truncated ? '(truncated)' : '');
 }
 
@@ -315,7 +320,7 @@ What the files of a resource are, and which one is its content, is in [FILESYSTE
 
 ## Mark
 
-Commands return Promises that resolve when the knowledge base has recorded them. Results appear on the `browse` live queries. `mark.annotation` takes the W3C-shaped annotation directly — `target.source` is the resource the annotation is anchored on, and the resulting `annotationId` is already branded so you can pass it to other namespace methods (`bind.body`, `gather.annotation`, etc.) without a manual cast.
+Commands return Promises that resolve when the knowledge base has recorded them. Results appear on the `browse` live queries. `mark.annotation` takes the W3C-shaped annotation directly — `target.source` is the resource the annotation is anchored on, and the resulting `annotationId` is already branded so you can pass it to other namespace methods (`bind.body`, `gather.annotation`, etc.) without a manual cast. An annotation you make for a job you hold names it, with `jobId` and `attempt`, as an upload does: [Developer Guide § Ask for a job, or take one](./DEVELOPER-GUIDE.md#12-ask-for-a-job-or-take-one).
 
 Adding to the entity-type vocabulary is [Frame](#frame). Mark classifies a resource with types the vocabulary has.
 
@@ -350,20 +355,22 @@ await xynolog.mark.unarchive(resourceId);
 // itself is frame.addEntityTypes.)
 await xynolog.mark.updateEntityTypes(resourceId, ['Draft'], ['Draft', 'Question']);
 
-// A delegated annotation pass — DelegationObservable<MarkJobCompleteCommand>:
-// subscribe for the job's events, await for its completion. The params
+// A delegated annotation pass — DelegationObservable: subscribe for the job
+// each time it changes, await for the job once it is complete. The params
 // state the motivation and what that motivation takes.
 xynolog.mark.delegate(resourceId, {
   motivation: 'linking',
   entityTypes: ['Person', 'Organization'],
 }).subscribe({
-  next: (event) => console.log(event.kind, event),
+  next: (job) => console.log(job.status, job),
   error: (err) => console.error('Failed:', err.message),
   complete: () => console.log('Done'),
 });
 ```
 
-Each motivation takes its own params and no others; [the Mark flow](https://github.com/xynolog/protocol/blob/main/contract/flows/MARK.md#delegation) lists them. The completion's `result` is a `mark` job's ([`MarkJobResult`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/components/schemas/mark_job_result.ml)), one of two. A job that did its work gives its counts, the same for every motivation: `found`, what the model proposed; `persisted`, what was written; and `errors`, how many of the proposed could not be anchored in the text, absent when none. A resource whose text could not be read gives a decline, `{ declined: true, reason }`.
+Each motivation takes its own params and no others; [the Mark flow](https://github.com/xynolog/protocol/blob/main/contract/flows/MARK.md#delegation) lists them. The complete job says two things of its work. `made` is what the knowledge base has recorded for it: how many `annotations`. `result` is what whoever did the job says of it ([`MarkJobResult`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/components/schemas/mark_job_result.ml)), one of two. Work that was done gives its counts, the same for every motivation: `found`, how many passages were proposed; and `errors`, how many of those could not be anchored in the text, absent when none. A resource whose text could not be read gives a decline, `{ declined: true, reason }`. A person who does a job may give no result.
+
+A delegation asks anybody who takes such jobs. A last argument, `askedOf`, asks one person or agent by DID: [Developer Guide § Ask for a job, or take one](./DEVELOPER-GUIDE.md#12-ask-for-a-job-or-take-one).
 
 ## Bind
 
@@ -491,15 +498,15 @@ console.log(highlighted.instrument?.map(({ name }) => name));
 
 | Takes one | Calls |
 |---|---|
-| Last, after the call's other arguments | `mark.annotation`, `mark.delete`, `mark.archive`, `mark.unarchive`, `mark.updateEntityTypes`, `bind.body`, `frame.addEntityType`, `frame.addEntityTypes`, `frame.addTagSchema` |
+| Last, after the call's other arguments | `mark.annotation`, `mark.delete`, `mark.archive`, `mark.unarchive`, `mark.updateEntityTypes`, `bind.body`, `frame.addEntityType`, `frame.addEntityTypes`, `frame.addTagSchema`, `job.take`, `job.complete`, `job.release`, `job.cancel` |
 | In its request | `yield.resource` and each of its `representations`, `yield.representation`, `yield.createFromToken` |
-| Last, on a job a worker holds | `job.start`, `job.commit`, `job.complete`, `job.fail`: see the [worker skill](./skills/xynolog-worker/SKILL.md#doing-a-job) |
+| Last, on a job a worker holds | `commit`, `complete`, `fail`, `release`: see the [worker skill](https://github.com/xynolog/sdk/blob/main/skills/xynolog-worker/SKILL.md#doing-a-job) |
 
 - **It is the caller's own word.** The knowledge base records it beside who acted, and never checks it.
 - **Each call says its own.** None is kept for the next. Where there is nothing to say, leave it out: an empty list is refused.
 - **A setting is a number, a text of at most 256 characters, or true or false.** One named as a credential is, such as `apiKey`, is refused. What is recorded stays in the event log, so put no secret under any other name.
 - **Who acted is never sent.** The knowledge base names them, a person or software alike, from the account that made the call. An annotation that states a `creator`, a `generator`, a `wasAttributedTo` or an `instrument` of its own is refused.
-- **`mark.delegate` and `yield.delegate` take none.** The worker that does the job says what it used.
+- **`mark.delegate` and `yield.delegate` take none.** Whoever does the job says what they used.
 
 ## Browse
 
@@ -507,7 +514,7 @@ Browse methods read from materialized views. Live queries return `CacheObservabl
 
 ### Streams vs live queries
 
-Streaming methods (`gather.annotation`, `match.search`) return `StreamObservable<T>` — thenable, so `await` resolves the final value. Delegated jobs (`mark.delegate`, `yield.delegate`) return `DelegationObservable<C>` — thenable too: `await` resolves the job's completion, which is its verb's (`MarkJobCompleteCommand`, `YieldJobCompleteCommand`). Live-query methods (`browse.resource`, `browse.resources`, `browse.annotations`, `browse.annotation`, `browse.events`, `browse.entityTypes`, `browse.tagSchemas`, `browse.engines`, `match.resources`, `gather.referencedBy`) return `CacheObservable<T>` — NOT thenable; subscribe for the live view or call `.fresh()` for a fresh value. `.pipe(...)` composes with RxJS operators on either (and loses the stream thenable). See [REACTIVE-MODEL.md](./REACTIVE-MODEL.md) for the design rationale and method-by-method assignment.
+Streaming methods (`gather.annotation`, `match.search`) return `StreamObservable<T>` — thenable, so `await` resolves the final value. Delegated jobs (`mark.delegate`, `yield.delegate`, `yield.delegateAnchoredText`) return `DelegationObservable` — thenable too: `await` resolves the job once it is complete (`JobComplete`). Live-query methods (`browse.resource`, `browse.resources`, `browse.annotations`, `browse.annotation`, `browse.events`, `browse.entityTypes`, `browse.tagSchemas`, `browse.engines`, `match.resources`, `gather.referencedBy`) return `CacheObservable<T>` — NOT thenable; subscribe for the live view or call `.fresh()` for a fresh value. `.pipe(...)` composes with RxJS operators on either (and loses the stream thenable). See [REACTIVE-MODEL.md](./REACTIVE-MODEL.md) for the design rationale and method-by-method assignment.
 
 ### Live Queries (subscribe)
 
@@ -561,6 +568,11 @@ const who = events.map((event) => event.agent.name ?? event.agent['@id']);
 
 // Annotation history: one annotation's events, in order
 const history = await xynolog.browse.annotationHistory(resourceId, annotationId);
+
+// Everybody the knowledge base knows by name, people and software alike.
+// Give it DIDs to ask after those alone; one with no name is left out.
+const everybody = await xynolog.browse.profiles();
+console.log(everybody.map((one) => `${one.name}: ${one['@id']}`));
 
 // File browser
 const files = await xynolog.browse.files('/docs', 'mtime');
@@ -691,11 +703,26 @@ There is no administration namespace. Accounts live at the knowledge base's iden
 
 ## Job
 
+A job has whoever asked for it and, once it is taken, whoever holds it: a worker, or a person. `mark.delegate` and `yield.delegate` ask for one and follow it to its end. The calls here ask for one and follow nothing, take one, end it, and say how the queue stands. [Developer Guide § Ask for a job, or take one](./DEVELOPER-GUIDE.md#12-ask-for-a-job-or-take-one) puts them together.
+
+| Call | What it does | Resolves with |
+|---|---|---|
+| `job.create(description, askedOf?)` | Asks for a job: of anybody, or of the one person or agent `askedOf` names | the job, which waits |
+| `job.take(job)` | Takes a job that waits. It is yours until you end it | `{ accepted, job }`, and the gathered `context` for a job that yields a resource |
+| `job.complete(job, result?)` | Ends a job you hold, done | `{ accepted, job }` |
+| `job.release(job)` | Gives back a job you hold. It waits again, or is cancelled if a stop was asked for. No try is spent | `{ accepted, job }` |
+| `job.cancel(jobId)` | Asks for a job to be stopped. One nobody holds is cancelled at once; whoever holds one is told, and ends it | `{ accepted, job }` |
+| `job.status(jobId)` | Reads one job | the job |
+| `job.list({ limit, after?, resourceId? })` | Reads the jobs the queue has, oldest first, a page at a time | `{ jobs, total, limit, next? }`; the page after it begins `after` its `next` |
+| `job.workers()` | Says who takes jobs here: for each account, the workers it runs, what each `accepts`, and the engine it works with | what each account said last, and when |
+| `job.claim(worker)` | Runs a [worker](#worker--actor-adapters) | its claims, each a job it holds |
+
+Coming too late is an answer and not an error: `accepted` is false, and the `job` beside it says how the job stands and who has it.
+
 ```typescript
-import { isReportedJobResult, isMarkJobResult } from '@xynolog/core';
 import { createJobsStateUnit } from '@xynolog/sdk';
 
-// The job as the queue holds it: its `status` says which state it is in, and
+// The job as the queue has it: its `status` says which state it is in, and
 // its id, type, requester and creation time are in its `metadata`.
 const job = await xynolog.job.status(jobId);
 console.log(job.metadata.type, job.status);
@@ -705,20 +732,17 @@ console.log(job.metadata.type, job.status);
 const queue = createJobsStateUnit(xynolog);
 const watching = queue.state$.subscribe(({ jobs }) => {
   const followed = jobs.find(({ metadata }) => metadata.id === jobId);
-  // A job is over when it is `complete`, `failed` or `cancelled`. Only a complete
-  // one has a result, which is the job's record's: a result of any verb, or {} for
-  // a job that reported none. The guards narrow it to one verb's.
-  if (followed?.status === 'complete' && isReportedJobResult(followed.result) && isMarkJobResult(followed.result)) {
-    console.log(followed.result);   // a mark job's counts, or a decline
-  }
+  // Who has it, while somebody has.
+  if (followed?.status === 'running') console.log(followed.holder, followed.progress);
+  // A job is over when it is `complete`, `failed` or `cancelled`. `made` is what
+  // was recorded for it: how many annotations, a resource, or an anchored text.
+  if (followed?.status === 'complete') console.log(followed.made, followed.result);
 });
 
 // ... later
 watching.unsubscribe();
 queue.dispose();
 ```
-
-`isYieldJobResult` is the same for a `yield` job's. A delegation needs neither: its completion is typed by its verb.
 
 ## Bus Connection
 
@@ -766,16 +790,19 @@ contract.
 
 Worker-side adapters consume `BusPrimitive`, the transport-neutral bus interface that `@xynolog/core` exports, and what a `Bus` is built over. A worker's claiming is the SDK's own: `client.job.claim`, which runs over the client's transport. The primitive has seven members: `emit(channel, payload, envelope?)`; `stream(channel)` and `frames(channel)`, the payload and envelope views of a channel; `state$`; `trackReply(correlationId)`; `isSubscribed(channel)`; and `subscribeToResource(resourceId)`. `emit`, `stream` and `frames` are typed by the channel name, so the payload comes from `EventMap[channel]` rather than from a type argument a caller supplies. Every `ITransport` is one. The HTTP `ActorStateUnit` from `@xynolog/http-transport` has all of it but `subscribeToResource`, which its transport owns. A worker claims jobs like this:
 
-```typescript sketch
-const claims = client.job.claim({
-  accepts: [{ jobType: 'yield' }, { jobType: 'mark', params: { motivation: 'linking' } }],
-});
-claims.subscribe((job) => {
-  // `job` is held until it is settled: job.complete(...), job.fail(...) or job.cancel(...).
+```typescript
+import { Worker } from '@xynolog/sdk';
+
+const worker = new Worker([
+  { jobType: 'yield', params: { yields: 'resource' } },
+  { jobType: 'mark', params: { motivation: 'linking' } },
+]);
+client.job.claim(worker).subscribe((job) => {
+  // `job` is held until it is ended: job.complete(...), job.fail(...) or job.release(...).
 });
 ```
 
-The client's transport must name `JOB_CLAIM_CHANNELS` in its stream: the two broadcasts a worker reads reach only a stream that names them. The [`xynolog-worker` skill](./skills/xynolog-worker/SKILL.md) is the whole of it.
+The client's transport must name `JOB_CLAIM_CHANNELS` in its stream: `job:announce`, which tells a worker that a job waits, reaches only a stream that names it. The [`xynolog-worker` skill](https://github.com/xynolog/sdk/blob/main/skills/xynolog-worker/SKILL.md) is the whole of it.
 
 ## Debugging the bus
 
@@ -817,7 +844,7 @@ httpTransport.state$.subscribe((state: ConnectionState) => {
 
 `degraded` is the threshold to escalate — it means the SSE has been reconnecting for >`DEGRADED_THRESHOLD_MS` and isn't a blip. `closed` is terminal (`stop()` / `dispose()` was called).
 
-**Worker-specific gotcha.** A job-claim adapter widens the SSE channel set on `start()` to include `job:queued` and the other channels it needs. If your worker is silently doing nothing, the most common cause is `adapter.start()` not being called — `XYNOLOG_BUS_LOG=1` makes this immediately visible (no `RECV job:queued` lines).
+**Worker-specific gotcha.** Claiming begins when the claims `job.claim` returns are first read. If your worker is silently doing nothing, the most common cause is that nothing subscribes to them — `XYNOLOG_BUS_LOG=1` makes this immediately visible (no `EMIT job:claim` line). A worker that claims and is given nothing hears of the next job as `RECV job:announce`.
 
 ## Error Handling
 
@@ -840,9 +867,9 @@ Bus-layer and session-layer errors keep their own code namespaces:
 | Class | Codes | Thrown by |
 |---|---|---|
 | `APIError` (extends `XynologError`) | `TransportErrorCode` (above) — plus `APIError.status` for the original HTTP status | HTTP transport (`@xynolog/http-transport`) |
-| `BusRequestError` | `bus.timeout`, `bus.rejected`, `bus.closed`, `bus.unauthorized`, `bus.not-found`, `bus.unsubscribed`, `bus.peer-unavailable`, `bus.none-pending` | bus-mediated commands inside namespaces. (`bus.timeout` should be rare: the emit is gated on an open connection, and a reply published during a disconnect replays from the server's retention buffer on reconnect — a timeout that does fire usually means the gateway is genuinely down or slow.) |
-| `JobFailedError` | `job.failed` — the job a call was following failed and will not be tried again; `jobId` names it, and `failureClass`, where the failure has one, says whether the provider withheld its answer (`withheld`), the job broke (`deterministic`) or it ran out of attempts at something that may pass later (`transient`) | `mark.delegate`, `yield.delegate` |
-| `GenerationStallError` | `job.stalled` — a generation said nothing for its stall deadline, and its cancellation was requested | `yield.delegate` |
+| `BusRequestError` | `bus.timeout`, `bus.rejected`, `bus.closed`, `bus.not-found`, `bus.unsubscribed`, `bus.peer-unavailable`, `bus.not-registered`, `bus.none-pending` | bus-mediated commands inside namespaces. (`bus.timeout` should be rare: the emit is gated on an open connection, and a reply published during a disconnect replays from the server's retention buffer on reconnect — a timeout that does fire usually means the gateway is genuinely down or slow.) |
+| `JobFailedError` | `job.failed` — the job a call was following failed and will not be tried again; `jobId` names it, and `failureClass`, where the failure has one, says whether the provider withheld its answer (`withheld`), the job broke (`deterministic`) or it ran out of attempts at something that may pass later (`transient`) | `mark.delegate`, `yield.delegate`, `yield.delegateAnchoredText` |
+| `JobCancelledError` | `job.cancelled` — the job a call was following was stopped before it was done, as somebody asked; `jobId` names it | `mark.delegate`, `yield.delegate`, `yield.delegateAnchoredText` |
 | `XynologSessionError` | `session.auth-failed`, `session.refresh-exhausted`, `session.credential-refused`, `session.construct-failed`, `session.keep-failed`, `session.save-refused` | the session layer — said on the session's `errors$` (and, for the sessions a `XynologBrowser` opens, its `error$`), not as a per-call rejection |
 
 **What ends a session.** Two things, each with its own code.

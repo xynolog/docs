@@ -47,9 +47,10 @@ annotations are edges, and both are ordinary data you can query.
 
 ### AI work is a job you watch
 
-AI operations are slow, so they're **jobs**: you create one ("generate an
-answer," "find every Person referenced in this doc"), then progress and
-completion arrive as bus events — the same pattern as watching a CI run. And
+AI operations are slow, so they're **jobs**: you ask for one ("generate an
+answer," "find every Person referenced in this doc"), whoever takes it does it,
+and you are given the job each time it changes — the same pattern as watching a
+CI run. A person can take a job too, and you can ask one person by name. And
 generation is grounded by the graph: before answering, the client *gathers*
 context by traversing links outward from a starting document, with vector
 similarity as one input to that assembly rather than the whole retrieval
@@ -123,10 +124,11 @@ attention, as in [`protocol/contract/flows/`](https://github.com/xynolog/protoco
 | reads | `gather` | assemble the context that grounds generation and search, and list what refers to a document |
 | directs attention | `beckon` | point other participants at a passage or a document |
 
-Plus `job` for tracking long-running work, and `auth` / `system` when the client
-is built against an HTTP gateway. Learn all eight once and the surface stays
-small — but you only need three in your first hour: `yield` to put a document
-in, `gather` to collect what's related, `browse` to read it all back.
+Plus `job` for long-running work — asking for it, taking it, following it — and
+`auth` / `system` when the client is built against an HTTP gateway. Learn all
+eight once and the surface stays small — but you only need three in your first
+hour: `yield` to put a document in, `gather` to collect what's related, `browse`
+to read it all back.
 
 ## Live data is the default
 
@@ -192,11 +194,12 @@ const context = await client.gather.resource(questionId, {
   excludeEntityTypes: ['Question'],
 });
 
-// 3. Generate the answer as a new document — a job, streaming progress.
+// 3. Generate the answer as a new document — a job you can watch.
 //    The gathered context IS the argument: the job's ids derive from its
 //    focus, and `cite: true` grounds each claim as it's written — the
 //    worker mints linking annotations from claim spans to their sources.
 const generation = client.yield.delegate({
+  yields: 'resource',
   title: question,
   storageUri: 'file://generated/answer.md',
   context,
@@ -205,9 +208,8 @@ const generation = client.yield.delegate({
   cite: true,
   prompt: 'Be direct and concise.',
 });
-// The delegation gives the job's events and ends with its completion, which
-// carries the answer's resource id — subscribe for the events, or just await
-// the completion.
+// Subscribe for the job each time it changes, or just await it. The complete
+// job says which resource was made for it, as `made.resourceId`.
 ```
 
 Rendering the answer is react-ui's half: its viewer takes the same `session`
@@ -234,12 +236,14 @@ import { createTestSession, refuseUnscriptedOperation } from '@xynolog/sdk/testi
 const { session, transport } = createTestSession({
   timing: clientTiming,
   transportTiming,
-  transport: { makeResponse: (op) => (op === 'job:create' ? { jobId: 'job-1' } : refuseUnscriptedOperation(op)) },
+  transport: {
+    makeResponse: (op) => (op === 'mark:create-request' ? { annotationId: 'ann-1' } : refuseUnscriptedOperation(op)),
+  },
 });
 
 // ... drive your orchestrator with `session` ...
 
-const jobs = transport.requestLog.filter((e) => e.channel === 'job:create');
+const annotated = transport.requestLog.filter((e) => e.channel === 'mark:create-request');
 // each entry carries the payload snapshot that went on the wire
 ```
 

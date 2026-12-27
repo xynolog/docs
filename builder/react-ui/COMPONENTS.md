@@ -147,15 +147,17 @@ The resource's annotation-event history. Takes the events to show, as
 `client.browse.events(rId)` gives them, and the host's framework-agnostic
 navigation primitives (`Link` + `routes`). Each row names its event's `agent`, a
 person or software, by name, or by its DID where no name is known, and then what
-they said they did it with, the event's `instrument`: `Ann, with gemma3:27b`.
+they said they did it with, the event's `instrument`: `Ann, with gemma3:27b`. A job's
+events name other people too, whose names are read through the `session`; `session={null}`
+shows them by DID.
 
 ```tsx
 import { AnnotationHistory } from '@xynolog/react-ui';
 
-<AnnotationHistory events={events} Link={Link} routes={routes} />
+<AnnotationHistory session={session} events={events} Link={Link} routes={routes} />
 ```
 
-**Key props:** `events`, `Link`, `routes` (required); `eventsLoading?`, `eventsError?`, `onRetryEvents?`, `annotations?`, `hoveredAnnotationId?`, `onEventHover?`, `onEventClick?`. The two callbacks are called with the row's `AnnotationId`, or `null`.
+**Key props:** `session` (or `null`), `events`, `Link`, `routes` (required); `eventsLoading?`, `eventsError?`, `onRetryEvents?`, `annotations?`, `hoveredAnnotationId?`, `onEventHover?`, `onEventClick?`. The two callbacks are called with the row's `AnnotationId`, or `null`.
 
 ---
 
@@ -317,8 +319,8 @@ const mark = useSessionStateUnit(session, (s) => createMarkStateUnit(s.client, r
   resourceId={rId}
   annotations={annotations.highlights}
   pendingAnnotation={null}  // the mark in progress (`MarkStateUnit.pendingAnnotation$`), or null
-  jobId={null}              // the delegated job its cancel control names (`MarkStateUnit.jobId$`), or null
-  cancelled={false}         // whether it ended cancelled (`MarkStateUnit.failure$` holds a `JobCancelledError`)
+  job={null}                // the delegated job, as it stands (`MarkStateUnit.job$`), or null
+  failure={null}            // why that job is followed no further (`MarkStateUnit.failure$`), or null
   annotateMode
 />
 ```

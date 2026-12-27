@@ -146,7 +146,7 @@ Once you've seen one state unit, you can read any of them.
 
 After dispose, the unit is dead: methods become no-ops or throw, no more emissions reach subscribers. Code consuming a state unit can rely on this — once you've called `dispose()`, no stray emit will arrive later.
 
-**Activation timing is the unit's call.** Most state units start work when the factory returns (subscribe to bus channels, wire up internal logic). Some have explicit `start()` / `stop()` for cases where eager work is wasteful — the job-claim adapter waits to be told to start claiming, for example. Either way, `dispose()` works the same.
+**Activation timing is the unit's call.** Most state units start work when the factory returns (subscribe to bus channels, wire up internal logic). Some have explicit `start()` / `stop()` for cases where eager work is wasteful — the HTTP transport's `ActorStateUnit` opens its stream when it is told to start, for example. Either way, `dispose()` works the same.
 
 **Hot vs. cold is per-surface.** Most public Observables are hot (BehaviorSubject- or Subject-backed) so multiple subscribers share state. Some are cold — `yield.resource` returns an `UploadObservable` that triggers a fresh upload per subscriber. The unit picks honestly per slot.
 
@@ -227,11 +227,11 @@ A consumer that needs the value now, without subscribing, reads `getValue()` on 
 
 A few specific shapes are wrong and worth calling out:
 
-**No `Promise<T>` on long-running operations.** If the operation has progress events plus a final value plus a "loading" state, return a `StreamObservable<T>`, `DelegationObservable<C>`, `CacheObservable<T>`, or `UploadObservable<T>` — not `Promise<T>`. Promise plus Observable on the same conceptual operation breaks the return-shape discipline. (See [REACTIVE-MODEL.md](./REACTIVE-MODEL.md).)
+**No `Promise<T>` on long-running operations.** If the operation has progress events plus a final value plus a "loading" state, return a `StreamObservable<T>`, `DelegationObservable`, `CacheObservable<T>`, or `UploadObservable<T>` — not `Promise<T>`. Promise plus Observable on the same conceptual operation breaks the return-shape discipline. (See [REACTIVE-MODEL.md](./REACTIVE-MODEL.md).)
 
 **No `Promise<void>` for fire-and-forget signals.** When a method's only purpose is to emit on the bus and return — `beckon.hover`, `mark.request`, `bind.initiate` — the return type is `void`, not `Promise<void>`. `Promise<void>` implies an ack ("the operation completed"); collaboration signals don't have one; they fan out and the caller doesn't wait. The honest type documents the semantics.
 
-**Don't expose the same state both via the bus and via a state-unit field.** If `markStateUnit.progress$` exists, consumers shouldn't also reach for `client.bus.on('job:report-progress')`. Two paths to the same value invites consumers to subscribe to both, then needs synchronization, then needs invariants, then breaks.
+**Don't expose the same state both via the bus and via a state-unit field.** If `markStateUnit.job$` exists, consumers shouldn't also reach for `client.bus.on('job:announce')`. Two paths to the same value invites consumers to subscribe to both, then needs synchronization, then needs invariants, then breaks.
 
 ### Writing a new state unit — checklist
 

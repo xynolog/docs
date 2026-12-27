@@ -53,13 +53,13 @@ const xynolog = opened.session.client;
 
 ## Delegate
 
-`xynolog.mark.delegate(rId, params)` creates a job for the stack's worker and follows it to its end. The params state the job's `motivation` and what that motivation takes: a highlighting job takes `instructions`, `density` and `sourceLanguage`. It returns a `DelegationObservable`. Read, it gives the job's events, and each has a `kind`:
+`xynolog.mark.delegate(rId, params)` asks for a job, which the stack's worker takes, and follows it to its end. The params state the job's `motivation` and what that motivation takes: a highlighting job takes `instructions`, `density` and `sourceLanguage`. It returns a `DelegationObservable`. Read, it gives the job itself, each time it changes, and the job's `status` says how it stands:
 
-- `progress`: the worker's report, with a `percentage`.
-- `failed`: one attempt failed and the queue is running the job again.
-- `complete`: the job's end, with its completion as `data`.
+- `pending`: nobody has it. One that was tried before says in `lastAttempt` how that ended.
+- `running`: somebody has it, whom `holder` names. `progress` is how far they are, with a `percentage`, once they have said.
+- `complete`, `failed` or `cancelled`: it has ended.
 
-Awaiting the call resolves to the completion itself, the `job:complete` the job ended with. Its `result` is a `mark` job's, one of two. A job that did its work gives its counts: `found` is what the model proposed, `persisted` is what was written, and `errors`, present only when there were some, is how many of the proposed could not be anchored in the text. A resource whose text could not be read gives a decline, `{ declined: true, reason }`. One check tells the two apart.
+Awaiting the call resolves to the job once it is complete. `made` is what the knowledge base has recorded for it: how many `annotations`. `result` is what whoever did the job says of it, one of two. Work that was done gives `found`, how many passages were proposed, and `errors`, present only when there were some, how many of those could not be anchored in the text. A resource whose text could not be read gives a decline, `{ declined: true, reason }`. A person who does a job may give no result.
 
 ```typescript
 import { resourceId } from '@xynolog/sdk';
@@ -72,27 +72,27 @@ const done = await xynolog.mark.delegate(rId, {
   density: 5,
 });
 
-const { result } = done;
+const { made, result } = done;
 if (result && 'declined' in result) {
   console.log(`The resource's text could not be read: ${result.reason}`);
-} else if (result) {
-  console.log(`Created ${result.persisted} of ${result.found} highlights`);
+} else if (made && 'annotations' in made) {
+  console.log(`Created ${made.annotations} highlights`);
 }
 
 opened.dispose();
 ```
 
-To watch progress as well, call `.run(onEvent)`. It subscribes once and resolves to the same completion:
+To watch progress as well, call `.run(onChange)`. It subscribes once and resolves to the same complete job:
 
 ```typescript
-const done = await xynolog.mark.delegate(rId, { motivation: 'highlighting', density: 5 }).run((event) => {
-  if (event.kind === 'progress') console.log(`${event.data.percentage}%`);
+const done = await xynolog.mark.delegate(rId, { motivation: 'highlighting', density: 5 }).run((job) => {
+  if (job.status === 'running' && 'percentage' in job.progress) console.log(`${job.progress.percentage}%`);
 });
 ```
 
-Consume one call one way. The delegation is cold, so awaiting a call and also subscribing to it creates the job twice.
+Consume one call one way. The delegation is cold, so awaiting a call and also subscribing to it asks for the job twice.
 
-The call has no deadline of its own. If the job says nothing for ten seconds, the SDK asks for the job's status and keeps asking until the job ends, so a dropped connection does not lose the result. A job that fails for good rejects with `JobFailedError`, and a cancelled one with `JobCancelledError`.
+The call follows its job for as long as the job takes. The queue announces each change of it, and after a dropped connection the SDK asks how the job stands, so the end is not missed. A job that fails for good rejects with `JobFailedError`, and a cancelled one with `JobCancelledError`.
 
 ## Manual
 
@@ -151,11 +151,11 @@ async function highlight(resourceIdStr: string): Promise<void> {
       density: Number(process.env.HIGHLIGHT_DENSITY ?? 5),
     });
 
-    const { result } = done;
+    const { made, result } = done;
     if (result && 'declined' in result) {
       console.log(`The resource's text could not be read: ${result.reason}`);
-    } else if (result) {
-      console.log(`Created ${result.persisted} of ${result.found} highlights`);
+    } else if (made && 'annotations' in made) {
+      console.log(`Created ${made.annotations} highlights`);
     }
   } finally {
     opened.dispose();

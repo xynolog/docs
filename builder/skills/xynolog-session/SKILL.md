@@ -8,7 +8,7 @@ allowed-tools: Bash, Read, Write, Glob, Grep
 
 You are helping a user build a long-running Xynolog script: a watcher or a daemon, anything that stays up and reacts to what happens in a knowledge base. The other skills sign in the same way and run to completion. This one covers what a `XynologSession` gives a script that keeps running.
 
-A watcher listens to the bus and reacts. A daemon that claims queued jobs and reports their progress is a worker, which is [`xynolog-worker`](../xynolog-worker/SKILL.md).
+A watcher listens to the bus and reacts. A daemon that claims queued jobs and does them is a worker, which is [`xynolog-worker`](https://github.com/xynolog/sdk/blob/main/skills/xynolog-worker/SKILL.md).
 
 ## What a session does
 
@@ -140,7 +140,7 @@ To sign out, `signOut(kept)` revokes the refresh token at the issuer, when the i
 
 A channel's audience decides who hears it.
 
-**Delivered to everyone.** Any signed-in connection hears these: a resource was created (`yield:created`), a job's progress and end (`job:report-progress`, `job:complete`, `job:fail`), who is watching (`session:joined`, `session:left`), where a participant arrived (`browse:resource-viewed`).
+**Delivered to everyone.** Any signed-in connection hears these: a resource was created (`yield:created`), a job changed (`job:announce`, with the job as it stands), who is watching (`session:joined`, `session:left`), where a participant arrived (`browse:resource-viewed`).
 
 ```typescript
 const created = session.client.bus.on('yield:created').subscribe((event) => {
@@ -148,13 +148,14 @@ const created = session.client.bus.on('yield:created').subscribe((event) => {
   console.log(`new resource ${event.resourceId}: ${event.payload.name}`);
 });
 
-const progress = session.client.bus.on('job:report-progress').subscribe((event) => {
+const jobs = session.client.bus.on('job:announce').subscribe((event) => {
   if (event instanceof Refused) {
     const { channel, reason, member } = event.refusal;
     console.warn(`a frame on ${channel}: ${reason} ${member}`);
     return;
   }
-  console.log(`job ${event.jobId}: ${event.percentage}%`);
+  // The queue keeps a job for a day after it ends. An announcement with no job says it let one go.
+  if (event.job) console.log(`job ${event.jobId}: ${event.job.status}`);
 });
 ```
 
@@ -236,8 +237,8 @@ async function main(): Promise<void> {
 
   async function detect(rId: ResourceId): Promise<void> {
     const done = await session.client.mark.delegate(rId, { motivation: 'linking', entityTypes: ENTITY_TYPES });
-    if (done.result && 'found' in done.result) {
-      console.log(`${rId}: ${done.result.persisted} references`);
+    if (done.made && 'annotations' in done.made) {
+      console.log(`${rId}: ${done.made.annotations} references`);
     }
   }
 
@@ -274,6 +275,6 @@ main().catch((e) => {
 - **Nothing awaits a handler.** Start the work, attach a `.catch`, and return. A rejection from an `async` handler goes unhandled.
 - **`fromKept` handles renewal.** Write a `refresh` callback only when the token comes from somewhere other than a kept sign-in, and then open the session with `fromHttp`.
 - **Choose where the sign-in is kept by what a restart should do.** In a `MemorySignIn`, the script signs in again at every start. In a storage on disk (`keptIn`), or the sign-in store `xynolog login` keeps, it resumes.
-- **Prefer a namespace method to a channel.** `mark.delegate`, `yield.delegate` and the others follow their own jobs and replies. Subscribe to a channel only for what no method covers.
+- **Prefer a namespace method to a channel.** `mark.delegate` and `yield.delegate` follow their own jobs, and the others their own replies. Subscribe to a channel only for what no method covers.
 - **Two kinds of error.** A call rejects with a `XynologError`: catch it and route on its `code`, narrowing to `BusRequestError` or `JobFailedError` where that helps. A failure of the session itself (`session.refresh-exhausted`, `session.credential-refused`, `session.keep-failed`, `session.save-refused`) is a `XynologSessionError` the session says on its `errors$`, beside its transport's failures, and the session's end reaches `onAuthFailed`. See [Error Handling](../../Usage.md#error-handling).
 - **From the command line.** `xynolog listen --channel <name>` prints a channel's events, and `--scope <resourceId>` joins a resource's scope. Use it to see what a channel carries before writing the handler.

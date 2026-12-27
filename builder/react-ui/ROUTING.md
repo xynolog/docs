@@ -40,7 +40,7 @@ Each declares them in its props as `Link: ComponentType<LinkComponentProps>` and
 `routes: RouteBuilder`; `NavigationMenu` takes a `Partial<RouteBuilder>`.
 
 ```tsx
-<AnnotationHistory events={events} Link={Link} routes={routes} />
+<AnnotationHistory session={session} events={events} Link={Link} routes={routes} />
 ```
 
 Two components name paths of their own: `NavigationMenu` links to `/know` and `/moderate` when
@@ -82,5 +82,5 @@ A test passes a plain anchor and a literal `routes`:
 const Link = ({ href, children, ...props }: LinkComponentProps) => <a href={href} {...props}>{children}</a>;
 const routes: RouteBuilder = { resourceDetail: (id) => `/resource/${id}` };
 
-renderInEnglish(<AnnotationHistory events={[]} Link={Link} routes={routes} />);
+renderInEnglish(<AnnotationHistory session={null} events={[]} Link={Link} routes={routes} />);
 ```
