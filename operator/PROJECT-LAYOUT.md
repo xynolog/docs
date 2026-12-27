@@ -10,10 +10,13 @@ This page is what an operator needs to recognize and commit. How Xynolog reads a
 my-kb/
 ├── .xynolog/
 │   ├── config.yaml                   # Name and permanent identity (commit)
-│   ├── events/                       # Event log (commit)
-│   │   ├── __system__/               # System-scoped events (entity types, etc.)
-│   │   │   └── events-000001.jsonl
-│   │   └── {ab}/{cd}/{resourceId}/   # Per-resource streams, sharded
+│   ├── events/                       # Event log: a stream for each resource (commit)
+│   │   └── {ab}/{cd}/{resourceId}/
+│   │       └── events-000001.jsonl
+│   ├── vocabulary/                   # Event log: entity types and tag schemas (commit)
+│   │   └── events-000001.jsonl
+│   ├── principals/                   # Event log: a stream for each person and agent (commit)
+│   │   └── {ab}/{cd}/{hash}/
 │   │       └── events-000001.jsonl
 │   └── stack/                        # What the knowledge base needs to run (commit)
 │       ├── knowledge-base.yaml
@@ -29,14 +32,19 @@ my-kb/
 
 The project file: the knowledge base's name, whether git stages its changes, and its permanent `did:web` domain, which is stamped into every event. Commit it: it is who the knowledge base is. See [Configuration](./administration/CONFIGURATION.md#xynologconfigyaml).
 
-### `.xynolog/events/`
+### The event log
 
-The event log: an append-only record of everything that has happened to every resource — creations, annotations, tag changes, moves, and job lifecycle. Commit this to git alongside your resource files so the full history travels with the repository.
+An append-only record of everything that has happened in the knowledge base. It is a set of streams, each the events of one thing, in files named `events-NNNNNN.jsonl`:
 
-Two kinds of streams live under `events/`:
+| Folder in `.xynolog/` | What its streams record |
+|---|---|
+| `events/{ab}/{cd}/{resourceId}/` | One for each resource: its creation, annotations, tag changes, moves, and job lifecycle |
+| `vocabulary/` | One for the knowledge base: each entity type and tag schema added to its vocabulary |
+| `principals/{ab}/{cd}/{hash}/` | One for each person and agent: what they are called. `{hash}` is made from their DID, which the events in it state |
 
-- **Per-resource streams**, at `events/{ab}/{cd}/{resourceId}/events-NNNNNN.jsonl`. The two 2-character shard directories come from a Jump Consistent Hash of the resource id, keeping any single shard directory from exceeding a few thousand entries at scale.
-- **The `events/__system__/` stream**, for events that have no resource, such as `frame:entity-type-added`, which registers an entity type for the whole knowledge base.
+The two 2-character folders come from a hash of the resource's id or the DID, so that no single folder grows too large ([Identifiers and shards](https://github.com/xynolog/protocol/blob/main/contract/ARCHIVIST.md#identifiers-and-shards)).
+
+Commit all of it to git alongside your resource files, so the full history travels with the repository. A knowledge base last run by images 26.12.1 or older also has `events/__system__/`, and newer images don't start until that folder is gone: [what to do first](./administration/MAINTENANCE.md#from-images-26121-or-older).
 
 Each line is one JSON event, and each annotation in it a W3C Web Annotation, so the log reads with any JSON tool and no Xynolog running: [Your knowledge base is files you own](../FILES-YOU-OWN.md#reading-it-with-no-xynolog-running) has recipes.
 
@@ -85,18 +93,19 @@ A knowledge base after two resources have been added:
 .xynolog/config.yaml
 .xynolog/events/50/fa/47488f8a27471bf16f33aba56af90d12/events-000001.jsonl
 .xynolog/events/66/71/1ed8b4936cfad473c2a7b14c22a945c0/events-000001.jsonl
-.xynolog/events/__system__/events-000001.jsonl
+.xynolog/principals/52/15/54f82a7d21f577abcfcae0b700ed9f749b02abfc1cfd0c8e3a2762267602e43b/events-000001.jsonl
 .xynolog/stack/index.yaml
 .xynolog/stack/inference/anthropic.yaml
 .xynolog/stack/inference/ollama-gemma.yaml
 .xynolog/stack/knowledge-base.yaml
+.xynolog/vocabulary/events-000001.jsonl
 
 % git log --oneline
 9f12ab3 Add Aeschylus resources + initial annotations
 8c001a7 xynolog init
 ```
 
-Note the `__system__` stream alongside the two per-resource shard directories — that's where global events (like new entity-type registrations) live, and it's committed the same as everything else.
+Each of the two resources has a stream, and so does the one person who has written here. The vocabulary's is there from the first start, which adds the default entity types. All of them are committed, the same as everything else.
 
 ## Creating one
 

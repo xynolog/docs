@@ -1,8 +1,8 @@
 # Your knowledge base is files you own
 
 A knowledge base is a git repository. Your sources sit in it at the paths you choose, in their
-own formats. Every change that anyone, person or agent, makes to it is a line of JSON in
-`.xynolog/events/`, in the same repository: every resource added, every annotation, link and tag,
+own formats. Every change that anyone, person or agent, makes to it is a line of JSON under
+`.xynolog/`, in the same repository: every resource added, every annotation, link and tag,
 every entity type, every generated document, and who did each and when.
 
 Xynolog's services read and write those files, and the graph, the vector index and the views they
@@ -12,8 +12,9 @@ keep are rebuilt from them.
 
 - **Your sources, where they are.** Each file of a resource is in the repository, and Xynolog
   reads it in place. Nothing is copied into a store of Xynolog's own.
-- **The record.** The event log is append-only JSON lines under `.xynolog/events/`: a stream for
-  each resource, and one for the knowledge base itself. Each event names who sent it, by a
+- **The record.** The event log is append-only JSON lines under `.xynolog/`: a stream for each
+  resource, one for the knowledge base's vocabulary, and one for each person and agent, which says
+  what they are called ([where each is](operator/PROJECT-LAYOUT.md#the-event-log)). Each event names who sent it, by a
   `did:web` identifier, and when. An annotation is a
   [W3C Web Annotation](https://www.w3.org/TR/annotation-model/) in JSON-LD, anchored to the
   passage it is about by W3C selectors.
@@ -33,7 +34,8 @@ them is in the repository. Backing up the repository backs up the knowledge base
 ## What a line of the record says
 
 Each line is one event: its `type`, the `resourceId` of the stream it belongs to, the `userId` of
-whoever sent it, a `timestamp`, and a `payload`. A `mark:added` event's payload is the annotation
+whoever sent it, a `timestamp`, and a `payload`. One in the vocabulary's stream, or in a person's or
+an agent's, has no `resourceId`. A `mark:added` event's payload is the annotation
 itself:
 
 ```json
@@ -111,7 +113,7 @@ cat .xynolog/events/*/*/75cac8fed07641da9a9423a65108a2ce/events-*.jsonl |
 Everyone who has written to the knowledge base, people and agents, with how many events each sent:
 
 ```sh
-find .xynolog/events -name '*.jsonl' -exec cat {} + | jq -r .userId | sort | uniq -c | sort -rn
+find .xynolog -name '*.jsonl' -exec cat {} + | jq -r .userId | sort | uniq -c | sort -rn
 ```
 
 The log is the history. A resource's current state is its stream replayed by the rules in

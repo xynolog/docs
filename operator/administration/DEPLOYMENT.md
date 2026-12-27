@@ -61,7 +61,7 @@ A stack the launcher has running is a worked example of the whole contract. `xyn
 
 | What | Why it matters |
 |---|---|
-| The knowledge base's working tree, including `.xynolog/events/` | The system of record. Everything else can be rebuilt from it |
+| The knowledge base's working tree, including the event log under `.xynolog/` | The system of record. Everything else can be rebuilt from it |
 | The broker's `/data` | The job queue, and the gateway's record of pending replies |
 | The issuer's database | The accounts people sign in with |
 | The graph, the vectors, the views and the anchored text | Derived from the record. Keeping them saves a rebuild; losing them loses nothing |

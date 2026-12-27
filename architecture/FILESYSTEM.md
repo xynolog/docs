@@ -1,7 +1,7 @@
 # Where a knowledge base lives on disk
 
 A knowledge base's record lives in its own working tree: the resources, and the event log under
-`.xynolog/events/`. Everything else is derived from that record and is kept outside the tree.
+`.xynolog/`. Everything else is derived from that record and is kept outside the tree.
 
 Only the Archivist mounts the working tree. Every other service reaches content through it.
 
@@ -10,10 +10,13 @@ Only the Archivist mounts the working tree. Every other service reaches content 
 ```
 <KB root>/                               # the knowledge base: a git working tree
 ├── …                                    # resources, where they live
-└── .xynolog/
-    └── events/                          # Immutable event log (system of record, committed)
-        └── {ab}/{cd}/{resourceId}/
-            └── events-{seq}.jsonl
+└── .xynolog/                            # Immutable event log (system of record, committed)
+    ├── events/{ab}/{cd}/{resourceId}/   # One stream per resource
+    │   └── events-{seq}.jsonl
+    ├── vocabulary/                      # One stream: the entity types and the tag schemas
+    │   └── events-{seq}.jsonl
+    └── principals/{ab}/{cd}/{hash}/     # One stream per person or agent: what they are called
+        └── events-{seq}.jsonl
 
 <state dir>/                             # derived from the log; safe to delete
 ├── resources/                           # Materialized current state, one view per resource
@@ -65,8 +68,10 @@ The log is the history; a resource's current state is its stream replayed by the
 [How each event changes the views](https://github.com/xynolog/protocol/blob/main/contract/ARCHIVIST.md#how-each-event-changes-the-views).
 Any program can apply them, with no Xynolog running.
 
-Each resource's events sit in one of 65,536 shards, chosen by a hash of the resource id and laid
-out as a two-level path (`ab/cd/`). A file rotates at 10,000 events.
+Each resource's stream sits in one of 65,536 shards, chosen by a hash of the resource id and laid
+out as a two-level path (`ab/cd/`). So does the stream of each person and agent, by a hash of their
+DID. The vocabulary has one stream for the whole knowledge base. An event in either of those has no
+`resourceId`: it is about no resource. A file rotates at 10,000 events.
 
 ## Views
 
