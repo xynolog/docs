@@ -72,6 +72,8 @@ A stack the launcher has running is a worked example of the whole contract. `xyn
 
 **Restart and liveness.** Each image runs one service process under `tini` and exits when that process dies, so your platform's restart policy and liveness probes work as they normally do. The probe endpoints are in [the catalog](../services/OVERVIEW.md#health). Do not set `XYNOLOG_SUPERVISE`: it turns on the in-container supervisor the launcher uses in place of a scheduler, and a container that restarts itself never looks unhealthy to yours.
 
+**No capabilities.** Start each of the seven services with none: `--cap-drop ALL` on Docker, or `capabilities: { drop: ["ALL"] }` in a Kubernetes container's `securityContext`. None of them needs one, and a PDF that takes over the program that reads it is then kept away from the other programs in the container. The launcher does this on Docker.
+
 **Telemetry.** Set `OTEL_EXPORTER_OTLP_ENDPOINT` on each service to export traces and metrics to your collector. Unset, a service exports nothing. See [Observability](OBSERVABILITY.md).
 
 ### More than one gateway
