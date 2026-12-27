@@ -242,7 +242,7 @@ A few specific shapes are wrong and worth calling out:
 5. **Track every internal subscription.** Use a `Subscription[]` or `createDisposer()`. On `dispose()`, unsubscribe all of them and complete every Subject you own.
 6. **Compose by parameter, not by ownership.** Take collaborators as arguments. Don't dispose passed-in collaborators.
 7. **No module-scoped state.** Everything mutable lives in the closure.
-8. **Add the axiom block.** In the unit's test file, call `assertStateUnitAxioms<FooStateUnit>({ setup, surfaces?, invocations?, ownedChildSurfaces? })` from `@xynolog/core/testing/axioms`, naming the unit it holds (add `fast-check` to your devDependencies — the doubles at `@xynolog/core/testing` need no such thing) — it checks the lifecycle and composition axioms (X1/A5/A5b/A6/X3/A7) for you. Mirror an existing `*-state-unit.test.ts`; see [§ How these rules are enforced](#how-these-rules-are-enforced).
+8. **Add the axiom block.** In the unit's test file, `await assertStateUnitAxioms<FooStateUnit>({ setup, surfaces?, invocations?, ownedChildSurfaces? })` from `@xynolog/core/testing/axioms`, naming the unit it holds (add `fast-check` 5.0.1 or later to your devDependencies — the doubles at `@xynolog/core/testing` need no such thing) — it checks the lifecycle and composition axioms (X1/A5/A5b/A6/X3/A7) for you. Mirror an existing `*-state-unit.test.ts`; see [§ How these rules are enforced](#how-these-rules-are-enforced).
 
 ## In Rust
 
@@ -324,7 +324,7 @@ Five enforcement tiers:
 | **Static compliance** — grep audits in sdk's `typescript/scripts/compliance/`; its `make test-typescript` runs the session-typed factories one | bash + grep | no `class` in a `*-state-unit.ts` file (TypeScript's convention: its units are made by factories) · **X3-static** no module-scoped mutable state · **X5** no fire-and-forget `Promise<void>` in SDK namespaces · **session-typed factories** — no `!`-asserted factory args; `useStateUnit` confined to the shell allowlist | X3: Rust, as a test that fails any `static` item; Python, as a test that fails module state not marked `Final` |
 | **Conventions** — code review only | — | **A3-interior** internal state in Subjects · **X2** no `Promise<T>` on long-running ops · **X6** no dual bus+field exposure of the same state | — |
 
-Every state unit's test carries an `assertStateUnitAxioms<Unit>({...})` block that names its unit — all 17 units across `@xynolog/sdk`, `@xynolog/http-transport` and `@xynolog/react-ui`, `XynologSession` among them. In the other languages a census holds every unit to its test: sdk's `rust/sdk/tests/census.rs` fails a Rust unit with no axiom test, sdk's `python/sdk/tests/test_census.py` a Python one, and sdk's `go/units_axioms_test.go` a Go one.
+Every state unit's test awaits an `assertStateUnitAxioms<Unit>({...})` that names its unit: every unit across `@xynolog/sdk`, `@xynolog/http-transport` and `@xynolog/react-ui`, `XynologSession` among them. In the other languages a census holds every unit to its test: sdk's `rust/sdk/tests/census.rs` fails a Rust unit with no axiom test, sdk's `python/sdk/tests/test_census.py` a Python one, and sdk's `go/units_axioms_test.go` a Go one.
 
 ### Rule reference
 
@@ -334,7 +334,7 @@ Every state unit's test carries an `assertStateUnitAxioms<Unit>({...})` block th
 - **A5 / A5b — dispose is idempotent and total; methods are inert afterward.** *Every SDK.*
 - **A6 — every owned Subject completes on dispose** (pre-dispose subscribers see `complete`; post-dispose subscriptions are inert). *Every SDK.*
 - **A7-passed / A7-owned — compose by parameter.** Never dispose an injected dependency; always dispose a child you constructed internally. *Every SDK.*
-- **X5 — fire-and-forget signals return `void`, not `Promise<void>`.** A thin regression speed-bump: the SDK complies, and the script's allowlist holds the genuinely-awaiting acks (`delete`, `logout`, `addEntityType`, …). *TypeScript only: the rule is about `Promise<void>`.*
+- **X5 — fire-and-forget signals return `void`, not `Promise<void>`.** A thin regression speed-bump: the SDK complies, and the script's allowlist holds the genuinely-awaiting acks (`delete`, `archive`, `logout`, …). *TypeScript only: the rule is about `Promise<void>`.*
 - **A3-interior / X2 / X6 — review only.** Internal state held in Subjects, no `Promise<T>` on operations that have progress + a final value, and no exposing the same state on both the bus and a unit field — these resist a cheap static check and are caught in review. *TypeScript.*
 
 ### Deferred enforcement

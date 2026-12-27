@@ -74,15 +74,16 @@ const xynolog = opened.session.client;
 
 ```typescript
 import { resourceId, type ResourceId } from '@xynolog/sdk';
-import type { GetReferencedByResponse } from '@xynolog/core';
+import type { AnnotationReference } from '@xynolog/core';
 
-/** Every reference bound to a resource, read a page at a time. */
-async function referencesTo(id: ResourceId): Promise<GetReferencedByResponse['referencedBy']> {
-  const references: GetReferencedByResponse['referencedBy'] = [];
-  for (;;) {
-    const page = await xynolog.gather.referencedBy(id, { offset: references.length, limit: 100 }).fresh();
-    references.push(...page.referencedBy);
-    if (page.referencedBy.length === 0 || references.length >= page.total) return references;
+/** Every reference bound to a resource, read a page at a time. A conversation the resource is part of is passed over. */
+async function referencesTo(id: ResourceId): Promise<AnnotationReference[]> {
+  const references: AnnotationReference[] = [];
+  for (let offset = 0; ; ) {
+    const { referencedBy, total } = await xynolog.gather.referencedBy(id, { offset, limit: 100 }).fresh();
+    references.push(...referencedBy.filter((ref) => ref.kind === 'annotation'));
+    offset += referencedBy.length;
+    if (referencedBy.length === 0 || offset >= total) return references;
   }
 }
 
@@ -160,17 +161,18 @@ With `Aggregate` on every one, `browse.resources({ entityType: 'Aggregate' })` l
 import {
   XynologSession, MemorySignIn, byteSourceOf, httpKb, resourceId, type ResourceId, type XynologClient,
 } from '@xynolog/sdk';
-import { DEFAULT_CLIENT_TIMING, DEFAULT_TRANSPORT_TIMING, type GetReferencedByResponse } from '@xynolog/core';
+import { DEFAULT_CLIENT_TIMING, DEFAULT_TRANSPORT_TIMING, type AnnotationReference } from '@xynolog/core';
 
 const INCLUDE_EXCERPTS = process.env.INCLUDE_GATHER !== '0';
 
-/** Every reference bound to a resource, read a page at a time. */
-async function referencesTo(xynolog: XynologClient, id: ResourceId): Promise<GetReferencedByResponse['referencedBy']> {
-  const references: GetReferencedByResponse['referencedBy'] = [];
-  for (;;) {
-    const page = await xynolog.gather.referencedBy(id, { offset: references.length, limit: 100 }).fresh();
-    references.push(...page.referencedBy);
-    if (page.referencedBy.length === 0 || references.length >= page.total) return references;
+/** Every reference bound to a resource, read a page at a time. A conversation the resource is part of is passed over. */
+async function referencesTo(xynolog: XynologClient, id: ResourceId): Promise<AnnotationReference[]> {
+  const references: AnnotationReference[] = [];
+  for (let offset = 0; ; ) {
+    const { referencedBy, total } = await xynolog.gather.referencedBy(id, { offset, limit: 100 }).fresh();
+    references.push(...referencedBy.filter((ref) => ref.kind === 'annotation'));
+    offset += referencedBy.length;
+    if (referencedBy.length === 0 || offset >= total) return references;
   }
 }
 

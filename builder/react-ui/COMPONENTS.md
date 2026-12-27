@@ -46,7 +46,7 @@ function ResourcePane({ rId }: { rId: ResourceId }) {
 
 **Props:**
 - `session` — the `XynologSession` backing the resource (its client mutates/invalidates; its bus feeds annotation events); `null` while loading.
-- `resource` — the `ResourceDescriptor` with `content` merged in (decoded text, or a media-token URL for binary media).
+- `resource` — the `ResourceDescriptor` with `content` merged in: the decoded text, the address of a file that is shown by one (`useMediaUrl`), or `undefined` for what could not be had, and then the viewer shows the type and a download.
 - `annotations` — grouped annotations (`useResourceLoader` returns them ready-shaped).
 - `onOpenResource?` — a resolved reference was followed; called with that resource's `ResourceId` (host-owned navigation).
 - `onOpenPanel?` — an annotation click requests a side panel (omit for a bare view).
@@ -79,7 +79,7 @@ follow the same rule, with `isAnnotationId` / `annotationId` and `isJobId` / `jo
 - Browse / annotate modes (annotate mode persisted in `localStorage`), CodeMirror syntax highlighting, the annotation overlay, responsive layout.
 - Speaks the SDK bus — an annotation edit made elsewhere updates the open document with no refetch.
 
-> **Full end-to-end integration** — loading the resource, fetching text vs. binary content, and media tokens — is walked through in the SDK developer guide's *Render a resource in the browser — the embeddable viewer* recipe: [DEVELOPER-GUIDE.md](../DEVELOPER-GUIDE.md). For the batteries-included, provider-based page, see `ResourceViewerPage`.
+> **Full end-to-end integration** — loading the resource, then its text or the address of its file — is walked through in the SDK developer guide's *Render a resource in the browser — the embeddable viewer* recipe: [DEVELOPER-GUIDE.md](../DEVELOPER-GUIDE.md). For the batteries-included, provider-based page, see `ResourceViewerPage`.
 
 ### BrowseView
 
@@ -90,6 +90,7 @@ than this directly.
 
 ```tsx
 import { BrowseView, useResourceLoader } from '@xynolog/react-ui';
+import { getPrimaryRepresentation } from '@xynolog/core';
 
 const { annotations } = useResourceLoader(session.client, resourceId);  // grouped by motivation
 
@@ -98,13 +99,14 @@ const { annotations } = useResourceLoader(session.client, resourceId);  // group
   content={content}
   mimeType="text/markdown"
   resourceUri={resource['@id']}
+  checksum={getPrimaryRepresentation(resource)?.checksum}
   annotations={annotations}
   annotateMode={false}
   session={session}
 />
 ```
 
-**Key props:** `content`, `mimeType` (`undefined` for a resource with no display, which the view then says), `resourceUri` (a `ResourceId`), `annotations`, `annotateMode`, `session`, and the language, `locale` or `translationManager` (required); `hoveredAnnotationId?`, `selectedClick?`, `hoverDelayMs?`, `sparkleAnnotationIds?`, `renderers?` (override the read-only media renderers).
+**Key props:** `content` (`undefined` for what could not be had: the view then shows the type and a download), `mimeType` (`undefined` for a resource with no display, which the view then says), `resourceUri` (a `ResourceId`), `checksum` (of the file its download link offers; with none, the link is disabled), `annotations`, `annotateMode`, `session`, and the language, `locale` or `translationManager` (required); `hoveredAnnotationId?`, `selectedClick?`, `hoverDelayMs?`, `sparkleAnnotationIds?`, `renderers?` (override the read-only media renderers).
 
 ### AnnotateView
 
@@ -114,6 +116,7 @@ UI state. Most hosts use `ResourceViewer`.
 
 ```tsx
 import { AnnotateView, useResourceLoader, type AnnotationUIState } from '@xynolog/react-ui';
+import { getPrimaryRepresentation } from '@xynolog/core';
 
 const { annotations } = useResourceLoader(session.client, resourceId);  // grouped by motivation
 const [uiState, setUiState] = useState<AnnotationUIState>({
@@ -127,6 +130,7 @@ const [uiState, setUiState] = useState<AnnotationUIState>({
   content={content}
   mimeType="text/markdown"
   resourceUri={resource['@id']}
+  checksum={getPrimaryRepresentation(resource)?.checksum}
   annotations={annotations}
   uiState={uiState}
   onUIStateChange={(changes) => setUiState((current) => ({ ...current, ...changes }))}
@@ -135,7 +139,7 @@ const [uiState, setUiState] = useState<AnnotationUIState>({
 />
 ```
 
-**Key props:** `content`, `mimeType` (as `BrowseView` takes it), `resourceUri` (a `ResourceId`), `annotations`, `uiState`, `annotateMode`, `session`, and the language, `locale` or `translationManager` (required); `onUIStateChange?`, `editable?`, `enableWidgets?`, `getTargetResourceName?`, `generatingReferenceId?`, `showLineNumbers?`, `hoverDelayMs?`, `sparkleAnnotationIds?`.
+**Key props:** `content`, `mimeType` and `checksum` (as `BrowseView` takes them), `resourceUri` (a `ResourceId`), `annotations`, `uiState`, `annotateMode`, `session`, and the language, `locale` or `translationManager` (required); `onUIStateChange?`, `editable?`, `enableWidgets?`, `getTargetResourceName?`, `generatingReferenceId?`, `showLineNumbers?`, `hoverDelayMs?`, `sparkleAnnotationIds?`.
 
 ### AnnotationHistory
 

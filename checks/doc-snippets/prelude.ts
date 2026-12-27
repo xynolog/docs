@@ -137,6 +137,7 @@ declare global {
   const newToken: string;
   const refreshToken: string;
   const content: string;
+  const checksum: string;
   const start: number;
   const end: number;
 

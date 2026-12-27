@@ -447,24 +447,28 @@ session.client.beckon.attention(resourceId, annotationId);             // emit a
 ## 12. Drive a long-running job
 
 `mark.delegate` and `yield.delegate` *are* jobs — their `DelegationObservable` already surfaces the
-lifecycle. When you instead hold a `jobId` (e.g. handed one out-of-band), poll it through the
-`job` namespace.
+lifecycle. When you instead hold a `jobId` (e.g. handed one out-of-band), ask for the job, or watch
+the queue's jobs change.
 
 ```typescript
-const job   = await session.client.job.status(jobId);   // the job as the queue holds it; `job.status` is its state
-const final = await session.client.job.pollUntilComplete(jobId, { everyMs: 2_000 }, (j) => log(j.status));
+import { createJobsStateUnit } from '@xynolog/sdk';
+
+const job = await session.client.job.status(jobId);   // the job as the queue holds it; `job.status` is its state
+
+const queue = createJobsStateUnit(session.client);    // every job the queue has, each as it changes
+const sub = queue.state$.subscribe(({ jobs }) => log(jobs.find((j) => j.metadata.id === jobId)?.status));
+// teardown: sub.unsubscribe(); queue.dispose();
 ```
 
-**Silence is handled for you.** A job's progress and its end can be lost when a stream
-drops, and nothing sends them again. So a call that follows a job (`mark.delegate`,
-`yield.delegate`) asks for the job's status once it has heard nothing for a while, and
-goes on asking until the job says something. A job that failed for good rejects as
-`JobFailedError`, and one that was cancelled as `JobCancelledError`.
+**A lost message is handled for you.** The queue announces each change of a job, so a call that
+follows one (`mark.delegate`, `yield.delegate`) learns its end even when the message that said
+it was lost. When the stream drops and opens again, the call asks for the job's status. A job that
+failed for good rejects as `JobFailedError`, and one that was cancelled as `JobCancelledError`.
 
-A generation also has a stall deadline, sized from the length it was asked for. When it
-passes, the SDK asks for the job to be cancelled and the call rejects as
-`GenerationStallError`. Pass a deadline in milliseconds as `yield.delegate`'s second argument
-to choose your own:
+A generation also has a stall deadline, sized from the length it was asked for. It runs only
+while a worker has the job, so waiting for a worker is never a stall. When it passes, the SDK
+asks for the job to be cancelled and the call rejects as `GenerationStallError`. Pass a deadline
+in milliseconds as `yield.delegate`'s second argument to choose your own:
 
 ```typescript
 import { GenerationStallError } from '@xynolog/sdk';
@@ -528,54 +532,60 @@ resource's content plus its annotation overlay (highlights, references, comments
 any media type, and routes reference clicks back to your own navigation. No `XynologProvider`,
 no cache or translation context — it consumes the same `XynologSession` you built in recipe 1.
 
-Two hooks load from that session's client (both take the bare `session.client`, not a
-provider): `useResourceLoader` for the resource and its grouped annotations, and
-`useMediaToken` for the short-lived authed URL that image/PDF media need. The *content* is the
-host's to fetch — text via `browse.resourceRepresentation`, an image or PDF via the media-token
-URL, nothing for a type with no preview — and handed to the viewer on the resource, so the
-viewer stays agnostic about how bytes arrive.
+Three hooks load from that session's client (each takes the bare `session.client`, not a
+provider): `useResourceLoader` for the resource and its grouped annotations,
+`useResourceContent` for a text, decoded, and `useMediaUrl` for the address of an image, a PDF,
+audio or video, which it renews before it expires. The *content* is the host's to load, and is
+handed to the viewer on the resource, so the viewer stays agnostic about how bytes arrive.
 
 ```tsx
-import { useState, useEffect } from 'react';
-import { ResourceViewer, useResourceLoader, useMediaToken } from '@xynolog/react-ui';
+import {
+  ResourceViewer, useMediaUrl, useResourceContent, useResourceLoader, type AnnotationsCollection,
+} from '@xynolog/react-ui';
 import { resourceId, type XynologSession } from '@xynolog/sdk';
-import { capabilitiesOf, decodeWithCharset, getPrimaryMediaType } from '@xynolog/core';
+import {
+  capabilitiesOf, getPrimaryMediaType, getPrimaryRepresentation, type ResourceDescriptor,
+} from '@xynolog/core';
 
 function ResourcePane({ session, id, onOpenResource }: {
   session: XynologSession;
   id: string;
   onOpenResource: (resourceId: string) => void;   // host-owned nav for a followed reference
 }) {
-  const rid = resourceId(id);
-  const { resource, annotations, loading, error } = useResourceLoader(session.client, rid);
-
-  // A resource with no display has no media type, and nothing to load: the viewer says so.
-  const mediaType = getPrimaryMediaType(resource);
-  const render = mediaType === undefined ? 'none' : capabilitiesOf(mediaType)?.render ?? 'none';
-  const byUrl = render === 'image' || render === 'pdf';
-
-  // Load what the view reads: an image/PDF view takes a short-lived authed token URL, a text
-  // view takes the fetched + decoded text, and a type with no preview takes nothing.
-  const { token } = useMediaToken(byUrl ? session.client : null, rid);
-  const [text, setText] = useState('');
-  useEffect(() => {
-    if (!resource || render !== 'text') return;
-    void session.client.browse.resourceRepresentation(rid)
-      .then(({ data, contentType }) => setText(decodeWithCharset(data, contentType)))
-      .catch(() => { /* leave empty — the viewer falls back to metadata + download */ });
-  }, [session, rid, resource, render]);
-
-  const content = byUrl
-    ? (token ? `${session.client.baseUrl}/api/resources/${rid}?token=${token}` : '')
-    : text;
+  const { resource, annotations, loading, error } = useResourceLoader(session.client, resourceId(id));
 
   if (error) return <p role="alert">{error.message}</p>;
   if (loading || !resource) return <p>Loading…</p>;
   return (
+    <LoadedResource session={session} resource={resource} annotations={annotations} onOpenResource={onOpenResource} />
+  );
+}
+
+function LoadedResource({ session, resource, annotations, onOpenResource }: {
+  session: XynologSession;
+  resource: ResourceDescriptor;
+  annotations: AnnotationsCollection;
+  onOpenResource: (resourceId: string) => void;
+}) {
+  // A resource with no display has no media type, and nothing to load: the viewer says so.
+  const mediaType = getPrimaryMediaType(resource);
+  const render = mediaType === undefined ? 'none' : capabilitiesOf(mediaType)?.render ?? 'none';
+  const byUrl = render !== 'text' && render !== 'none';
+
+  // Load what the view reads: a text view takes the decoded text, a type with no preview takes
+  // nothing, and every other view takes the address of the file it shows.
+  const text = useResourceContent(render === 'text' ? session.client : null, resource['@id'], resource);
+  const file = useMediaUrl(
+    byUrl ? session.client : null, resource['@id'], getPrimaryRepresentation(resource)?.checksum,
+  );
+
+  // With no content the viewer shows the type and a download, so wait for what is on its way.
+  if (text.loading || file.loading) return <p>Loading…</p>;
+  return (
     <ResourceViewer
       locale="en"
       session={session}
-      resource={{ ...resource, content }}
+      resource={{ ...resource, content: byUrl ? file.url : text.content }}
       annotations={annotations}
       onOpenResource={onOpenResource}
     />
@@ -738,9 +748,8 @@ retry/exhaustion path through timeouts. The cache's own breadcrumbs
 (`[cache RETRY]`, `[cache IDLE]`) landing on `console.warn` are your proof the real
 path ran. `invalidationWindowMs` is the same kind of knob for B19's window: a test that
 sends a key two events passes a small value, and does not wait a second for the refetch the
-window owes. `jobSilenceMs` and `jobStatusPollMs` are the same for a followed job: how long it
-may be silent before `mark.delegate` or `yield.delegate` asks for its status, and how often
-after that.
+window owes. `jobAskAgainMs` is the same for a followed job: how long `mark.delegate` or
+`yield.delegate` waits before it asks for the job's status again, when asking failed.
 
 ---
 
