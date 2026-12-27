@@ -81,8 +81,10 @@ choice is permanent for every annotation ever created against the type.
 - **`spatial`** — position is the anchor. Characters are drawn at coordinates
   rather than held at offsets, and the extracted text is a derived artifact that
   re-extraction could shift. So a PDF annotation carries a `FragmentSelector`
-  (RFC 3778: `page=N&viewrect=…`, PDF points, origin bottom-left) and, when the
-  text is known, a `TextQuoteSelector`. **Never a `TextPositionSelector`** — an
+  (`page=N&viewrect=x,y,width,height`, in PDF points from the page's bottom-left
+  corner) and, when the text is known, a `TextQuoteSelector`. The names are
+  RFC 3778's, but the RFC measures from the top-left corner, so a program that
+  follows it finds another rectangle. **Never a `TextPositionSelector`** — an
   offset is not a durable anchor into a document whose text is
   recovered rather than stored.
 - **`none`** — not annotatable.
