@@ -14,7 +14,7 @@ The third derived read model — the materialized views — is deliberately **no
 **The seam rule (standing).** Any new read path that consumes an eventually-consistent projection (the graph, the vectors) for content that may have *just been written* MUST declare its ordering semantics, in a comment at the read — one of exactly two choices:
 
 1. **Eventual** — the read tolerates projection lag. Say so, and say why lag is acceptable for that consumer.
-2. **Read-your-writes** — via the projection's progress fold: `WeaveProgress.when_applied(...)` for the graph, `SmeltProgress.when_settled(...)` for the vectors (both in the Librarian's [`progress.rs`](https://github.com/xynolog/images/blob/main/librarian/answers/src/progress.rs)) — with a **bounded, observable degrade** when the barrier times out (a breadcrumb plus a counter, never a silent thin result and never an unbounded wait).
+2. **Read-your-writes** — via the projection's progress fold: `WeaveProgress.when_applied(...)` for the graph, `SmeltProgress.when_settled(...)` for the vectors (both in the Librarian's [`progress.rs`](https://github.com/xynolog/images/blob/main/packages/rust/librarian-answers/src/progress.rs)) — with a **bounded, observable degrade** when the barrier times out (a breadcrumb plus a counter, never a silent thin result and never an unbounded wait).
 
 "Undeclared" is not an option — a read that declares neither races the projection. Unit-level axioms cannot own this property: every one of them holds *while* the race happens, so ordering across an actor boundary belongs to the seam. Views are exempt (synchronous by construction); any future projection inherits this rule on day one.
 
