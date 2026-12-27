@@ -11,7 +11,7 @@ To try a change in a running stack, build the images from a checkout of [xynolog
 ## The loop
 
 ```bash
-# 1. In images: build all eight images, tagged ghcr.io/xynolog/xynolog-<name>:local
+# 1. In images: build every image, tagged ghcr.io/xynolog/xynolog-<name>:local
 make build
 
 # 2. In cli: build the launcher, as dist/xynolog
@@ -19,10 +19,8 @@ make
 
 # 3. In the knowledge base: run the stack on what you built. Name the :local
 #    images in .xynolog/stack/*.yaml (ghcr.io/xynolog/xynolog-gateway:local,
-#    and so on for each service), and the Browser's and the worker's in their
-#    own documents
+#    and so on for each service), and the worker's in its own document
 cd /path/to/your-kb
-perl -pi -e 's#(xynolog-browser):\S+#$1:local#' "$(/path/to/cli/dist/xynolog settings browser --path)"
 perl -pi -e 's#(xynolog-worker):\S+#$1:local#' "$(/path/to/cli/dist/xynolog settings worker --path)"
 /path/to/cli/dist/xynolog start
 /path/to/cli/dist/xynolog useradd --email you@example.com
@@ -35,7 +33,7 @@ perl -pi -e 's#(xynolog-worker):\S+#$1:local#' "$(/path/to/cli/dist/xynolog sett
 
 Two things make the stack use your build:
 
-- **The `:local` images, named.** A knowledge base's documents in `.xynolog/stack/` name the image each service runs, and the launcher pulls none tagged `:local`. Write `ghcr.io/xynolog/xynolog-<service>:local` for each `image` of a Xynolog service there, and the Browser's and the worker's, which are shared, as the image in each one's own document, the file `xynolog settings browser --path` or `xynolog settings worker --path` prints; `:latest` there returns it to the published one. A document still naming `:latest` runs the published image, and your change is not in it.
+- **The `:local` images, named.** A knowledge base's documents in `.xynolog/stack/` name the image each service runs, and the launcher pulls none tagged `:local`. Write `ghcr.io/xynolog/xynolog-<service>:local` for each `image` of a Xynolog service there, and the worker's, which is shared, as the image in its own document, the file `xynolog settings worker --path` prints; `:latest` there returns it to the published one. A document still naming `:latest` runs the published image, and your change is not in it. The Browser stays on its published image.
 - **The launcher you just built**, not one installed with Homebrew. A launcher from an earlier release may not match images built from your tree.
 
 `make help` in each checkout lists its targets, and images' [LOCAL-BUILD.md](https://github.com/xynolog/images/blob/main/LOCAL-BUILD.md) covers the image builds, one image at a time among them.

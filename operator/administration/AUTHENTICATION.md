@@ -93,7 +93,7 @@ It is required — the KnowledgeBase schema refuses a document without it, and t
 
 ### The trust boundary
 
-The gateway, the services behind it, and the administrator who runs them and commits the event log are **one party**. The gateway verifies every bearer token and stamps the verified DID onto every event as `_userId`; nothing behind it re-verifies, because there is nothing to gain — from outside, this knowledge base vouched for its log either way. What the record holds is therefore the knowledge base's word: every provenance fact on an artifact is either the verified emitter of an event or derived by joining events whose emitters were verified, and nothing an emitter asserts about identity in a payload is honoured. Verification of that log by a reader *outside* the knowledge base — a signature under a key the emitter controls — is not a property a single deployment has; it belongs to federation between knowledge bases, where each signs what it vouches for.
+The gateway, the services behind it, and the administrator who runs them and commits the event log are **one party**. The gateway verifies every bearer token and stamps the verified DID onto every event as `_userId`; nothing behind it re-verifies, because there is nothing to gain — from outside, this knowledge base vouched for its log either way. What the record holds is therefore the knowledge base's word: every fact of who made an artifact is either the verified emitter of an event or derived by joining events whose emitters were verified, and nothing an emitter asserts about identity in a payload is honoured. One fact is the emitter's own word, and is recorded as that: the `instrument` of an act, what they say they did it with, which nothing checks. Verification of that log by a reader *outside* the knowledge base — a signature under a key the emitter controls — is not a property a single deployment has; it belongs to federation between knowledge bases, where each signs what it vouches for.
 
 ## Endpoint Protection
 
@@ -109,7 +109,7 @@ There is no password endpoint, no provider endpoint and no refresh endpoint. Peo
 
 ### Agents
 
-An agent signs in as a person does: at the issuer, as its own account, and the token the issuer grants is its bearer here. There is no exchange and no token of the gateway's own: the gateway names an agent from that token, by its subject, and the agent learns its DID by asking `GET /api/users/me`. The engine an agent runs — a provider and a model — is no part of who it is: each write it makes names the engine in its `generator`, under the agent's own DID.
+An agent signs in as a person does: at the issuer, as its own account, and the token the issuer grants is its bearer here. There is no exchange and no token of the gateway's own: the gateway names an agent from that token, by its subject, and the agent learns its DID by asking `GET /api/users/me`. The engine an agent runs — a provider and a model — is no part of who it is: the agent says it of each act, as the act's `instrument`, and the knowledge base records that beside the agent's DID and does not check it.
 
 ### Protected endpoints
 
@@ -279,7 +279,7 @@ A worker started another way is given the same in its document: one `knowledgeBa
 
 At each knowledge base the worker asks which knowledge base it reached before it claims, and refuses one that answers another domain. A knowledge base that revokes the grant, or that cannot be reached, stops only its own work: the worker keeps working for the others ([Worker Service § Knowledge bases](https://github.com/xynolog/protocol/blob/main/contract/WORKER-SERVICE.md#knowledge-bases)).
 
-The record names a worker's work by its account, `agents:<subject>`, and the engine it ran in each write's `generator`, so two people's workers running one model are two agents there. What a worker is called is the `name` its token carries, as a person is called by theirs, so the knowledge base's issuer decides it and the worker does not. The realm the launcher runs calls each worker by its client id.
+The record names a worker's work by its account, `agents:<subject>`, so two people's workers running one model are two agents there. The engine is what the worker says it used, recorded beside the account as the `instrument` of each act. What a worker is called is the `name` its token carries, as a person is called by theirs, so the knowledge base's issuer decides it and the worker does not. The realm the launcher runs calls each worker by its client id.
 
 ## Security Best Practices
 

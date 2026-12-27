@@ -40,5 +40,3 @@ The panel shows each knowledge base's status: **Connected**, **Session expired**
 - **A stack on your own Mac will not come up.** The container runtime needs local network access: see [Local network access](../operator/LOCAL-XYNOLOG.md#local-network-access).
 - **You want to verify the image before running it.** See [Supply-chain verification](../operator/administration/IMAGES.md#supply-chain-verification).
 - **You need the Browser's logs.** `xynolog logs --service browser` from the knowledge base's directory, or your container engine's `logs` command for a Browser you started yourself.
-
-How the Browser is built is in [images/browser/docs](https://github.com/xynolog/images/tree/main/browser/docs).

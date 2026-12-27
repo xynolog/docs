@@ -41,7 +41,7 @@ a type to the spec enum without a capabilities row — or the reverse — fails 
 build. That is why behavior can be described by reading one table.
 
 The rules read from the table that more than one SDK applies (the format a
-clone takes, the name content is stored under) are stated as cases in
+clone takes, the file name a title makes) are stated as cases in
 [`protocol/definitions/tables/media_types/cases.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/media_types/cases.ml),
 and each SDK runs them.
 
@@ -81,8 +81,10 @@ choice is permanent for every annotation ever created against the type.
 - **`spatial`** — position is the anchor. Characters are drawn at coordinates
   rather than held at offsets, and the extracted text is a derived artifact that
   re-extraction could shift. So a PDF annotation carries a `FragmentSelector`
-  (RFC 3778: `page=N&viewrect=…`, PDF points, origin bottom-left) and, when the
-  text is known, a `TextQuoteSelector`. **Never a `TextPositionSelector`** — an
+  (`page=N&viewrect=x,y,width,height`, in PDF points from the page's bottom-left
+  corner) and, when the text is known, a `TextQuoteSelector`. The names are
+  RFC 3778's, but the RFC measures from the top-left corner, so a program that
+  follows it finds another rectangle. **Never a `TextPositionSelector`** — an
   offset is not a durable anchor into a document whose text is
   recovered rather than stored.
 - **`none`** — not annotatable.
@@ -310,7 +312,7 @@ is held and has nothing under the shape.
     `TextQuoteSelector` when `textUnder` found anything. The archivist appends
     **`mark:added`** and replies `mark:create-ok`.
 12. **Or AI detection.** `job:create` → the Worker's `source::read`
-    (`images/worker/jobs/src/source.rs`) reads the stored artifact through
+    (`images/packages/rust/worker-jobs/src/source.rs`) reads the stored artifact through
     `browse.resource_anchored_text`, behind the same settle barrier the canvas
     waits on. A worker never extracts. The model returns a verbatim quote; the
     SDK's `reconcile` finds it in the text, and `annotation_of_span` builds the

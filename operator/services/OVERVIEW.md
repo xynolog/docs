@@ -17,7 +17,7 @@ All eight are published to `ghcr.io/xynolog/`, for `linux/amd64` and `linux/arm6
 | [worker](https://github.com/xynolog/images/blob/main/worker/README.md) | `xynolog-worker` | 24100 | Rust, `images/worker` | The worker pool: claims annotation and generation jobs and runs them against a model |
 | [smelter](https://github.com/xynolog/images/blob/main/smelter/README.md) | `xynolog-smelter` | 24101 | Rust, `images/smelter` | Keeps the vector index in step with the record, and derives a PDF's anchored text |
 | [weaver](https://github.com/xynolog/images/blob/main/weaver/README.md) | `xynolog-weaver` | 24102 | Rust, `images/weaver` | Keeps the graph in step with the record |
-| [browser](https://github.com/xynolog/images/blob/main/browser/README.md) | `xynolog-browser` | 3000, or the port its document names ([The Browser](../administration/CONFIGURATION.md#the-browser)) | `images/browser` | Serves the Xynolog Browser's static files. The app itself runs in the user's web browser and connects to gateways from there |
+| browser | `xynolog-browser` | 3000, or the port its document names ([The Browser](../administration/CONFIGURATION.md#the-browser)) | TypeScript | Serves the Xynolog Browser's static files. The app itself runs in the user's web browser and connects to gateways from there |
 
 ## What each service needs
 
@@ -98,11 +98,13 @@ These answer liveness: the process is up and serving. The gateway's `/api/health
 
 ## The launcher's names
 
-`--service <name>` on `xynolog start`, `stop`, `logs` and `status` takes a role name from the tables above: `gateway`, `dispatcher`, `archivist`, `librarian`, `worker`, `smelter`, `weaver`, `browser`, `identity`, `identity-store`, `messaging`, `graph`, `vectors`, `inference`, `embedding`, `collector`, `traces` or `metrics`. It takes exactly one. Omitting it means the whole stack. Each of these commands acts on the knowledge base whose clone you stand in, or the one `--root <path>` names: `xynolog logs --service gateway` follows that knowledge base's gateway.
+`--service <name>` on `xynolog start`, `stop`, `logs` and `status` takes a role name from the tables above: `gateway`, `dispatcher`, `archivist`, `librarian`, `worker`, `smelter`, `weaver`, `identity`, `identity-store`, `messaging`, `graph`, `vectors`, `inference`, `embedding`, `collector`, `traces` or `metrics`. It takes exactly one. Omitting it means the whole stack. Each of these commands acts on the knowledge base whose clone you stand in, or the one `--root <path>` names: `xynolog logs --service gateway` follows that knowledge base's gateway.
 
-Several knowledge bases run side by side on one machine, so each one's containers are named for it: `xynolog-<kb>-<product>`. `<product>` is `gateway`, `dispatcher`, `archivist`, `librarian`, `smelter`, `weaver`, `nats`, `neo4j` or `qdrant`. `<kb>` is the knowledge base's did:web domain, the `site.domain` in its [`.xynolog/config.yaml`](../administration/CONFIGURATION.md#xynologconfigyaml), with each run of characters outside `A-Z a-z 0-9 . _ -` replaced by one `-`. So `did:web:example.org:my-kb` runs its gateway as `xynolog-example.org-my-kb-gateway`. The shared services serve every knowledge base here and are named `xynolog-<name>`: `xynolog-worker`, `xynolog-browser`, `xynolog-keycloak`, `xynolog-postgres`, `xynolog-ollama`, `xynolog-otel-collector`, `xynolog-jaeger`, `xynolog-prometheus`, `xynolog-qdrant`.
+Several knowledge bases run side by side on one machine, so each one's containers are named for it: `xynolog-<kb>-<product>`. `<product>` is `gateway`, `dispatcher`, `archivist`, `librarian`, `smelter`, `weaver`, `nats`, `neo4j` or `qdrant`. `<kb>` is the knowledge base's did:web domain, the `site.domain` in its [`.xynolog/config.yaml`](../administration/CONFIGURATION.md#xynologconfigyaml), with each run of characters outside `A-Z a-z 0-9 . _ -` replaced by one `-`. So `did:web:example.org:my-kb` runs its gateway as `xynolog-example.org-my-kb-gateway`. The shared services serve every knowledge base here and are named `xynolog-<name>`: `xynolog-worker`, `xynolog-keycloak`, `xynolog-postgres`, `xynolog-ollama`, `xynolog-otel-collector`, `xynolog-jaeger`, `xynolog-prometheus`, `xynolog-qdrant`.
 
 `xynolog-qdrant` is the Qdrant of every knowledge base whose index names the shared vector store, as `xynolog init` writes; one whose index runs a Qdrant of its own runs it as `xynolog-<kb>-qdrant`.
+
+A launcher that still runs the Browser also takes the role name `browser`, and runs it as `xynolog-browser`, shared.
 
 ## Related
 

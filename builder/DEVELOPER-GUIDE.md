@@ -277,8 +277,9 @@ each entry an `engine`, a provider and a model, the jobs the KB's Inference docu
 used for, as `jobs` (a list of `JobFilter`, the partial job descriptions a claim names), and
 its `limits` once the service holding its key reports them (all importable from
 `@xynolog/core`). An engine is not a principal: a job is done by whichever worker claims it,
-under its own account, and every annotation software creates carries a `generator` naming
-that worker's DID and the engine it used. A person who claims a job uses no engine. It's a
+under its own account. The knowledge base names that worker as the `generator` of what it
+makes, and the worker says which engine it used, as the
+[`instrument`](./Usage.md#instrument) of each act. A person who claims a job uses no engine. It's a
 KB-wide live query like `entityTypes()`: cached for the client's lifetime and refreshed after
 a connection gap (changing the engines means restarting the stack, which always presents as
 one). Match a job to its engine and you know the model *before* the work runs:
@@ -421,12 +422,16 @@ see the [worker skill](skills/xynolog-worker/SKILL.md).
 | To do | Builder |
 |---|---|
 | Find the words a model quoted in a text | `reconcile(text, { exact, prefix, suffix })`: a span with its offsets and how it was found (`anchorMethod`), or `null` |
-| Build the annotation of a span of a text, or of a PDF | `annotationOfSpan({ text, span, resourceId, motivation, generator, body })`, with a PDF's `anchored` text in place of `text` |
-| Build an annotation of a resource as a whole | `annotationOfResource({ resourceId, motivation, generator, body })` |
+| Build the annotation of a span of a text, or of a PDF | `annotationOfSpan({ text, span, resourceId, motivation, body })`, with a PDF's `anchored` text in place of `text` |
+| Build an annotation of a resource as a whole | `annotationOfResource({ resourceId, motivation, body })` |
 
 A span that is not the text's is refused: `annotationOfSpan` throws a `SpanRefusedError`,
 whose `code` names the refusal. `reconcile` is one way to find a model's words, with its own
 tolerance for a misquote; a span found another way is built the same.
+
+An annotation says neither who made it nor what with. The knowledge base names the maker from
+the account that sent it, and what it was made with is the
+[`instrument`](./Usage.md#instrument) of the call that sends it.
 
 The other SDKs have the same three (Rust's `xynolog::annotations`, Python's `xynolog.annotations`,
 the Go package `annotations`, Kotlin's `xynolog.annotations`, C#'s `Xynolog.Annotations`,

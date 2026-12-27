@@ -66,8 +66,7 @@ export const routes: RouteBuilder = {
 };
 ```
 
-A framework whose link already takes `href` (Next.js) needs no adapter: pass its `Link` as it
-is. The Xynolog Browser's own pair is `images/browser/src/lib/routing.tsx`.
+A framework whose link already takes `href` (Next.js) needs no adapter: pass its `Link`.
 
 ## Navigation that is not a link
 

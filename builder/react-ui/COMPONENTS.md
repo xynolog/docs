@@ -141,9 +141,9 @@ const [uiState, setUiState] = useState<AnnotationUIState>({
 
 The resource's annotation-event history. Takes the events to show, as
 `client.browse.events(rId)` gives them, and the host's framework-agnostic
-navigation primitives (`Link` + `routes`). Each row names its event's `agent`: a
-person by name, a software peer by the provider and model it says it runs, or by
-its DID when it said none.
+navigation primitives (`Link` + `routes`). Each row names its event's `agent`, a
+person or software, by name, or by its DID where no name is known, and then what
+they said they did it with, the event's `instrument`: `Ann, with gemma3:27b`.
 
 ```tsx
 import { AnnotationHistory } from '@xynolog/react-ui';
@@ -353,6 +353,7 @@ import { CommentEntry, ReferenceEntry } from '@xynolog/react-ui';
 - `session`, the annotation (prop named by motivation: `highlight` / `reference` / `comment` / `assessment` / `tag`), and `isFocused` are required; `isHovered?` pulses the row, `ref?` reaches the row element.
 - Click emits `browse:click` via `session.client.browse.click(id)` — the same event the stock Browser routes to panel focus, so a host-composed list and any Xynolog surface on the same session stay in sync for free.
 - Hover (debounced) emits the beckon hover signal that highlights the annotation in an open viewer on the same session.
+- The row names the annotation's author. Where somebody else made it, or its maker said what with, a line says so: `Via my-highlighter, with gemma3:27b`.
 - `ReferenceEntry` extras: `onOpenResource?` (host navigation when the resolved reference is followed; called with its `ResourceId`), `annotateMode?` (resolve / unlink affordances), `isGenerating?`.
 
 ---

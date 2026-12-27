@@ -73,5 +73,4 @@ You change Xynolog itself.
 
 - [CONTRIBUTING.md](https://github.com/xynolog/.github/blob/main/CONTRIBUTING.md): the branch and pull-request workflow
 - [Orientation](contributor/README.md): where the code lives. Then [local development](contributor/LOCAL-DEVELOPMENT.md), [testing](contributor/TESTING.md), [dependencies](contributor/DEPENDENCIES.md) and [releasing](contributor/RELEASE.md)
-- [Browser development](https://github.com/xynolog/images/blob/main/browser/docs/DEVELOPMENT.md): running the Browser from source against a stack
 - [How Xynolog works inside](architecture/README.md): the actor model, the knowledge system, anchoring, media types, the package layers

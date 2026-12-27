@@ -123,13 +123,15 @@ async function relationshipResource(
   const existing = listed.resources.find((r) => r.name === name);
   if (existing) return existing['@id'];
 
+  // The file's name is the name's letters (\p{L}) with their marks (\p{M}), and digits (\p{N}).
+  const words = Array.from(name.toLowerCase().matchAll(/[\p{L}\p{N}][\p{L}\p{M}\p{N}]*/gu), ([word]) => word);
   const text = `# ${name}\n\n- From: ${a.name}\n- To: ${b.name}\n`;
   const { resourceId: relationshipId } = await xynolog.yield.resource({
     name,
     file: byteSourceOf(Buffer.from(text, 'utf-8')),
     format: 'text/markdown',
     entityTypes: ['Relationship', type],
-    storageUri: `file://generated/relationships/${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.md`,
+    storageUri: `file://generated/relationships/${words.join('-')}.md`,
   });
 
   // The relationship refers to each of its two nodes.
@@ -143,6 +145,10 @@ async function relationshipResource(
   return relationshipId;
 }
 ```
+
+The file is named by the letters and digits in the relationship's name, in any language. Names that differ only in other characters or in case, such as `uses: C and Lua` and `uses: C++ and Lua`, lead to the same file, so write a `storageUri` of its own for one of them.
+
+An upload never replaces another resource's file. When the place is taken, `yield.resource` throws an error whose `code` is `conflict`, nothing is recorded for that statement, and the script stops there. Either two names lead to the same file, or the relationship was made a moment ago and the search doesn't find it yet. Before you run the script again, remove the statements it has already printed from the JSON file: it would mark their passages a second time.
 
 ## Step 4: bind the passage to it
 
@@ -193,13 +199,15 @@ async function relationshipResource(
   const existing = listed.resources.find((r) => r.name === name);
   if (existing) return existing['@id'];
 
+  // The file's name is the name's letters (\p{L}) with their marks (\p{M}), and digits (\p{N}).
+  const words = Array.from(name.toLowerCase().matchAll(/[\p{L}\p{N}][\p{L}\p{M}\p{N}]*/gu), ([word]) => word);
   const text = `# ${name}\n\n- From: ${a.name}\n- To: ${b.name}\n`;
   const { resourceId: relationshipId } = await xynolog.yield.resource({
     name,
     file: byteSourceOf(Buffer.from(text, 'utf-8')),
     format: 'text/markdown',
     entityTypes: ['Relationship', type],
-    storageUri: `file://generated/relationships/${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.md`,
+    storageUri: `file://generated/relationships/${words.join('-')}.md`,
   });
 
   const refer = (node: ResourceDescriptor, prefix: string) => xynolog.mark.annotation({

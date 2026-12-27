@@ -5,7 +5,7 @@ Each repository releases on its own, by its own workflow:
 | Repository | What it publishes | Published by |
 |---|---|---|
 | [sdk](https://github.com/xynolog/sdk/blob/main/CONTRIBUTING.md#releasing) | One verified bundle of the nine SDKs' packages, on a GitHub Release | `release-artifacts.yml`, on the `v*` tag `scripts/tag-release.sh` pushes |
-| [images](https://github.com/xynolog/images) | The eight images, to `ghcr.io/xynolog` | [`publish-service-images.yml`](https://github.com/xynolog/images/blob/main/.github/workflows/publish-service-images.yml) and [`publish-browser.yml`](https://github.com/xynolog/images/blob/main/.github/workflows/publish-browser.yml), dispatched with a version |
+| [images](https://github.com/xynolog/images) | The seven service images, to `ghcr.io/xynolog` | [`publish-service-images.yml`](https://github.com/xynolog/images/blob/main/.github/workflows/publish-service-images.yml), dispatched at the release's `v*` tag |
 | [cli](https://github.com/xynolog/cli/blob/main/README.md#releasing) | The `xynolog` launcher's archives for macOS, Linux and Windows, its `.deb` and `.rpm` packages, checksums and SBOMs, on a GitHub Release | `release.yml`, on a `v*` tag |
 | desktop | Xynolog Desktop's installers, on a GitHub Release | `release.yml`, on a `v*` tag |
 | [homebrew-xynolog](https://github.com/xynolog/homebrew-xynolog) | The `xynolog` formula, which builds the launcher from the cli commit it names | a pull request that moves the formula |
@@ -18,16 +18,16 @@ Each service image passes these gates before it is pushed, in order. They fail o
 2. **Vulnerabilities and secrets.** Trivy scans for `HIGH` and `CRITICAL` findings and fails on any vulnerability that has a fix, and on any secret. No file is skipped and no vulnerability is passed by name.
 3. **Licences.** See [Dependencies](DEPENDENCIES.md#licences).
 
-Then the image is pushed with its version, `sha-<commit>` and, when `tag_latest` is set, `latest`, and its build provenance and bill of materials are attested.
+Then the image is pushed with its version, `sha-<commit>` and `latest`, and its build provenance and bill of materials are attested.
 
-`tag_latest` defaults to false on both image workflows, so rebuilding an older version does not move `latest` onto it:
+The workflow runs at the release's signed tag and refuses any other ref. The version is the one images' `version.json` has there. A dry run builds each image and puts it through the gates, and pushes nothing:
 
 ```bash
-gh workflow run publish-service-images.yml --repo xynolog/images --ref v<version> --field version=<version> --field tag_latest=true
-gh workflow run publish-browser.yml --repo xynolog/images --ref v<version> --field version=<version> --field dry_run=true
+gh workflow run publish-service-images.yml --repo xynolog/images --ref v<version> --field dry_run=true
+gh workflow run publish-service-images.yml --repo xynolog/images --ref v<version> --field dry_run=false
 ```
 
-An image workflow builds the ref it is dispatched on, so `--ref v<version>` is what makes an image the release's; without it the run builds the default branch.
+Each waits for a person to approve it in the repository's `release` environment.
 
 What an operator sees of all this is in [Container Images](../operator/administration/IMAGES.md).
 
