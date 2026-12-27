@@ -39,7 +39,7 @@ graph TB
     MW -->|"4. verify signature against"| JWKS
     MW -->|"5. derive from the token's own claims"| Principal
     Principal --> API
-    App -->|"6. POST /api/tokens/media (resource-scoped)"| TokenGen
+    App -->|"6. POST /api/tokens/media (for one file)"| TokenGen
 ```
 
 No datastore appears in that diagram, and that is the point: step 5 reads the
@@ -60,7 +60,7 @@ token, not a table; the PostgreSQL in a stack is Keycloak's — see
 | Token | TTL | Carried as | Purpose |
 |---|---|---|---|
 | **Access** | **5 minutes** | `Authorization: Bearer` | Per-request API auth for people and agents alike; minted by the issuer, validated here on every protected route. This is the revocation window: a disabled account's token works until it expires. |
-| **Media** | 5 minutes | `?token=` query param | Resource-scoped token for `GET /api/resources/:id` (images, PDFs) where a header can't be set. |
+| **Media** | 1 hour | `?token=` query param | Opens one file of one resource at `GET /api/resources/:id` (an image, a PDF, a recording, a download) where a header can't be set. |
 
 This table is the only place these values are written down; everywhere else says
 "short-lived" and links here. Each one is one `grep` from its mint site — check a
@@ -69,7 +69,7 @@ row against the literal, not against another document:
 | Token | Minted at | Literal |
 |---|---|---|
 | Access | the realm the launcher creates, [cli's `internal/launcher/identity.go`](https://github.com/xynolog/cli/blob/main/internal/launcher/identity.go) | `keycloakAccessTokenLifespan`, which `xynolog init` writes into the KnowledgeBase document as `spec.issuer.shared.accessTokenLifespan`, and the launcher into the knowledge base's realm as `accessTokenLifespan`. A knowledge base changes it there. **Applied only when the realm is created** — a start leaves a realm Keycloak already holds as it is, which keeps what it was created with, and `xynolog start` warns when the realm's actual lifespan disagrees with the document. |
-| Media | [`images/gateway/src/tokens.rs`](https://github.com/xynolog/images/blob/main/gateway/src/tokens.rs) | `MEDIA_TOKEN_SECONDS` (five minutes) |
+| Media | [`images/gateway/src/tokens.rs`](https://github.com/xynolog/images/blob/main/gateway/src/tokens.rs) | `lifetime_seconds` (3600) in [`protocol/definitions/tables/gateway/media_token.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/gateway/media_token.ml), which the gateway signs each one with |
 
 ### Revocation
 
@@ -128,7 +128,7 @@ data.
 
 ### Media tokens (`?token=`)
 
-`GET /api/resources/:id` additionally accepts a short-lived, resource-scoped **media token** as `?token=` (minted by `POST /api/tokens/media`), checked **before** the `Authorization` header. A media token names the knowledge base whose gateway minted it, and another knowledge base's gateway refuses it even when the two share a `JWT_SECRET`. This is the path `<img>` / PDF / media use, where a request header can't be set. It is the *only* `?token=` path — it does not apply to the bare `/resources/:id` IRI.
+`GET /api/resources/:id` additionally accepts a short-lived **media token** as `?token=` (minted by `POST /api/tokens/media`). Where a request has one, it alone decides: a refused one is a 401, whatever the `Authorization` header holds. It opens one file of the resource, the one whose `checksum` it was minted for and the address names. Whoever holds the address can read that file until the token expires: signing out does not end it, and neither does losing access. A media token names the knowledge base whose gateway minted it, and another knowledge base's gateway refuses it even when the two share a `JWT_SECRET`. This is the path `<img>` / PDF / media use, where a request header can't be set. It is the *only* `?token=` path — it does not apply to the bare `/resources/:id` IRI.
 
 ### Bare-IRI navigation → 401
 
@@ -155,7 +155,7 @@ Every bearer is the issuer's — a person's or an agent's — and every one is v
 4. **Subject and email** — the claim `subjectClaim` names must be present and non-empty; an `email` is optional, and when present an `email_verified` of false is refused.
 5. **Principal** — built from those claims. The DID is `did:web:<site domain>:agents:<subject>` when the token's `kind` claim is `agent`, and `did:web:<site domain>:users:<subject>` otherwise, the subject being the value of the configured claim; the email is carried for display and is not part of the identity; `name` and `picture` are carried through when the issuer sends them. Nothing is looked up, and there is no second admission check.
 
-A token the gateway signed itself is never a bearer: the one token it signs is a media token, which opens one resource on one route.
+A token the gateway signed itself is never a bearer: the one token it signs is a media token, which opens one file on one route.
 
 **What the record keeps about a principal, and what it does not.** The DID is the identity, and it is all any artifact carries. The `name` is recorded separately — one line on the knowledge base's system log per name a subject has had, written by the gateway when that principal acts and only when the name differs from the last one recorded — so that a reader can resolve a DID to a person or an agent from the log alone, without asking the issuer. **The email is never recorded**: it is carried on the token for display during a request and is written nowhere, which is deliberate, because an append-only log is the wrong home for a piece of personal data the display does not need. Nothing about a principal is written for merely reading.
 
@@ -163,7 +163,7 @@ A token the gateway signed itself is never a bearer: the one token it signs is a
 
 ### Bearer validation (`images/gateway/src/http.rs`)
 
-A protected route takes the `Authenticated` extractor, which runs before its body is read: it takes the token from an `Authorization: Bearer` header — a missing one returns the actionable 401 above — and resolves the principal (`principal_from_token` in `images/gateway/src/principal.rs`). `GET /api/resources/{id}` takes `MediaOrBearer` instead, which accepts that resource's media token in `?token=` before falling back to the header.
+A protected route takes the `Authenticated` extractor, which runs before its body is read: it takes the token from an `Authorization: Bearer` header — a missing one returns the actionable 401 above — and resolves the principal (`principal_from_token` in `images/gateway/src/principal.rs`). `GET /api/resources/{id}` takes `MediaOrBearer` instead: the file's media token where the request has a `?token=`, and the header where it has none.
 
 ### Route protection (`images/gateway/src/routes/mod.rs`)
 
@@ -204,8 +204,8 @@ xynolog start --service gateway        # or restart however you deploy
 # 2. Nothing breaks. New media tokens are signed with the new key; tokens
 #    already issued still verify against the old one.
 
-# 3. Once every outstanding media token has expired (five minutes, the media
-#    TTL above), drop the tail:
+# 3. Once every outstanding media token has expired (the media TTL above),
+#    drop the tail:
 export JWT_SECRET="$NEW_SECRET"
 xynolog start --service gateway
 ```

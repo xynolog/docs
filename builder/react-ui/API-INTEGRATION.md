@@ -94,7 +94,7 @@ to `undefined`.
 - `client.browse.tagSchemas()` — tag schemas
 - `client.browse.events(rId)` — a resource's event log, each event with the `agent` who did it
 - `client.match.resources(search, filters?)` — resources found by text; the list envelope with a `matchKind`, `'lexical'` or `'semantic'`
-- `client.gather.referencedBy(rId)` — a page of the references elsewhere bound to this resource, with the `total` of them
+- `client.gather.referencedBy(rId)` — a page of what refers to this resource, annotations elsewhere and conversations, with the `total` of them
 
 Subscribing to a per-resource read such as `client.browse.annotations(rId)`
 (or `client.browse.resource(rId)`) is also what **acquires the resource's SSE
