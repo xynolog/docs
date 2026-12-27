@@ -33,6 +33,8 @@ To copy a whole knowledge base out, or bring one back, see [Backup](BACKUP.md). 
 
 **A knowledge base last run by images 26.12.1 or older** needs [some work on its record](#from-images-26121-or-older) before it starts on newer ones.
 
+**Documents that launcher 26.12.1 or older wrote** need [two changes by hand](#from-launcher-26121-or-older), together with the newer launcher.
+
 There is no schema migration: the gateway holds no database, and Keycloak manages its own schema. Upgrading is naming newer images, then stopping and starting:
 
 1. **Upgrade the launcher**: `brew upgrade xynolog`.
@@ -55,11 +57,39 @@ xynolog logs --service gateway
 
 Three things a start may do on an upgrade:
 
-- **Clear and rebuild a derived store.** When the image behind the graph, the vectors, the views or the anchored text has changed, the launcher says it is clearing that store, and the service that owns it rebuilds it from the event log.
+- **Clear and rebuild a derived store.** When the image behind the graph, the vectors or the views has changed, the launcher says it is clearing that store, and the service that owns it rebuilds it from the event log.
 - **Refuse over the database.** PostgreSQL's data is never cleared for you. If the Issuer document names a different database image than the one that wrote the data, the start refuses and names the fix ([Troubleshooting](TROUBLESHOOTING.md#an-image-version-mismatch-on-start)).
 - **Bring the realm's accounts up to date.** When what a service's or a worker's account must carry has changed, the start changes it in the realm the launcher runs, and says so. It needs Keycloak's admin password for that, which the launcher keeps for the machine. A start that is refused there says why ([Troubleshooting](TROUBLESHOOTING.md#xynolog-start-refuses-at-the-identity-preflight)). At an issuer you run, the accounts are yours to change ([At the issuer](AUTHENTICATION.md#at-the-issuer)).
 
 Upgrade the worker with the launcher. The launcher makes the worker's account for the worker of its own release, and an older one may do no job. A worker on another machine that serves this knowledge base is upgraded before it, by whoever runs it: one older than the knowledge base may take no job from it. A start warns when the worker's document names an older release than the launcher's.
+
+### From launcher 26.12.1 or older
+
+Two of a knowledge base's own documents have another form in newer launchers. A newer launcher refuses the old form, and an older one the new. So change them when you upgrade the launcher and not before, and everybody who starts this knowledge base upgrades at the same time. Do it once for each knowledge base:
+
+1. **Remove the store of PDFs' texts,** while you still have the older launcher. A newer one has no such store, and leaves the folder where it is.
+
+   ```bash
+   xynolog stop
+   xynolog clean --store anchored-text
+   ```
+
+2. **In `.xynolog/stack/index.yaml`,** delete the line `pdfsAtOnce` under `spec.smelter`.
+3. **In each document of `.xynolog/stack/inference/`,** also those you do not start on, move the engine of `yield` one level down, under `resource`. The provider and the model stay as they are:
+
+   ```yaml
+   spec:
+     engines:
+       jobs:
+         yield:
+           resource: { provider: anthropic, model: claude-sonnet-4-5 }   # before, it was directly under yield
+   ```
+
+4. **Upgrade the launcher, name the newer images, and start** as [above](#upgrading-a-stack).
+
+A start on a document in the old form is refused, and names the file, the line and the fields there are.
+
+**From the first start on, the worker reads every PDF once,** the newest first. A scanned page takes some seconds, so many long scans take hours. Until its turn a PDF opens as before and search still finds what was indexed of it, but nobody can mark a passage in it by hand. Each text is a file of its resource, under `.xynolog/anchored-text/`, and belongs to the record: commit it with the rest.
 
 ### From images 26.12.1 or older
 
@@ -94,7 +124,7 @@ Those images kept the entity types, the tag schemas, and what each person and ag
    git add .xynolog && git commit -m "The record as newer images read it"
    ```
 
-5. **Clear the graph, and upgrade** as [above](#upgrading-a-stack). The graph still holds what the old lines said, and the weaver fills it again from the record. The gateway, the archivist, the weaver and the smelter all have to be of the newer release.
+5. **Clear the graph, and upgrade** as [above](#upgrading-a-stack), with the [changes to the documents](#from-launcher-26121-or-older). The graph still holds what the old lines said, and the weaver fills it again from the record. The gateway, the archivist, the weaver and the smelter all have to be of the newer release.
 
    ```bash
    xynolog clean --store graph
@@ -142,8 +172,8 @@ The report calls out orphaned state, whose knowledge base's directory no longer 
 ```bash
 xynolog clean --dry-run              # what would go, and how big
 xynolog clean --store vectors        # one store: identity-store, graph,
-                                     #   vectors, anchored-text, messaging,
-                                     #   state, gateway or librarian
+                                     #   vectors, messaging, state, gateway
+                                     #   or librarian
 xynolog clean --root <path|name|key> # another knowledge base's, including an orphan's
 xynolog clean --shared --store identity-store
                                      # the issuer's PostgreSQL, every realm here

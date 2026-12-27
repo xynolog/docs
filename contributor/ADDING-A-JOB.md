@@ -133,7 +133,7 @@ Three other documents say something of each kind of job: [JOBS.md § `job:create
 
 ## 8. Give it an engine
 
-A knowledge base's Inference document says which engine, a provider and a model, software does a job with, in its `engines`, keyed as a job is described ([Configuration § Inference](../operator/administration/CONFIGURATION.md#inference)): a `mark` job of a motivation is done with `jobs.mark.<motivation>`, and a `yield` job with `jobs.yield`. A job with no engine there is done by no software worker. Which principal does a job is not configured: whoever holds the worker role and claims it.
+A knowledge base's Inference document says which engine, a provider and a model, software does a job with, in its `engines`, keyed as a job is described ([Configuration § Inference](../operator/administration/CONFIGURATION.md#inference)): a `mark` job of a motivation is done with `jobs.mark.<motivation>`, and a `yield` job that makes a resource with `jobs.yield.resource`. A job with no engine there is done by no software worker, but for the `yield` job that reads a PDF for its text, which takes no model. Which principal does a job is not configured: whoever holds the worker role and claims it.
 
 A Worker service reads no document of a knowledge base. The launcher writes the engines, as the Inference document states them, into two documents: the Archivist's, which answers the knowledge base's engines, and the worker's ([`WorkerConfig`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/worker/worker_config.ml)), in which each engine's `jobs` are the filters of the jobs the worker does with it. The worker claims with those filters and no other.
 
