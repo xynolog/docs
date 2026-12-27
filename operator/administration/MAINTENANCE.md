@@ -85,7 +85,7 @@ Those images kept the entity types, the tag schemas, and what each person and ag
 
    Look at both files before you go on. The first has an entity type on each line, and the second a tag schema. The second is empty only if none was ever registered.
 
-3. **Convert the lines that say what made something.** Newer images read them in another form. The program for it, and what to look at before you let it write, are in images' [`convert-instruments`](https://github.com/xynolog/images/blob/main/archivist/tools/README.md#convert-instrumentsrs). Come back here where it says to delete `__system__`.
+3. **Convert the lines that say what made something.** Newer images read them in another form. The script for it, and what to look at before you let it write, are in images' [`convert-instruments.sh`](https://github.com/xynolog/images/blob/main/archivist/tools/README.md#convert-instrumentssh). It builds its program from source, so it needs a clone of images and one of the SDK, each with its submodules. Check out the SDK at the commit that images' `upstream.lock.json` names, and set `SDK_REPO` to its path. Come back here where the README says to delete `__system__`.
 
 4. **Delete the folder,** look at `git diff`, and commit:
 
