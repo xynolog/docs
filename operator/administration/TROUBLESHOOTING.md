@@ -113,7 +113,9 @@ Every service authenticates at the knowledge base's issuer as its own account (c
 xynolog logs --service worker | grep -iE "token|auth|oidc|client"
 ```
 
-A worker's token carries the `xynolog-worker` role and no service's, or it authenticates and is never granted a job. A start sets that in a realm the launcher runs.
+A worker needs no role to take a job. Its account must not carry `xynolog-service`: a start takes that off in a realm the launcher runs, and refuses it at an issuer you run.
+
+A job stays `running` with a worker that was killed, and no other worker gets it. Start that worker again: it ends what it held, and the job is tried again if it may be. If the worker is gone for good, ask for the job anew. The old one stays with the worker that is gone, and `xynolog status` goes on counting it.
 
 A worker that takes no job, and logs `what the agent is called could not be said there`, is older than its account: a knowledge base's issuer says what a worker is called, and this one still tries to say it. Name the launcher's images release in the worker's document ([Upgrading a stack](MAINTENANCE.md#upgrading-a-stack)).
 

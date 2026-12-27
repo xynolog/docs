@@ -67,7 +67,7 @@ The Worker service:
 
 | Span                   | Kind     | Attributes                                              | When    | What it is                                    |
 |------------------------|----------|---------------------------------------------------------|---------|-----------------------------------------------|
-| `job:{jobType}`        | consumer | `job.type` (`mark`/`yield`), `job.motivation` on a `mark` job, `job.id`, `resource.id`, `xynolog.kb` | traffic | A job a worker held, from the claim that handed it over to its conclusion |
+| `job:{jobType}`        | consumer | `job.type` (`mark`/`yield`), `job.motivation` on a `mark` job, `job.id`, `resource.id`, `xynolog.kb` | traffic | A job a worker held, from the claim that handed it over to the end of its attempt |
 | `detection:prepare`    | internal | `resource.id`, `media.type`, `xynolog.kb` | traffic | A `mark` job's reading of its resource: the description's media type, and the text read by it |
 | `inference:structured` | internal | `inference.provider` (`anthropic`/`google`/`llamacpp`/`ollama`/`openai`/`together`/`vllm`), `inference.model`, `inference.max_tokens`, `xynolog.kb` | traffic | One generation a worker asked of its provider for an array of objects, from the request to its answer or its time bound |
 | `inference:text`       | internal | `inference.provider` (`anthropic`/`google`/`llamacpp`/`ollama`/`openai`/`together`/`vllm`), `inference.model`, `inference.max_tokens`, `xynolog.kb` | traffic | One generation a worker asked of its provider for text, from the request to its answer or its time bound |
@@ -349,7 +349,7 @@ its providers:
 
 | Metric                       | Type             | Attributes                                              | When    | What it is                                    |
 |------------------------------|------------------|---------------------------------------------------------|---------|-----------------------------------------------|
-| `xynolog.job.outcome`        | counter          | `job.type` (`mark` / `yield`), `job.motivation` on a `mark` job, `job.outcome` (`completed` / `failed` / `cancelled`), `xynolog.kb` | traffic | Every job a worker held, by how it ended |
+| `xynolog.job.outcome`        | counter          | `job.type` (`mark` / `yield`), `job.motivation` on a `mark` job, `job.outcome` (`completed` / `failed` / `released`), `xynolog.kb` | traffic | Every attempt a worker ended, by how. `released`: it gave the job back, as when it is stopped or the job is cancelled |
 | `xynolog.job.duration`       | histogram        | `job.type`, `job.motivation` on a `mark` job, `job.outcome`, `xynolog.kb` | traffic | How long a worker held each job, in ms    |
 | `xynolog.detection.calls`    | counter          | `detection.label`, `detection.outcome` (`success`/`truncated`/`collapsed`/`timeout`/`error`), `detection.depth`, `detection.reroll`, `xynolog.kb` | traffic | Worker detection — one row per model call, failed attempts included |
 | `xynolog.detection.call.duration` | histogram   | `detection.label`, `detection.outcome`, `detection.depth`, `detection.reroll`, `xynolog.kb` | traffic | Worker detection per-call wall time |

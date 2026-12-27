@@ -65,7 +65,7 @@ Upgrade the worker with the launcher. The launcher makes the worker's account fo
 
 Those images kept the entity types, the tag schemas, and what each person and agent is called in `.xynolog/events/__system__/`. Newer ones keep each in [a stream of its own](../PROJECT-LAYOUT.md#the-event-log), and the archivist refuses to start while the old folder is there. Nothing moves its lines for you: save the vocabulary, delete the folder, and add the vocabulary again. Do it once for each knowledge base, in one clone:
 
-1. **Stop the knowledge base, and commit its record as it is.** From then on, only git's history says who first added each type and schema, and when.
+1. **Let the jobs finish, stop the knowledge base, and commit its record as it is.** Newer images can't read the old job queue, so a job that still waits or is under way is lost, and has to be asked for again. `xynolog status` counts both. From then on, only git's history says who first added each type and schema, and when.
 
    ```bash
    cd /path/to/kb
