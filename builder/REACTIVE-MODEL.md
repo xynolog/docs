@@ -445,9 +445,9 @@ query.
 
 ## In Swift
 
-The [Swift SDK](https://github.com/xynolog/sdk/blob/main/swift/sdk/README.md) uses async functions and `AsyncSequence`s. A one-shot method is `async throws`, and a signal is a plain `func`. `Running<T>` and `Delegation<C>` are consumed once: `for try await` gives each report and then the final value, `completed()` gives only the final value, and a second consumer gets `MultipleConsumers`. `dispose()` cancels the work. A delegation reads as `JobEvent<C>` values. An `Upload<T>` reads as `UploadProgress` values, and its `completed()` gives its `T`: a `CreateResourceResponse`, or the `AddRepresentationResponse` of a file added to a resource.
+The [Swift SDK](https://github.com/xynolog/sdk/blob/main/swift/sdk/README.md) uses async functions and `AsyncSequence`s. A one-shot method is `async throws`, and a signal is a plain `func`. `Running<T>` and `Delegation` are consumed once: `for try await` gives each report and then the final value, `completed()` gives only the final value, and a second consumer gets `MultipleConsumers`. `dispose()` stops the work of a `Running`. A `Delegation` reads as the `Job` at each change, the complete one last, and its `completed()` gives a `JobComplete`. A job that failed or was cancelled is given, and then a `DelegatedJobError` is thrown. Disposing one stops following, and leaves the job as it is. An `Upload<T>` reads as `UploadProgress` values, and its `completed()` gives its `T`: a `CreateResourceResponse`, or the `AddRepresentationResponse` of a file added to a resource.
 
-A live query is a `Cached<T>`: reading it gives each `CacheState`, and `fresh()` asks the service now. A worker's `Claims` reads as each `HeldJob` it comes to hold. A channel of the bus reads as a `Typed<P>` of `Heard<P>` values.
+A live query is a `Cached<T>`: reading it gives each `CacheState`, and `fresh()` asks the service now. A worker's `Claims` reads as each `HeldJob` it comes to hold, and `refused()` gives each claim it was refused. A held job ends once, by `complete`, `fail` or `release`, and one let go of with no end said fails its job. `stop()` gives back a job still held. A channel of the bus reads as a `Typed<P>` of `Heard<P>` values.
 
 ## In Haskell
 
@@ -455,15 +455,24 @@ The [Haskell SDK](https://github.com/xynolog/sdk/blob/main/haskell/sdk/README.md
 Its `Running report result` handle starts work when consumed once:
 `await` returns the final result, while `withReports` gives a
 `Stream (Of report) IO result` from `streaming`. Leaving the report scope cancels
-and joins the producer. `Mark.delegate` and `Yield.delegate` use typed
-`JobEvent completion` reports, and `Yield.resource` and `Yield.representation`
-report `UploadProgress` values.
+and joins the producer. `Yield.resource` and `Yield.representation` report
+`UploadProgress` values.
 All client namespace methods are available.
+
+`Mark.delegate` and `Yield.delegate` return a `Running Job JobComplete`: a report
+is the job as it stands at each change, and the result is the job once it is
+complete. One that failed or was cancelled is reported, and then raises a
+`JobError`. Leaving the scope stops following, and leaves the job as it is.
+
+A worker's `Claims` are read with `Worker.next`, which hands an action the next
+job the worker holds, or the next claim it was refused. A held job ends once, by
+`complete`, `fail` or `release`, and one whose action is over with no end said
+fails its job. `Worker.stop` gives back a job still held.
 
 Live queries return `Query value`: `current` reads its `CacheState` in STM,
 `watch` scopes observation, and `fresh` performs a one-shot read in IO. Native
 `Pending`, `Ready value`, and `Failed exception` constructors keep those outcomes
-explicit. `invalidateQuery` invalidates a namespace query. Sessions, all ten
+explicit. `invalidateQuery` invalidates a namespace query. Sessions, all the
 state units, and the registry expose read-only `StateValue`s. Persisted query
 documents are coupled to replay bookmarks, so a reload cannot skip unfinished
 cache updates.

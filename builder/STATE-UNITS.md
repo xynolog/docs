@@ -283,22 +283,22 @@ consumer tests in `Xynolog.Testing`. See the [testing toolkit](https://github.co
 
 ## In Swift
 
-The [Swift SDK](https://github.com/xynolog/sdk/blob/main/swift/sdk/README.md#registry-and-state-units) has `MarkStateUnit`, `YieldStateUnit`, `GatherStateUnit`, `MatchStateUnit`, `BeckonStateUnit`, `HoverDwell`, `SearchPipeline` and `SessionSignals`, and `Cache` for an application's own read-through queries. Each unit exposes its state as `Watched<T>` values, read with `for await`. `dispose()` cancels a unit's work and finishes its streams. The client passed to a unit stays the application's.
+The [Swift SDK](https://github.com/xynolog/sdk/blob/main/swift/sdk/README.md#registry-and-state-units) has `MarkStateUnit`, `YieldStateUnit`, `GatherStateUnit`, `MatchStateUnit`, `BeckonStateUnit`, `JobsStateUnit`, `HoverDwell`, `SearchPipeline` and `SessionSignals`, and `Cache` for an application's own read-through queries. Each unit exposes its state as `Watched<T>` values, read with `for await`. `dispose()` cancels a unit's work and finishes its streams. The client passed to a unit stays the application's.
 
 The Swift SDK runs the shared behavior cases, and its `XynologTesting` library has `assertLivenessAxioms` for consumer tests.
 
 ## In Haskell
 
 The [Haskell SDK](https://github.com/xynolog/sdk/blob/main/haskell/sdk/README.md#state-units) exposes opaque
-units in `Xynolog.State.Mark`, `Yield`, `Gather`, `Match`, `Beckon`,
-`HoverDwell`, `Search`, and `SessionSignals`; the cache and session complete the
-ten units. Read a unit's `StateValue` with `current` in STM, or scope a stream
+units in `Xynolog.State.Mark`, `Yield`, `Gather`, `Match`, `Beckon`, `Jobs`,
+`HoverDwell`, `Search`, and `SessionSignals`; the cache and session are units
+too. Read a unit's `StateValue` with `current` in STM, or scope a stream
 of observations with `watch`. Consumers receive no state writer.
 
 Construct units beside the client they borrow and use `bracket` with their
 `dispose`. Disposal joins owned work, completes observations and leaves the
 client to its owner. Hover and search use the caller's absolute clock/wait
-actions; mark also takes timing settings for its silence notices. A search
+actions. A search
 cancels and joins its previous source when the next query settles. Session
 notices are separate from the session's credential state, so a host can
 acknowledge one without changing a token.
