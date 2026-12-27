@@ -25,4 +25,3 @@ In verbs: [yield](https://github.com/xynolog/protocol/blob/main/contract/flows/Y
 | [`xynolog-local`](xynolog-local/SKILL.md) | Installing the launcher and running a knowledge base on your own machine |
 | [`xynolog-session`](xynolog-session/SKILL.md) | A script that keeps running: token renewal, bus subscriptions, shutdown |
 | [`xynolog-worker`](xynolog-worker/SKILL.md) | A daemon that claims jobs from the queue and reports their progress |
-| [`xynolog-tour`](xynolog-tour/SKILL.md) | Driving a participant's Browser from a script: a guided tour of a knowledge base |

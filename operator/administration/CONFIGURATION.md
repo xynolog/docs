@@ -95,11 +95,11 @@ An image of Xynolog's runs only when a release built it: `xynolog start` verifie
 
 An image tagged `:local` is never pulled: it is one the images repository's [`make build`](https://github.com/xynolog/images/blob/main/LOCAL-BUILD.md) built on this machine, and a knowledge base runs it by naming it ([Local Development](../../contributor/LOCAL-DEVELOPMENT.md)). No release built it, so it runs unverified, and every start says so.
 
-The Browser's image is named by its own document ([The Browser](#the-browser)), and the issuer's and the shared Qdrant's by theirs. The images of Ollama and the telemetry containers are the launcher's own.
+The worker's image is named by its own document ([The worker](#the-worker)), and the issuer's and the shared Qdrant's by theirs. The images of Ollama and the telemetry containers are the launcher's own.
 
 ### Memory
 
-Each container a document describes is given the memory ceiling its `resources.limits.memory` states, a whole number of gigabytes or megabytes (`2G`, `512M`). `xynolog init` writes 2G for each of Xynolog's services. The Browser's is its document's; the ceilings of Ollama and the telemetry containers are the launcher's own, and `--dry-run` shows the ceiling each container is given.
+Each container a document describes is given the memory ceiling its `resources.limits.memory` states, a whole number of gigabytes or megabytes (`2G`, `512M`). `xynolog init` writes 2G for each of Xynolog's services. The worker's is its document's; the ceilings of Ollama and the telemetry containers are the launcher's own, and `--dry-run` shows the ceiling each container is given.
 
 Two services size themselves by theirs. The gateway takes half of its memory for what it holds queued to its streams, and the rest for connections. The smelter works on as many PDFs at once as the KnowledgeIndex's `spec.smelter.pdfsAtOnce` says. Deriving a scanned document's text holds a page in pixels and an OCR process, and 2G holds one, so `xynolog init` writes one for each 2G of the smelter's ceiling. A knowledge base of large scans is derived sooner with a larger ceiling and a larger number; more PDFs at once than the ceiling holds at 2G each is a smelter that can run out of memory.
 
@@ -199,7 +199,7 @@ What an issuer of your own must provide is in [Authentication](AUTHENTICATION.md
 
 ### The issuer's document
 
-The issuer the launcher runs serves every knowledge base here and belongs to none, so its document is kept in the launcher's state home, beside the Browser's: `stack/issuer.yaml`, held to [`Issuer`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/stack/issuer.ml) and read as strictly as the documents above.
+The issuer the launcher runs serves every knowledge base here and belongs to none, so its document is kept in the launcher's state home, not in a knowledge base's repository: `stack/issuer.yaml`, held to [`Issuer`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/stack/issuer.ml) and read as strictly as the documents above.
 
 ```yaml
 apiVersion: xynolog.org/v1alpha1
@@ -232,34 +232,9 @@ The first command that needs it (a start of a knowledge base that names `shared`
 
 A start keeps a running Keycloak and PostgreSQL that run what the document says, and restarts each that does not. The last knowledge base's `xynolog stop` stops them, and so does `xynolog stop --group issuer`.
 
-## The Browser
-
-The Browser serves every knowledge base here and belongs to none, so its document is kept in the launcher's state home, not in a knowledge base's repository: `stack/browser.yaml`, held to a schema of its own and read as strictly as the documents above.
-
-```yaml
-apiVersion: xynolog.org/v1alpha1
-kind: Browser
-metadata:
-  name: browser
-spec:
-  image: ghcr.io/xynolog/xynolog-browser:26.12.1
-  resources:
-    limits:
-      memory: 1G
-  port: 3000
-```
-
-The first command that needs it (a start, `xynolog identity sync`, `xynolog settings browser`) writes it as above, from the launcher's catalog, and says where. `xynolog settings browser` shows it, and `xynolog settings browser --path` prints its path alone. Edit it, and the next start runs what it says:
-
-- **`spec.image`**: the image the Browser runs, verified as any of Xynolog's are ([Images](#images)); a `:local` one runs a build of this checkout.
-- **`spec.resources.limits.memory`**: its memory ceiling ([Memory](#memory)).
-- **`spec.port`**: where it is published, on this machine's loopback. The issuer's realm allows sign-in from that port alone: after moving it, run `xynolog identity sync`, which adds the new origin, and the start's preflight names it when it is missing.
-
-A start keeps a running Browser that runs what its document says, and restarts one that does not.
-
 ## The worker
 
-The worker does the jobs of the knowledge bases here, and its image, memory and log level belong to no knowledge base. So its document is kept in the launcher's state home beside the Browser's, not in a knowledge base's repository: `stack/workers.yaml`, held to [`WorkerPool`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/stack/worker_pool.ml) and read as strictly as the documents above.
+The worker does the jobs of the knowledge bases here, and its image, memory and log level belong to no knowledge base. So its document is kept in the launcher's state home beside the issuer's, not in a knowledge base's repository: `stack/workers.yaml`, held to [`WorkerPool`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/stack/worker_pool.ml) and read as strictly as the documents above.
 
 ```yaml
 apiVersion: xynolog.org/v1alpha1
@@ -348,7 +323,6 @@ The launcher walks up from the current directory looking for `.xynolog/`, as `gi
 | The documents name a variable (`fromEnv`) that is not set | Export it, or register its source with `xynolog settings secret set NAME` |
 | The documents name a variable the launcher keeps for a daemon it runs | Name a variable of your own |
 | `spec.vectors.type` is `memory` | Use `qdrant` ([Graph and vectors](#graph-and-vectors)) |
-| `<state home>/stack/browser.yaml is not a Browser`, naming each place by its line | Fix each place, or delete the file: the next start writes the launcher's ([The Browser](#the-browser)) |
 | `<state home>/stack/workers.yaml is not a WorkerPool`, naming each place by its line | Fix each place, or delete the file: the next start that runs a worker writes the launcher's ([The worker](#the-worker)) |
 
 ## Related

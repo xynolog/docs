@@ -1,116 +1,140 @@
-# Working in the Browser
+# What an analyst does
 
-What an analyst does in the Xynolog Browser, in the order the work usually goes: find or add a resource, read it, annotate it, link it, and generate from it. Names in **bold** are the labels on screen.
+This page takes the work in the order it usually goes: find or add a resource, read it, annotate it, link it, and generate from it. The commands are the terminal's. Most of the same work can be done in Xynolog Desktop's windows, and by an AI application with the tools of `xynolog mcp`. [README.md](README.md) introduces the three, and signing in.
 
-A **resource** is anything a knowledge base holds: a document, an image, a PDF, any file. To get the Browser and sign in, see [README.md](README.md).
+A **resource** is anything a knowledge base holds: a document, an image, a PDF, any file. Every resource and every annotation has an id, which the listings print and the other commands take.
+
+Run a command in the knowledge base's directory, or say which knowledge base you mean: `--root <path>` for one on this machine, `--repo <owner/name>` for one in a codespace. `xynolog <command> --help` lists every option.
 
 ## Find a resource
 
-- **Discover** lists the knowledge base's resources. Search by name or content. When no title matches, it shows related documents instead. Filter by entity type. Archived resources are marked.
-- **Global search** opens from anywhere with `Cmd/Ctrl + K` or `/`, and searches resources and entities.
-- Resources you open stay as tabs in the sidebar. Drag a tab to reorder it.
+```bash
+xynolog match --search "harvest 1891"   # by name, by file path or by entity type
+xynolog browse --entity-type Person     # those of one entity type
+xynolog browse                          # those of any
+```
+
+When nothing matches by name, a search answers with resources that discuss the subject instead. Each command lists 20, unless `--limit` says otherwise.
 
 ## Add a resource
 
-**Compose** creates one. Give it a name, optional entity type tags and a language, then either:
+```bash
+xynolog yield --upload letters/1891-10-02.md --name "Letter of 2 October 1891"
+```
 
-- **Upload File**: drop a file or click to choose one. The media type is detected from the file.
-- **Write Content**: type or paste text, and pick its format.
+The file has to be in the knowledge base's directory, because its content belongs to the repository. Commit it, together with the events the upload adds under `.xynolog`.
 
-Any file type can be uploaded. What you can do with it afterwards depends on the type:
+Any type of file can be added. What you can do with it afterwards depends on the type:
 
-| Type | In the Browser |
+| Type | What you can do |
 |---|---|
-| Markdown, plain text, HTML, JSON | Read it, and annotate passages of text |
-| PNG, JPEG | View it, and annotate regions |
-| PDF | Read it page by page, and annotate regions. Its text is analyzed once its text layer is ready |
-| Anything else | Catalogued for download |
+| Markdown, plain text, HTML, JSON | Read it, and annotate passages of its text |
+| PNG, JPEG | Look at it, and annotate regions |
+| PDF | Read it page by page, and annotate regions. A worker can read it once its text has been extracted |
+| Anything else | Keep it with the rest, and download it |
 
-A PDF's **Resource Info** shows its **Text layer**: Ready, Preparing, or None when it has no extractable text.
+The terminal annotates passages of text. To draw a region, use Xynolog Desktop.
 
 ## Read and annotate
 
-The toolbar's **Mode** switches between **Browse** and **Annotate**. Annotate is where the work happens:
+```bash
+xynolog browse <resourceId>                 # its name, entity types and number of annotations
+xynolog browse <resourceId> --annotations   # its annotations
+xynolog mark <resourceId> --quote "the whole crop was lost" --body-text "The second bad year in a row."
+```
 
-1. Pick a **Motivation**.
-2. Select text. On an image or a PDF, draw a **Shape** instead: **Rectangle**, **Circle** or **Polygon**.
-3. The **Annotations** panel opens on that motivation. A highlight is created at once; the others ask for what they need first.
+A resource's content is a file in the repository, which any program can open.
 
-| Motivation | What it records |
+An annotation has a **motivation**, which says what it is for:
+
+| Motivation | What it records | In the terminal |
+|---|---|---|
+| **Highlight** | This passage matters | `--quote <text>` alone |
+| **Comment** | A note on the passage | add `--body-text <text>` |
+| **Assessment** | A judgement of the passage | add `--body-text <text> --motivation assessing` |
+| **Tag** | What kind of passage it is | add `--entity-type <name>` |
+| **Reference** | The passage refers to something | add `--link <resourceId>` when you know what, or `--motivation linking` when you don't yet |
+
+With no `--quote`, the annotation is on the resource as a whole. To remove one:
+
+```bash
+xynolog mark --delete <annotationId> --resource <resourceId>
+```
+
+## Let a worker annotate, then review
+
+The knowledge base's worker can read a whole resource and annotate it, with one motivation at a time:
+
+```bash
+xynolog mark --delegate <resourceId> --motivation linking --entity-type Person --entity-type Place
+```
+
+| `--motivation` | What you can set |
 |---|---|
-| **Highlight** | This passage matters |
-| **Comment** | A note on the passage |
-| **Assess** | A judgement of the passage |
-| **Tag** | A category from one of the knowledge base's tag schemas |
-| **Reference** | The passage refers to something. Entity types are optional |
+| `highlighting` | Instructions, and a density: how many annotations to aim for in each 2,000 words |
+| `commenting` | The same, and a tone: `scholarly`, `explanatory`, `conversational` or `technical` |
+| `assessing` | The same, and a tone: `analytical`, `critical`, `balanced` or `constructive` |
+| `tagging` | A tag schema and its categories, which `xynolog browse --tag-schemas` lists |
+| `linking` | The entity types to look for, and `--descriptive` to catch phrases such as "the senator" as well as names |
 
-The toolbar's **Click** setting decides what clicking an existing annotation does:
+`--source-language` says which language the resource is in, and `--language` which one to write the annotations in, each as a tag such as `fr`. A highlight has no words of its own, so `highlighting` takes only the first.
 
-- **Detail** opens it in the Annotations panel.
-- **Follow** goes to the resource a resolved reference points at.
-- **JSON-LD** shows the annotation as W3C Web Annotation JSON-LD.
-- **Delete** removes it, after asking. It is offered in Annotate mode only.
+The command shows the pass's progress and says what it made. An AI application can cancel a pass, with the `job_cancel` tool. The pass stops after the part of the resource it is working on, and what it had made by then stays.
 
-## Let an agent annotate, then review
-
-Each motivation's panel can hand a pass over the whole resource to the knowledge base's AI: **Annotate Highlights**, **Annotate Comments**, **Annotate Assessments**, **Annotate Tags**, **Annotate References**.
-
-| Pass | What you can set |
-|---|---|
-| Highlights | **Instructions** and **Density** (annotations per 2,000 words) |
-| Comments | Instructions, Density and **Tone**: Scholarly, Explanatory, Conversational, Technical |
-| Assessments | Instructions, Density and Tone: Analytical, Critical, Balanced, Constructive |
-| Tags | A **Framework** (a tag schema) and its categories. The knowledge base needs at least one schema registered |
-| References | The entity types to look for, and **Include descriptive references** to also catch phrases such as "the CEO" |
-
-Progress shows while the pass runs, with **✕** to cancel it. Once pressed it reads **Cancelling…** until the pass stops, which it does after the part of the resource it is working on. A cancelled pass keeps what it had made by then. When a pass ends, finished or cancelled, its progress stays in the panel to say how it ended until you close it with **✕**.
-
-What a pass creates are ordinary annotations, the same as yours: read them in the panel, and delete the ones you do not want.
+What a pass makes are ordinary annotations, like your own. Read them, and delete the ones you don't want.
 
 ## References
 
-A reference starts as a **stub**: the passage is marked, but nothing is linked. **Resolve Reference** opens the reference wizard, which gathers context around the passage and shows it: the surrounding text, the annotations beside it, what cites the resource, its **Neighborhood** in the graph, and **Similar passages** elsewhere. A **Hint** from you steers the next step. Then choose how to resolve it:
+A reference may start as a **stub**: the passage is marked, but nothing is linked. To link it, look for what it refers to:
 
-- **Search** for an existing resource and **Link** it. **Semantic Scoring** has the AI rank the results by relevance.
-- **Generate** a new resource from the gathered context: set its title, instructions, language, creativity, length, format and save location.
-- **Compose** it yourself, then **Create & Link**.
+```bash
+xynolog match <resourceId> <annotationId>                     # what it could refer to, the likeliest first
+xynolog bind <resourceId> <annotationId> <targetResourceId>   # link it
+```
 
-A resolved reference can be opened, unlinked, converted to a highlight, or deleted. The **References** panel lists a resource's **Outgoing References** and its **Incoming References**, which are the passages elsewhere that point at it.
+`match` works from the context of the passage: the text around it, the annotations beside it, what cites the resource, and its neighbourhood in the graph. `xynolog gather <resourceId> <annotationId>` shows you that context.
 
-## Generate a resource from this one
+When the knowledge base holds nothing suitable, the worker can write it from the same context. The reference is linked to the new resource:
 
-**Resource Info** has **Generate**, which writes a new resource from this one's context:
+```bash
+xynolog yield --delegate <resourceId> <annotationId> --title "The harvest of 1891" --storage-uri file://topics/harvest-1891.md
+```
 
-1. Choose what to gather: the resource's content, its summary, how many links deep to follow, and how many resources to take.
-2. **Gather**, and read what came back. Deselect an entity type to leave it out.
-3. Set the new resource's title, instructions, language, creativity, length, format and save location, then **Generate**.
+`xynolog bind <resourceId> <annotationId> --unbind <targetResourceId>` takes a link away.
 
-The generation's progress shows in **Resource Info**, with **✕** to cancel it. A generation cancelled before it saves the new resource makes nothing; one that has begun saving finishes.
+## Generate a resource from another
 
-The new resource records that it was derived from this one.
+```bash
+xynolog yield --delegate <resourceId> --title "The letters in brief" --task summary --storage-uri file://summaries/letters.md
+```
 
-## The panels
+The worker writes it from the resource and its neighbourhood in the graph. `--prompt` tells it what you want, and `--language`, `--task` and `--structure` set the language, the purpose and the shape.
 
-The toolbar opens one panel at a time:
+The new resource records that it was derived from the other one. A generation cancelled before it saves the resource makes nothing. One that has begun to save it finishes.
 
-- **Annotations**: one tab per motivation, and **Statistics** with the counts, stub and resolved references, and entity types.
-- **History**: every event on the resource, who did it and when.
-- **Resource Info**: locale, entity type tags, media type, size, storage, provenance, and the **Clone**, **Generate** and **Archive** actions.
-- **Collaboration**: whether the live connection is up, and recent activity.
-- **User Account**: who you are signed in as, when the session expires, and **Sign Out**.
-- **Settings**: theme (Light, Dark or System), line numbers, language, hover delay, and the keyboard shortcuts.
-- **Knowledge Base**: the knowledge bases you are connected to.
+## Entity types and tag schemas
 
-## Archive and clone
+Entity types are the knowledge base's own words for what its resources and references are, such as Person or Place. Tag schemas are the frameworks a tagging pass works by.
 
-**Archive** moves a resource out of the active list without deleting it, and **Unarchive** restores it. **Clone** makes a shareable link from which someone can create their own copy.
+```bash
+xynolog browse --entity-types                 # the entity types it has
+xynolog browse --tag-schemas                  # the tag schemas it has, with their categories
+xynolog frame --entity-type Harvest           # add an entity type
+```
 
-## Moderation
+A tag schema is added by an AI application, or [by a script](../builder/skills/xynolog-tag/SKILL.md).
 
-The **Moderation** section has three pages: **Recent Resources**, **Entity Tags** for adding the tags resources are classified by, and **Tag Schemas** for viewing the frameworks the Tag pass uses.
+## Follow what happens
+
+`xynolog listen` prints the knowledge base's events as they arrive.
+
+What has happened is in the repository: every event, with who did it and when. See [Your knowledge base is files you own](../FILES-YOU-OWN.md).
+
+## Archive a resource
+
+An archived resource leaves the listings, and nothing is deleted. An AI application archives one with the `mark_archive` tool, and a script does it with the SDK.
 
 ## See also
 
-- [KEYBOARD-NAV.md](KEYBOARD-NAV.md): the keyboard shortcuts
-- [ACCESSIBILITY.md](ACCESSIBILITY.md): what the Browser provides for assistive technology
-- [Builder docs](../builder/README.md): doing the same work from code, or from the `xynolog` launcher
+- [The launcher's manual](https://github.com/xynolog/cli/blob/main/README.md): every command
+- [Builder docs](../builder/README.md): doing the same work from code

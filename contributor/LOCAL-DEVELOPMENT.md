@@ -33,7 +33,7 @@ perl -pi -e 's#(xynolog-worker):\S+#$1:local#' "$(/path/to/cli/dist/xynolog sett
 
 Two things make the stack use your build:
 
-- **The `:local` images, named.** A knowledge base's documents in `.xynolog/stack/` name the image each service runs, and the launcher pulls none tagged `:local`. Write `ghcr.io/xynolog/xynolog-<service>:local` for each `image` of a Xynolog service there, and the worker's, which is shared, as the image in its own document, the file `xynolog settings worker --path` prints; `:latest` there returns it to the published one. A document still naming `:latest` runs the published image, and your change is not in it. The Browser stays on its published image.
+- **The `:local` images, named.** A knowledge base's documents in `.xynolog/stack/` name the image each service runs, and the launcher pulls none tagged `:local`. Write `ghcr.io/xynolog/xynolog-<service>:local` for each `image` of a Xynolog service there, and the worker's, which is shared, as the image in its own document, the file `xynolog settings worker --path` prints; `:latest` there returns it to the published one. A document still naming `:latest` runs the published image, and your change is not in it.
 - **The launcher you just built**, not one installed with Homebrew. A launcher from an earlier release may not match images built from your tree.
 
 `make help` in each checkout lists its targets, and images' [LOCAL-BUILD.md](https://github.com/xynolog/images/blob/main/LOCAL-BUILD.md) covers the image builds, one image at a time among them.
@@ -52,7 +52,7 @@ xynolog logs --service worker      # follow one service
 xynolog start --service worker     # restart one after rebuilding its image
 ```
 
-In the Browser's console, `window.__XYNOLOG_BUS_LOG__ = true` logs one line for every bus event that page sends and receives, which is often the fastest way to see what a change did: see [Bus logging](https://github.com/xynolog/images/blob/main/e2e/docs/bus-logging.md). Every service's traces are at `http://localhost:16686` ([Observability](../operator/administration/OBSERVABILITY.md)).
+A program on an SDK, one of the launcher's verbs among them, logs one line for every bus event it sends and receives when `XYNOLOG_BUS_LOG=1` is in its environment, and a web page does when `window.__XYNOLOG_BUS_LOG__ = true` is set in its console. That is often the fastest way to see what a change did: see [Bus logging](https://github.com/xynolog/images/blob/main/e2e/docs/bus-logging.md). Every service's traces are at `http://localhost:16686` ([Observability](../operator/administration/OBSERVABILITY.md)).
 
 ## Related
 
