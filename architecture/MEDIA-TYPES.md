@@ -28,7 +28,7 @@ interface MediaTypeCapabilities {
   label: string;
   render:      'text' | 'image' | 'pdf' | 'none';
   anchoring:   'text-selector' | 'spatial' | 'none';
-  textSource: 'decode' | 'pdf-text-layer' | 'none';
+  textSource: 'decode' | 'derived' | 'none';
   authorable: boolean;
   uploadable: boolean;
   generatable: boolean;
@@ -49,7 +49,7 @@ and each SDK runs them.
 |---|---|---|---|
 | `text/markdown`, `text/plain`, `text/html` | `text` | `text-selector` | `decode` |
 | `application/json` | `text` | `text-selector` | `decode` |
-| `application/pdf` | `pdf` | `spatial` | `pdf-text-layer` |
+| `application/pdf` | `pdf` | `spatial` | `derived` |
 | `image/png`, `image/jpeg` | `image` | `spatial` | `none` |
 | Stored text (`text/css`, `text/csv`, …) | `none` | `none` | `decode` |
 | Stored binary (archives, `audio/*`, `video/*`) | `none` | `none` | `none` |
@@ -79,8 +79,8 @@ choice is permanent for every annotation ever created against the type.
   decoded text, not raw bytes — so nothing has to be derived before
   annotating.
 - **`spatial`** — position is the anchor. Characters are drawn at coordinates
-  rather than held at offsets, and the extracted text is a derived artifact that
-  re-extraction could shift. So a PDF annotation carries a `FragmentSelector`
+  rather than held at offsets, and the text is read out of them, so another
+  reading could shift it. So a PDF annotation carries a `FragmentSelector`
   (`page=N&viewrect=x,y,width,height`, in PDF points from the page's bottom-left
   corner) and, when the text is known, a `TextQuoteSelector`. The names are
   RFC 3778's, but the RFC measures from the top-left corner, so a program that
@@ -119,28 +119,32 @@ the five to one answer.
   [`encoding_cases.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/text/encoding_cases.ml)). An offset
   is counted in that text, so a reader that made another text of the same
   bytes would put its annotations somewhere else.
-- **`pdf-text-layer`** — parse the content stream, and where a page has no
-  glyphs, rasterize and OCR it. Roughly **2.9 seconds per scanned page**.
+- **`derived`** — read out of the bytes: parse the content stream, and where a
+  page has no words of its own, read the images on it with OCR. Roughly **2.9
+  seconds per scanned page**. PDF is the only such type. What is read
+  is added to the resource as its **anchored text**, one of its
+  representations.
 - **`none`** — no text to be had. No embedding, no vector search, no AI detection.
 
 **The two values are not two settings of one operation.** They name different
 work:
 
-| | `decode` | `pdf-text-layer` |
+| | `decode` | `derived` |
 |---|---|---|
 | cost | microseconds | minutes |
 | determinism | total | none, across engine versions |
-| artifact | none to persist | exactly one, canonical |
-| who may do it | anyone holding bytes | the Smelter alone — it needs the store |
+| what is kept of it | nothing | one file of the resource, in the record |
+| who does it | anyone holding bytes | a worker, for a job; or a person, who adds a text of their own |
 
 So they are separate surfaces, and a call site cannot mistake one for the other:
 decoding is every SDK's (`decodeRepresentation` in `@xynolog/core`); deriving is
-the Smelter's alone ([images/smelter](https://github.com/xynolog/images/tree/main/smelter), `extraction/src/extraction.rs`), and
-it stores what it derives.
+the Worker's ([images/worker](https://github.com/xynolog/images/tree/main/worker), over `packages/rust/pdf-text`), and
+every SDK reads what a worker added (`browse.resourceAnchoredText`).
 
-**Whether a type's text comes with places on a page is derived from this field**,
-not stored beside it — `pdf-text-layer` produces positioned runs, `decode` does
-not. A second stored field could contradict the one it came from.
+**Whether a type's text comes with places on a page follows from two of these
+fields**, and is not stored beside them: a `derived` text of a `spatial` type
+has a place for each word, and a decoded one has none. A field of its own could
+contradict the two it came from.
 
 `textSource: 'none'` is not a gap to fill. An image is annotatable
 (`anchoring: 'spatial'`) and carries no text; that combination is coherent and
@@ -166,10 +170,11 @@ the reading direction only.
 
 When a PDF is generated, the model writes [Typst](https://typst.app/) source
 and a pinned compiler in the worker image renders it. The result is an ordinary
-born-digital PDF: `textSource: 'pdf-text-layer'` reads it exactly as it reads a
-PDF someone uploaded, and every rung of the running example below applies
-unchanged. There is no second path and no authored sidecar — the PDF's own text
-layer carries the geometry.
+born-digital PDF, and its text is read exactly as that of a PDF someone
+uploaded: the PDF's own text layer carries the geometry, and there is no
+authored sidecar. The job that made the PDF reads that layer and adds the text,
+so nobody has to ask for it. The rest of the running example below applies
+unchanged.
 
 What differs is epistemic rather than mechanical: **for an authored PDF the
 system chose the coordinates rather than recovering them.** Nothing was scanned,
@@ -178,7 +183,7 @@ so there is no OCR, no confidence score, and no unread page.
 Two consequences for citations, both load-bearing:
 
 - **Citations carry page geometry, never text offsets.** A generated PDF's
-  claims are anchored in the text the Smelter derives from it, and land
+  claims are anchored in the text the job reads out of it, and land
   as `FragmentSelector` rects plus the quoted text. A `TextPositionSelector`
   would index the generated *string* and render nothing — a silent wrong, which
   is why the selector type is pinned by test.
@@ -189,8 +194,8 @@ Two consequences for citations, both load-bearing:
 Two properties of the renderer make this work, and both are enforced rather than
 assumed. The compile is **deterministic** — the creation timestamp is pinned on
 every invocation, because unpinned compiles of identical source produce
-different bytes, which would change the content checksum and make the Smelter
-re-embed a document that never changed. And **hyphenation stays on**: Typst
+different bytes, which would change the content checksum and have a document
+that never changed read and embedded again. And **hyphenation stays on**: Typst
 drops soft hyphens from the text layer, so a hyphenated word appears as two
 runs with no hyphen character, and the citation search absorbs the break instead
 of the renderer degrading the typography.
@@ -198,45 +203,59 @@ of the renderer degrading the typography.
 ## The running example: a PDF, end to end
 
 A PDF declares `render: 'pdf'`, `anchoring: 'spatial'`, `textSource:
-'pdf-text-layer'` — the hardest setting on every axis. Each numbered step below
+'derived'` — the hardest setting on every axis. Each numbered step below
 exists because of one of those three declarations.
 
 ### Ingest
 
 1. **`yield.resource`** with the bytes. The archivist appends to the event log,
    the system of record, and emits **`yield:created`**.
-2. **Three consumers take that event independently**, none waiting on the others:
+2. **Four followers take that event independently**, none waiting on the others:
    - **The Archivist** builds the resource's view. This makes the resource
-     openable, and it is also the `resourceId → checksum` index that later
-     stages rely on.
-   - **Smelter** plans an embed.
-   - **Weaver** folds it into the graph.
+     openable, and says which bytes are its display's and which text was read
+     from them.
+   - **The Steward** finds that nobody has read this PDF's text.
+   - **The Smelter** finds no text to index yet, and decides nothing.
+   - **The Weaver** folds it into the graph.
 
-### Smelting — recovering the text, and the geometry that indexes it
+### Reading the text, and the geometry that indexes it
 
-3. **Smelter takes the checksum of the bytes**, their SHA-256. For a `spatial`
-   type this is the identity of the derived artifact, not merely a freshness
-   stamp: two resources holding identical bytes share one artifact.
-4. **It reads the anchored-text store under that checksum**, before it parses
-   anything:
-   - **Hit** → the stored outcome is the outcome. No parse, no OCR.
-   - **Miss** → classify the document (native text layer, scanned, or hybrid),
-     extract, and store the result.
-5. **The stored artifact is an `ExtractionOutcome`** — `text`, `items`,
-   `method`, `pdfClass`, `ocrConfidence`, `unreadPages`, *or* a named decline.
-   Declines are cached too: "we recognized this and found nothing" costs one
-   recognition pass for the lifetime of those bytes.
-6. **It lands in the anchored-text store, at `{ab}/{cd}/{checksum}.json`**,
-   filed by the arithmetic the event log files a resource's events by
-   ([`shard_cases.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/archivist/shard_cases.ml)). The store
-   is a directory the deployment supplies, kept per knowledge base, so it
-   survives a restart and `xynolog clean --store anchored-text` can reclaim it.
-7. **Smelter chunks, embeds, and writes vectors.**
+3. **The Steward asks for a job** (`job:ask`): a `yield` job whose `yields` is
+   `anchored-text`, for whoever created the resource. It goes by a rule, that
+   every resource whose text is `derived` has the text of the bytes it has
+   ([`rules.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/steward/rules.ml)).
+   The dispatcher hands out what people asked for first, and then what a rule
+   asked for, the newest first.
+4. **A worker claims it and reads the PDF**, whose bytes it has from the
+   gateway. A page with a text layer gives its text and the place of each word.
+   A page that is a picture is read with OCR. No model is asked. PDFium and
+   `tesseract` each run in a process of their own, since the PDF is somebody
+   else's file.
+5. **What it read is a
+   [`PageAnchoredText`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/components/schemas/page_anchored_text.ml)**:
+   the text, its lines with each word's place, `method`, `pdfClass`,
+   `ocrConfidence` and `unreadPages`, *or* a named decline. A decline is added
+   as a text is: "we read this and found nothing" costs one reading for those
+   bytes.
+6. **The worker adds it to the resource**, with `POST
+   /resources/{id}/representations`: its `rel` is `anchored-text`, and its
+   `contentChecksum` is the SHA-256 of the bytes that were read. The Archivist
+   files it in the working tree, at
+   `.xynolog/anchored-text/{ab}/{cd}/{resourceId}/{contentChecksum}.json`, and
+   records **`yield:representation-added`**, with who added it and with which
+   programs it was read.
+
+### Smelting
+
+7. **The Smelter takes that event**, reads the text, chunks and embeds it, and
+   writes vectors. Each point says which bytes and which text it was made from.
 8. **It emits `smelt:settled { resourceId, contentChecksum, outcome }`** —
-   `indexed` or `skipped`. The vector stamp is written *before* this fires, so
-   anything released by the barrier is guaranteed to find it.
+   `indexed` or `skipped`. What it says of the resource is in the index
+   *before* this fires, so whoever waited for it is guaranteed to find it. A
+   PDF that was given new bytes keeps its old points until their text is there.
 
-There is exactly one writer of that artifact: the Smelter.
+There is one text for the bytes a resource has, and every reader takes it: the
+Smelter, the canvas and each job.
 
 ### The artifact's shape
 
@@ -272,34 +291,33 @@ an image included: the viewer asks for the resource's text with
 `browse.resourceAnchoredText(resourceId)` when it opens it, and nobody can
 draw until an answer gives it the text.
 
-A PDF's text has one producer. The Smelter derives it and the Archivist
-serves it, for every PDF, born-digital or scanned. pdf.js draws the pages in
-the browser and is never asked for their text: a second reading would be a
-second answer to what a rectangle quotes, kept in step with the first
-forever. Server-side: resolve the view → take the checksum of the resource's
-[display](FILESYSTEM.md#content) → a media type with no derived text is
-answered `no-map` at once → read the store → on a miss wait up to the
-Archivist's `settleWaitSeconds` for the Smelter to settle that content →
-re-read. The answer is the map, a stored decline, or a named absence:
-`not-yet`, `no-map` or `unknown`.
+A PDF's text is the one that was added to it, for every PDF, born-digital or
+scanned. pdf.js draws the pages in the browser and is never asked for their
+text: a second reading would be a second answer to what a rectangle quotes,
+kept in step with the first forever. A reader goes by the resource's
+description: take the checksum of its [display](FILESYSTEM.md#content) → a
+media type whose text is not derived is answered `no-map` → take the text whose
+`contentChecksum` is that checksum → read its bytes, by their own checksum, and
+unpack them. It never waits. The answer is the map, a decline, or a named
+absence: `not-yet` or `no-map`.
 
 What the viewer does with each:
 
 - **The map (`extracted`).** It holds the text. Annotating is on.
 - **`no-map`.** This media type has no text, so the viewer holds a text that
   is empty. Annotating is on, and a shape has no quote.
-- **`not-yet`, no answer yet, or an ask that failed.** It holds nothing.
-  Annotating is off, the viewer says it is waiting for the text, and it asks
-  again each time `anchoredTextReaskMs` has passed
-  (`protocol/definitions/tables/client/timing.ml`).
-- **A stored decline, or `unknown`.** It holds nothing and never will.
-  Annotating is off for good, the viewer says the text could not be read, and
-  it does not ask again.
+- **`not-yet`, or no answer yet.** It holds nothing. Annotating is off, and
+  the viewer says it is waiting for the text. It follows the resource, which
+  is told of each file it gains, so it reads the text once there is one.
+- **A decline.** It holds nothing. Annotating is off, and the viewer says the
+  text could not be read. That stands unless somebody adds a text.
+- **An ask that failed.** It holds nothing and says the same, and it asks again
+  when the resource is next answered.
 
-**The Smelter is on the path of every hand-drawn annotation.** A PDF it
-declined cannot be drawn on, and no PDF can be drawn on while it is down or
-behind. An annotation with geometry and no quote is made only where the text
-is held and has nothing under the shape.
+**Somebody reads a PDF before anybody draws on it.** One whose text was
+declined cannot be drawn on, and neither can one that no worker has read yet.
+An annotation with geometry and no quote is made only where the text is held
+and has nothing under the shape.
 
 ### Annotating
 
@@ -312,9 +330,10 @@ is held and has nothing under the shape.
     `TextQuoteSelector` when `textUnder` found anything. The archivist appends
     **`mark:added`** and replies `mark:create-ok`.
 12. **Or AI detection.** `job:create` → the Worker's `source::read`
-    (`images/packages/rust/worker-jobs/src/source.rs`) reads the stored artifact through
-    `browse.resource_anchored_text`, behind the same settle barrier the canvas
-    waits on. A worker never extracts. The model returns a verbatim quote; the
+    (`images/packages/rust/worker-jobs/src/source.rs`) reads the anchored text through
+    `browse.resource_anchored_text`, as the canvas does. A `mark` job never works
+    a text out: the queue keeps it back while the job for its resource's text is
+    open, and gives that one its place. The model returns a verbatim quote; the
     SDK's `reconcile` finds it in the text, and `annotation_of_span` builds the
     annotation: `locate` turns the span into one `FragmentSelector` per line.
 
@@ -325,30 +344,36 @@ is held and has nothing under the shape.
     whether their text was read from pixels — the source of `machineRead: true`,
     which marks a quote as recognized rather than authored.
 14. **Selectors are fixed at birth.** No stored event mutates a target. An
-    annotation created before its map existed keeps no quote, permanently — which
-    is why recognition happens at ingest rather than after annotation. The
+    annotation made without the text would keep no quote, permanently — which is
+    why nobody annotates before the text is there. The
     alternative, annotating now and patching the quote in later, would require
     mutable annotation targets, and the event log has no vocabulary for one.
 
-### When the artifact goes missing
+### When a text is missing, or wrong
 
-15. **Reconcile plans a `reanchor`** for a resource whose artifact is absent —
-    the third staleness class, alongside checksum drift and entity-tag drift.
-16. **A scoped rebuild command** re-anchors one resource or all, serialized, and
-    **fails loudly on partial completion**. That matters because a silently
-    incomplete rebuild presents as a missing quote, which is also what a document
-    with genuinely no text looks like.
-17. **`xynolog clean --store anchored-text`** reclaims the tree. Everything in it
-    is reproducible from bytes, so deleting costs recomputation and never data.
+15. **The Steward finds what is missing.** It looks at every resource when it
+    starts, when its stream opens again and at a set interval, so it finds one it
+    never heard of too. A job that failed for a passing reason is asked for again, as
+    often as the rule says.
+16. **The Smelter finds what it has not indexed.** Where it reconciles the index
+    with the catalog, a resource whose points were not made from the text it has
+    now is indexed again.
+17. **A wrong text is replaced by a better one**, added as in step 6, naming the
+    one it replaces. Anyone who may add a file may. The search goes by it from
+    then on, annotations keep the quotes they were made with, and the text
+    before it is an earlier version of the same file.
+
+The text is not made again from anything: it belongs to the record, and is
+committed with it.
 
 ## What the other media types skip
 
 Reading the PDF flow against a simpler row shows what each declaration bought.
 
-**Markdown** (`text-selector`, `decode`) skips steps 3–8's derived artifact
-entirely. The text is the bytes, so there is nothing to recover, nothing to
-store, no barrier to wait on, and no restart hazard. An annotation carries
-offsets into the text directly. Steps 1–2, 9, and 13–14 are identical.
+**Markdown** (`text-selector`, `decode`) skips steps 3–6 entirely. The text is
+the bytes, so there is nothing to recover, nothing to add and nothing to wait
+for, and the Smelter indexes it as soon as it is recorded. An annotation carries
+offsets into the text directly. Steps 1, 8–9 and 13–14 are identical.
 
 **An image** (`spatial`, `none`) takes the geometry half and none of the text
 half. Its viewer asks for its text as a PDF's does, and the answer is `no-map`,
@@ -389,17 +414,17 @@ exists only during an interval.
   (WebVTT, CEA-608) is the native text layer, ASR is the OCR, and a partially
   captioned file is the hybrid. The cost split is identical — one source is free
   and exact, the other is expensive and approximate.
-- **Everything about the derived artifact.** Content-addressed by checksum,
-  written once at ingest, consulted before re-deriving, stored where `clean` can
-  reclaim it, re-derivable when missing. ASR on a three-hour recording makes
-  this *more* necessary than OCR did, not less.
-- **The settle barrier, and annotating that waits behind it.** A place in
+- **How the text is kept.** Read once, by a job, and added to the resource as
+  its anchored text, named by the bytes it was read from; read from there by
+  everybody else; replaced by a person where it is wrong. ASR on a three-hour
+  recording makes this *more* necessary than OCR did, not less.
+- **Annotating that waits for the text.** A place in
   time is annotatable once the viewer holds the transcript, as a rectangle on
   a PDF is once it holds the text: a quote is captured when the annotation is
   made. An embedded caption track is readable in the browser through
   `TextTrack`, as a PDF's text layer is through pdf.js — and the PDF path
   does not read it there, because a second reader is a second answer to keep
-  in step. The same holds here: one producer, with a caption track playing
+  in step. The same holds here: one text, with a caption track playing
   the text layer's role and ASR playing OCR's.
 - **Selectors fixed at birth.** Unchanged, and for the same reason.
 
@@ -414,11 +439,12 @@ answer.
    Fragments composes its two dimensions rather than enumerating their
    combinations, and this axis should follow it.
 
-2. **"One artifact per representation" breaks.** A PDF representation has one
-   text layer. An audio representation can have several transcripts that are all
-   valid simultaneously: raw ASR, a human-corrected pass, translations, output
-   from a second engine. The representation checksum alone cannot distinguish
-   them, so the key needs a variant dimension — and "which transcript is *the*
+2. **"One text for the bytes" breaks.** The bytes of a display have one anchored
+   text, and a corrected one takes its place. A recording can have several
+   transcripts that are all
+   valid simultaneously: what was said, translations of it, output
+   from a second engine. The content checksum alone cannot distinguish
+   them, so the text needs a variant dimension — and "which transcript is *the*
    transcript" becomes a question the PDF path never had to ask.
 
 3. **Speaker attribution has no PDF analogue.** Diarization attributes text to
@@ -458,10 +484,10 @@ decide each axis knowingly:
   its anchoring model is not something later annotations can be migrated off.
 - **`textSource: 'none'` is a valid destination**, not a placeholder. It means
   no embedding, no search, and no AI detection for that type.
-- **Extraction that costs real time needs an artifact and a key.** Anything
-  above passthrough cost should be content-addressed by checksum, written once,
-  stored where `clean` can reclaim it, and re-derivable when absent. The PDF path
-  is the reference implementation.
+- **A text that costs real time to read is `derived`.** A job reads it once and
+  adds it to the resource as its anchored text, and everybody reads that. The
+  Steward asks for the job by itself, and it waits in the queue until there is a
+  worker that reads the type. The PDF path is the reference implementation.
 - **Row order matters** for extension lookup: `.xml`, `.yaml`, `.js`, `.ts` and
   `.webm` collide, and resolve to the first row declaring them.
 
@@ -469,5 +495,6 @@ decide each axis knowingly:
 
 - **[ANCHORING.md](ANCHORING.md)** — the anchoring pipeline in depth.
 - **[../../protocol/contract/W3C-SELECTORS.md](https://github.com/xynolog/protocol/blob/main/contract/W3C-SELECTORS.md)** — the selector types, and which apply to which anchoring model.
-- **[../../protocol/contract/ARCHIVIST.md](https://github.com/xynolog/protocol/blob/main/contract/ARCHIVIST.md)** — the wait step 8 relies on: a read of anchored text waits for the Smelter to settle.
+- **[../../protocol/contract/ARCHIVIST.md](https://github.com/xynolog/protocol/blob/main/contract/ARCHIVIST.md)** — how a text is added to a resource, and which one the resource shows.
+- **[../../protocol/contract/STEWARD.md](https://github.com/xynolog/protocol/blob/main/contract/STEWARD.md)** — how it is seen that a resource lacks its text, and what is asked for.
 - **[../../protocol/contract/TRANSPORT-CONTRACT.md](https://github.com/xynolog/protocol/blob/main/contract/TRANSPORT-CONTRACT.md)** — where the artifact crosses a process boundary.

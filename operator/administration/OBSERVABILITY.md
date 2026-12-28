@@ -31,19 +31,18 @@ the service has had something of its kind to do.
 An SDK's transports, in whatever process they run: an application, a script, and the
 services that reach the bus through an SDK. The dispatcher, the Archivist, the Weaver, the Smelter
 and the Librarian make no span of their own. The first four export the two bus rows; the Librarian
-exports those and `content.get_anchored_text`, for the anchored text it reads; the Worker service
-exports those and `content.put`, `content.get` and `content.get_anchored_text`, for the uploads and
+exports those and `content.get`, for the anchored text it reads; the Worker service
+exports those, `content.put` and `content.get`, for the uploads and
 reads it makes.
 
 | Span                   | Kind     | Attributes                                              | What it is                                    |
 |------------------------|----------|---------------------------------------------------------|-----------------------------------------------|
 | `bus.emit:{channel}`   | producer | `bus.channel`, and `bus.scope` on a frame in a resource scope, optional `thread.id` | A frame the client sent, in the trace of the work that sent it |
 | `bus.recv:{channel}`   | consumer | `bus.channel`, and `bus.scope` on a frame in a resource scope, optional `thread.id` | A frame the client received, and the work done for it, in the trace the frame was sent under |
-| `content.put`          | client   | `content.format`, `content.size_bytes`, optional `thread.id` | An upload |
+| `content.put`          | client   | `content.format`, `content.size_bytes`, optional `thread.id` | An upload: of a resource, or of one more file of one, such as its anchored text |
 | `content.get`          | client   | `resource.id`, and `content.stream` (`true`) on a read taken as a stream, optional `thread.id` | A read of a resource's bytes |
 | `content.get_graph`    | client   | `resource.id`, optional `thread.id` | A read of a resource's description |
 | `content.get_annotations` | client | `resource.id`, optional `thread.id` | A read of a resource's annotations |
-| `content.get_anchored_text` | client | `resource.id`, optional `thread.id` | A read of a resource's anchored text |
 
 The optional SDK-span `thread.id` is runtime metadata attached by a host
 OpenTelemetry API, including the Haskell API.
@@ -59,7 +58,6 @@ The gateway:
 | `archivist.resources.record` | client | `peer.service` (`archivist`)                      | traffic | An upload forwarded to the Archivist |
 | `archivist.resources.describe` | client | `peer.service` (`archivist`)                    | traffic | A JSON-LD description asked of the Archivist |
 | `archivist.resources.annotations` | client | `peer.service` (`archivist`)                 | traffic | A resource's annotations asked of the Archivist |
-| `archivist.resources.anchored_text` | client | `peer.service` (`archivist`)               | traffic | A resource's anchored text asked of the Archivist |
 | `archivist.content.get` | client  | `peer.service` (`archivist`)                            | traffic | Bytes read from the Archivist |
 | `archivist.events.replay` | client | `peer.service` (`archivist`)                           | traffic | A scope's persisted events read from the Archivist for a replay |
 
@@ -67,7 +65,7 @@ The Worker service:
 
 | Span                   | Kind     | Attributes                                              | When    | What it is                                    |
 |------------------------|----------|---------------------------------------------------------|---------|-----------------------------------------------|
-| `job:{jobType}`        | consumer | `job.type` (`mark`/`yield`), `job.motivation` on a `mark` job, `job.id`, `resource.id`, `xynolog.kb` | traffic | A job a worker held, from the claim that handed it over to the end of its attempt |
+| `job:{jobType}`        | consumer | `job.type` (`mark`/`yield`), `job.motivation` on a `mark` job, `job.yields` (`resource`/`anchored-text`) on a `yield` job, `job.id`, `resource.id`, `xynolog.kb` | traffic | A job a worker held, from the claim that handed it over to the end of its attempt |
 | `detection:prepare`    | internal | `resource.id`, `media.type`, `xynolog.kb` | traffic | A `mark` job's reading of its resource: the description's media type, and the text read by it |
 | `inference:structured` | internal | `inference.provider` (`anthropic`/`google`/`llamacpp`/`ollama`/`openai`/`together`/`vllm`), `inference.model`, `inference.max_tokens`, `xynolog.kb` | traffic | One generation a worker asked of its provider for an array of objects, from the request to its answer or its time bound |
 | `inference:text`       | internal | `inference.provider` (`anthropic`/`google`/`llamacpp`/`ollama`/`openai`/`together`/`vllm`), `inference.model`, `inference.max_tokens`, `xynolog.kb` | traffic | One generation a worker asked of its provider for text, from the request to its answer or its time bound |
@@ -312,6 +310,7 @@ The dispatcher:
 | Metric                       | Type             | Attributes                                              | When    | What it is                                    |
 |------------------------------|------------------|---------------------------------------------------------|---------|-----------------------------------------------|
 | `xynolog.job.queue.size`     | gauge            | `job.status` (`pending`/`running`/`complete`/`failed`/`cancelled`) | export | The jobs in the queue, by status |
+| `xynolog.steward.resources`  | gauge            | `job.rule`, `job.rule.outcome` (`waits`/`later`/`gives-up`/`unread`) | export | The resources that lack what a rule says must hold, such as PDFs with no text, by what the Steward last found of each. `waits`: a job for it is open. `later`: it is asked for again. `gives-up`: it is not asked for again, which is the number to watch. `unread`: what the rule wants to know of it could not be read, and is read again |
 
 The Archivist:
 
@@ -349,8 +348,8 @@ its providers:
 
 | Metric                       | Type             | Attributes                                              | When    | What it is                                    |
 |------------------------------|------------------|---------------------------------------------------------|---------|-----------------------------------------------|
-| `xynolog.job.outcome`        | counter          | `job.type` (`mark` / `yield`), `job.motivation` on a `mark` job, `job.outcome` (`completed` / `failed` / `released`), `xynolog.kb` | traffic | Every attempt a worker ended, by how. `released`: it gave the job back, as when it is stopped or the job is cancelled |
-| `xynolog.job.duration`       | histogram        | `job.type`, `job.motivation` on a `mark` job, `job.outcome`, `xynolog.kb` | traffic | How long a worker held each job, in ms    |
+| `xynolog.job.outcome`        | counter          | `job.type` (`mark` / `yield`), `job.motivation` on a `mark` job, `job.yields` (`resource` / `anchored-text`) on a `yield` job, `job.outcome` (`completed` / `failed` / `released`), `xynolog.kb` | traffic | Every attempt a worker ended, by how. `released`: it gave the job back, as when it is stopped or the job is cancelled |
+| `xynolog.job.duration`       | histogram        | `job.type`, `job.motivation` on a `mark` job, `job.yields` on a `yield` job, `job.outcome`, `xynolog.kb` | traffic | How long a worker held each job, in ms    |
 | `xynolog.detection.calls`    | counter          | `detection.label`, `detection.outcome` (`success`/`truncated`/`collapsed`/`timeout`/`error`), `detection.depth`, `detection.reroll`, `xynolog.kb` | traffic | Worker detection — one row per model call, failed attempts included |
 | `xynolog.detection.call.duration` | histogram   | `detection.label`, `detection.outcome`, `detection.depth`, `detection.reroll`, `xynolog.kb` | traffic | Worker detection per-call wall time |
 | `xynolog.detection.call.items` | histogram      | `detection.label`, `detection.outcome`, `detection.depth`, `detection.reroll`, `xynolog.kb` | traffic | Annotations returned per call — against input size, this is yield |

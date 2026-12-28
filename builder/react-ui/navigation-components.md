@@ -8,8 +8,7 @@ props, and the components report what the user did as events on the bus.
 |---|---|
 | `CollapsibleResourceNavigation` | A sidebar of fixed items followed by one tab per open resource, reorderable by drag or keyboard |
 | `SortableResourceTab` | One open-resource tab; `CollapsibleResourceNavigation` renders these |
-| `SimpleNavigation` | A titled sidebar of fixed items |
-| `NavigationMenu` | The Know and Moderate links, for a header dropdown or a sidebar |
+| `NavigationMenu` | The link to the knowledge page, for a header dropdown or a sidebar |
 | `ObservableLink` | A plain anchor that emits `nav:link-clicked` when clicked |
 
 ## CollapsibleResourceNavigation
@@ -43,17 +42,12 @@ not stay on a resource that is no longer open.
 `navigationMenu`, when given, renders in a dropdown under the header and receives a function that
 closes it.
 
-## SimpleNavigation
-
-Props: `SimpleNavigationProps`, with items of type `SimpleNavigationItem`. A title, a list of fixed
-items, and the same `Link`, `isCollapsed`, `icons` and dropdown (`dropdownContent`) as above. The
-collapse control emits `shell:sidebar-toggle`.
-
 ## NavigationMenu
 
-Takes `Link`, `routes` and a translate function `t`, and renders links to `routes.knowledge()`
-and `routes.moderate()`, or to `/know` and `/moderate` when `routes` lacks them. `currentPath` marks the current one with `aria-current="page"`, and
-`onItemClick` runs when either is clicked, which a dropdown uses to close itself.
+Takes `Link`, `routes` and a translate function `t`, and renders one link, with the text
+`t('know')`, to `routes.knowledge()`, or to `/know` when `routes` lacks it. Where `currentPath`
+is that page or one under it, the link has `aria-current="page"`. `onItemClick` runs when the
+link is clicked, which a dropdown uses to close itself.
 
 ## ObservableLink
 
@@ -64,5 +58,5 @@ browser follows it.
 ## Styling
 
 Each component's classes are defined beside it: `CollapsibleResourceNavigation.css`,
-`SimpleNavigation.css`, `NavigationMenu.css` and `NavigationTabs.css` in
-sdk's `typescript/react-ui/src/components/navigation/`.
+`NavigationMenu.css` and `NavigationTabs.css` in sdk's
+`typescript/react-ui/src/components/navigation/`.

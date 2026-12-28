@@ -1,6 +1,6 @@
 # What is in a knowledge base
 
-A knowledge base is a directory managed by both `git` and Xynolog. Your resource files live directly in its root, beside `.xynolog/`, which holds the knowledge base's identity, the documents describing its stack, and its event log. All of it is meant to be committed.
+A knowledge base is a directory managed by both `git` and Xynolog. Your resource files live directly in its root, beside `.xynolog/`, which holds the knowledge base's identity, the documents describing its stack, its event log, and the texts read out of its PDFs. All of it is meant to be committed.
 
 This page is what an operator needs to recognize and commit. How Xynolog reads and writes these files, and where everything derived from them is kept, is in [where a knowledge base lives on disk](../architecture/FILESYSTEM.md).
 
@@ -18,6 +18,9 @@ my-kb/
 │   ├── principals/                   # Event log: a stream for each person and agent (commit)
 │   │   └── {ab}/{cd}/{hash}/
 │   │       └── events-000001.jsonl
+│   ├── anchored-text/                # The text of each PDF, with the place of each word (commit)
+│   │   └── {ab}/{cd}/{resourceId}/
+│   │       └── {contentChecksum}.json
 │   └── stack/                        # What the knowledge base needs to run (commit)
 │       ├── knowledge-base.yaml
 │       ├── index.yaml
@@ -47,6 +50,10 @@ The two 2-character folders come from a hash of the resource's id or the DID, so
 Commit all of it to git alongside your resource files, so the full history travels with the repository. A knowledge base last run by images 26.12.1 or older also has `events/__system__/`, and newer images don't start until that folder is gone: [what to do first](./administration/MAINTENANCE.md#from-images-26121-or-older).
 
 Each line is one JSON event, and each annotation in it a W3C Web Annotation, so the log reads with any JSON tool and no Xynolog running: [Your knowledge base is files you own](../FILES-YOU-OWN.md#reading-it-with-no-xynolog-running) has recipes.
+
+### The texts of PDFs
+
+A worker reads the text out of each PDF once, and adds it to the PDF's resource as one more file: JSON, with each word and its place on its page, or the reason why there is no text. The file is named by the checksum of the PDF it was read from. Annotations quote it, and the search index is made from it. Nothing makes the same one again, so commit it. See [Anchoring](../architecture/ANCHORING.md#the-pipeline).
 
 ### `.xynolog/stack/`
 

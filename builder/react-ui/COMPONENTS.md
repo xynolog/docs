@@ -247,8 +247,8 @@ may be a render function `(isCollapsed, toggleCollapsed, navigationMenu) => Reac
 
 ### NavigationMenu
 
-The Know / Moderate nav. Every entry is shown to every authenticated user — no
-role gates it, because no role exists to gate it with. `currentPath` highlights the active one.
+The link to the knowledge page, shown to every authenticated user — no role gates it, because
+no role exists to gate it with. `currentPath` highlights it on that page.
 
 ```tsx
 <NavigationMenu Link={Link} routes={routes} t={t} currentPath={pathname} />
