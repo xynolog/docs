@@ -1,8 +1,8 @@
 # Where a knowledge base lives on disk
 
 A knowledge base's record lives in its own working tree: the resources, and, under `.xynolog/`, the
-event log and the texts read out of PDFs. Everything else is derived from that record and is kept
-outside the tree.
+event log, the messages of conversations and the texts read out of PDFs. Everything else is derived
+from that record and is kept outside the tree.
 
 Only the Archivist mounts the working tree. Every other service reaches content through it.
 
@@ -18,6 +18,11 @@ Only the Archivist mounts the working tree. Every other service reaches content 
     │   └── events-{seq}.jsonl
     ├── principals/{ab}/{cd}/{hash}/     # One stream per person or agent: what they are called
     │   └── events-{seq}.jsonl
+    ├── conversations/
+    │   ├── {ab}/{cd}/{conversationId}/  # One stream per conversation, beside its messages
+    │   │   ├── events-{seq}.jsonl
+    │   │   └── {resourceId}             # A message
+    │   └── given/{contentChecksum}      # Instructions or tool definitions a model was given
     └── anchored-text/{ab}/{cd}/{resourceId}/
         └── {contentChecksum}.json       # The text of a PDF, by the bytes it was read from
 
@@ -74,8 +79,8 @@ Any program can apply them, with no Xynolog running.
 
 Each resource's stream sits in one of 65,536 shards, chosen by a hash of the resource id and laid
 out as a two-level path (`ab/cd/`). So does the stream of each person and agent, by a hash of their
-DID. The vocabulary has one stream for the whole knowledge base. An event in either of those has no
-`resourceId`: it is about no resource. A file rotates at 10,000 events.
+DID, and that of each conversation, by a hash of its id. The vocabulary has one stream for the whole
+knowledge base. Only an event in a resource's stream has a `resourceId`. A file rotates at 10,000 events.
 
 ## Views
 

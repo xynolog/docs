@@ -1,6 +1,6 @@
 # What is in a knowledge base
 
-A knowledge base is a directory managed by both `git` and Xynolog. Your resource files live directly in its root, beside `.xynolog/`, which holds the knowledge base's identity, the documents describing its stack, its event log, and the texts read out of its PDFs. All of it is meant to be committed.
+A knowledge base is a directory managed by both `git` and Xynolog. Your resource files live directly in its root, beside `.xynolog/`, which holds the knowledge base's identity, the documents describing its stack, its event log, the messages of its conversations, and the texts read out of its PDFs. All of it is meant to be committed.
 
 This page is what an operator needs to recognize and commit. How Xynolog reads and writes these files, and where everything derived from them is kept, is in [where a knowledge base lives on disk](../architecture/FILESYSTEM.md).
 
@@ -18,6 +18,12 @@ my-kb/
 │   ├── principals/                   # Event log: a stream for each person and agent (commit)
 │   │   └── {ab}/{cd}/{hash}/
 │   │       └── events-000001.jsonl
+│   ├── conversations/                # Event log: a stream for each conversation, beside its messages (commit)
+│   │   ├── {ab}/{cd}/{conversationId}/
+│   │   │   ├── events-000001.jsonl
+│   │   │   └── {resourceId}          # A message
+│   │   └── given/
+│   │       └── {contentChecksum}     # Instructions or tool definitions a model was given
 │   ├── anchored-text/                # The text of each PDF, with the place of each word (commit)
 │   │   └── {ab}/{cd}/{resourceId}/
 │   │       └── {contentChecksum}.json
@@ -44,8 +50,9 @@ An append-only record of everything that has happened in the knowledge base. It 
 | `events/{ab}/{cd}/{resourceId}/` | One for each resource: its creation, annotations, tag changes, moves, and job lifecycle |
 | `vocabulary/` | One for the knowledge base: each entity type and tag schema added to its vocabulary |
 | `principals/{ab}/{cd}/{hash}/` | One for each person and agent: what they are called. `{hash}` is made from their DID, which the events in it state |
+| `conversations/{ab}/{cd}/{conversationId}/` | One for each conversation: its name, its turns, and each run of a model that answers one, with the tools it called. The messages are files beside it, each a resource with a stream of its own |
 
-The two 2-character folders come from a hash of the resource's id or the DID, so that no single folder grows too large ([Identifiers and shards](https://github.com/xynolog/protocol/blob/main/contract/ARCHIVIST.md#identifiers-and-shards)).
+The two 2-character folders come from a hash of the resource's id, the DID or the conversation's id, so that no single folder grows too large ([Identifiers and shards](https://github.com/xynolog/protocol/blob/main/contract/ARCHIVIST.md#identifiers-and-shards)).
 
 Commit all of it to git alongside your resource files, so the full history travels with the repository. A knowledge base last run by images 26.12.1 or older also has `events/__system__/`, and newer images don't start until that folder is gone: [what to do first](./administration/MAINTENANCE.md#from-images-26121-or-older).
 

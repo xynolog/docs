@@ -13,8 +13,8 @@ keep are rebuilt from them.
 - **Your sources, where they are.** Each file of a resource is in the repository, and Xynolog
   reads it in place. Nothing is copied into a store of Xynolog's own.
 - **The record.** The event log is append-only JSON lines under `.xynolog/`: a stream for each
-  resource, one for the knowledge base's vocabulary, and one for each person and agent, which says
-  what they are called ([where each is](operator/PROJECT-LAYOUT.md#the-event-log)). Each event names who sent it, by a
+  resource, one for the knowledge base's vocabulary, one for each person and agent, which says
+  what they are called, and one for each conversation, with its messages as files beside it ([where each is](operator/PROJECT-LAYOUT.md#the-event-log)). Each event names who sent it, by a
   `did:web` identifier, and when. An annotation is a
   [W3C Web Annotation](https://www.w3.org/TR/annotation-model/) in JSON-LD, anchored to the
   passage it is about by W3C selectors.
@@ -36,8 +36,8 @@ them is in the repository. Backing up the repository backs up the knowledge base
 ## What a line of the record says
 
 Each line is one event: its `type`, the `resourceId` of the stream it belongs to, the `userId` of
-whoever sent it, a `timestamp`, and a `payload`. One in the vocabulary's stream, or in a person's or
-an agent's, has no `resourceId`. A `mark:added` event's payload is the annotation
+whoever sent it, a `timestamp`, and a `payload`. One in any stream but a
+resource's has no `resourceId`. A `mark:added` event's payload is the annotation
 itself:
 
 ```json
