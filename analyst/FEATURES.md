@@ -47,7 +47,8 @@ xynolog yield --upload letters/brief-1891.pdf --language de
 |---|---|
 | The terminal | The one `--language` names. Without it, the one your computer is set to, and the command says which |
 | Xynolog Desktop | The one in the **Language** field of the window you add it in. The field may start at English whatever the scan is in, so look at it first |
-| A script or an AI application | The one it states. A scan that states none is read as English |
+| An AI application, through `xynolog mcp` | The one it states. Without it, the one your computer is set to |
+| A script | The one it states. A scan that states none is read as English |
 
 **It can't be changed afterwards.** If it was wrong, add a copy of the file, under another name, with the right one.
 
