@@ -242,8 +242,8 @@ exists because of one of those three declarations.
 6. **The worker adds it to the resource**, with `POST
    /resources/{id}/representations`: its `rel` is `anchored-text`, and its
    `contentChecksum` is the SHA-256 of the bytes that were read. The Archivist
-   files it in the working tree, [under the resource's id and that
-   checksum](../operator/PROJECT-LAYOUT.md#directory-structure), and records
+   files it in the working tree, [beside the resource's events and named by
+   that checksum](../operator/PROJECT-LAYOUT.md#directory-structure), and records
    **`yield:representation-added`**, with who added it and with which programs
    it was read. Of a scan, the version of `tesseract` there names the
    language data too, so it shows which language the text was read in.

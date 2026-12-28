@@ -97,11 +97,12 @@ drag      textUnder(map, rect) → [FragmentSelector, TextQuoteSelector]
 **The text is one of the resource's files.** A resource's anchored text is a
 representation of it, whose `rel` is `anchored-text` and whose
 `contentChecksum` says which bytes it was read from. It belongs to the record:
-the Archivist files it in the working tree, [under the resource's id and that
-checksum](../operator/PROJECT-LAYOUT.md#directory-structure), and the log says
-who added it, when, and with which programs it was read. A resource shows the
-text of the bytes it has now, and no other. New bytes take the old text out of
-its description, and bytes that come back bring theirs with them.
+the Archivist files it in the working tree, [beside the resource's events and
+named by that checksum](../operator/PROJECT-LAYOUT.md#directory-structure), and
+the log says who added it, when, and with which programs it was read. A
+resource shows the text of the bytes it has now, and no other. New bytes take
+the old text out of its description, and bytes that come back bring theirs with
+them.
 
 **A reader asks for it by its type.** The resource's own address gives the text
 to a reader whose `Accept` names it:

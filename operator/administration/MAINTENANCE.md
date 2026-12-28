@@ -74,7 +74,14 @@ Two of a knowledge base's own documents have another form in newer launchers. A 
    xynolog clean --store anchored-text
    ```
 
-2. **Rename the knowledge base's folder:** `git mv .xynolog .xyno`.
+2. **Rename the knowledge base's folder, and the one in it that holds its resources' events:**
+
+   ```bash
+   cd /path/to/kb
+   git mv .xynolog .xyno
+   git mv .xyno/events .xyno/resources
+   ```
+
 3. **In its `stack/index.yaml`,** delete the line `pdfsAtOnce` under `spec.smelter`.
 4. **In each document of its `stack/inference/`,** also those you do not start on, move the engine of `yield` one level down, under `resource`. The provider and the model stay as they are:
 
@@ -101,7 +108,7 @@ The list of what `local` serves begins empty:
 
 ### From images 26.12.1 or older
 
-Those images kept the entity types, the tag schemas, and what each person and agent is called in the folder `events/__system__/`. Newer ones keep each in [a stream of its own](../PROJECT-LAYOUT.md#the-event-log), and the archivist refuses to start while the old folder is there. Nothing moves its lines for you: save the vocabulary, delete the folder, and add the vocabulary again. Do it once for each knowledge base, in one clone:
+Those images kept the entity types, the tag schemas, and what each person and agent is called in a folder `__system__/` among the resources' events. Newer ones keep each in [a stream of its own](../PROJECT-LAYOUT.md#the-event-log), and the archivist refuses to start while that folder is there. Nothing moves its lines for you: save the vocabulary, delete the folder, and add the vocabulary again. Do it once for each knowledge base, in one clone:
 
 1. **Let the jobs finish or cancel them, take [the launcher's first two steps](#from-launcher-26121-or-older), and commit the record as it is.** Newer images can't read the old job queue, so a job that still waits or is under way is lost, and has to be asked for again. `xynolog status` counts both. For about a day after the upgrade the dispatcher logs `A stored job record that does not decode` for each job of the old queue, finished ones too, and then deletes it. That needs nothing from you. From then on, only git's history says who first added each type and schema, and when.
 
@@ -113,9 +120,9 @@ Those images kept the entity types, the tag schemas, and what each person and ag
 2. **Save the entity types and the tag schemas** outside the knowledge base, with [`jq`](https://jqlang.org/). A schema registered more than once is saved as it last was, and a line that is no JSON is passed over, as the archivist does.
 
    ```bash
-   cat .xyno/events/__system__/events-*.jsonl |
+   cat .xyno/resources/__system__/events-*.jsonl |
      jq -rR 'fromjson? | select(.type == "frame:entity-type-added") | .payload.entityType' > ~/my-kb-entity-types.txt
-   cat .xyno/events/__system__/events-*.jsonl |
+   cat .xyno/resources/__system__/events-*.jsonl |
      jq -cR 'fromjson? | select(.type == "frame:tag-schema-added") | .payload.schema' |
      jq -sc 'group_by(.id)[] | last' > ~/my-kb-tag-schemas.jsonl
    ```
@@ -127,7 +134,7 @@ Those images kept the entity types, the tag schemas, and what each person and ag
 4. **Delete the folder,** look at `git diff`, and commit:
 
    ```bash
-   rm -r .xyno/events/__system__
+   rm -r .xyno/resources/__system__
    git add .xyno && git commit -m "The record as newer images read it"
    ```
 

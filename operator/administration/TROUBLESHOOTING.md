@@ -265,14 +265,14 @@ A projection that disagrees with the event log is a bug in the projection, not m
 The archivist exits as it starts, and `xynolog logs --service archivist` says why:
 
 ```
-[fatal] The knowledge base at /kb holds events where no log is kept, in .xyno/events/__system__/events-000001.jsonl. Nothing was changed. Move that log to its place, or delete it, and start again.
+[fatal] The knowledge base at /kb holds events where no log is kept, in .xyno/resources/__system__/events-000001.jsonl. Nothing was changed. Move that log to its place, or delete it, and start again.
 ```
 
 It starts only when every event file of the knowledge base is in [a stream's folder](../PROJECT-LAYOUT.md#the-event-log). Events anywhere else would be in no view and no answer, and nothing would say so. What to do depends on the file it names:
 
 | The file is | What to do |
 |---|---|
-| In `events/__system__/` | Images 26.12.1 or older last ran this knowledge base. Follow [the steps for its record](MAINTENANCE.md#from-images-26121-or-older) from the first one. They save the vocabulary before they delete the folder |
+| In `events/`, or in `resources/__system__/` | Images 26.12.1 or older last ran this knowledge base. Follow [the steps for its record](MAINTENANCE.md#from-images-26121-or-older) from the first one. They save the vocabulary before they delete the folder |
 | In a stream's folder that was moved or renamed | Put the folder back. `git status .xyno` shows where it was |
 | A copy of a stream | Move the copy out of the knowledge base's folder |
 | In a folder that the layout does not list | Newer images have run this knowledge base. Name their release in the stack's documents ([Upgrading a stack](MAINTENANCE.md#upgrading-a-stack)) |

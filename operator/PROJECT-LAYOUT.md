@@ -9,32 +9,30 @@ This page is what an operator needs to recognize and commit. How Xynolog reads a
 ```
 my-kb/
 ├── .xyno/
-│   ├── config.yaml                   # Name and permanent identity (commit)
-│   ├── events/                       # Event log: a stream for each resource (commit)
+│   ├── config.yaml                     # Name and permanent identity (commit)
+│   ├── resources/                      # Event log: a stream for each resource, beside the texts of PDFs (commit)
 │   │   └── {ab}/{cd}/{resourceId}/
-│   │       └── events-000001.jsonl
-│   ├── vocabulary/                   # Event log: entity types and tag schemas (commit)
+│   │       ├── events-000001.jsonl
+│   │       └── {contentChecksum}.json  # The text of a PDF, with the place of each word
+│   ├── vocabulary/                     # Event log: entity types and tag schemas (commit)
 │   │   └── events-000001.jsonl
-│   ├── principals/                   # Event log: a stream for each person and agent (commit)
+│   ├── principals/                     # Event log: a stream for each person and agent (commit)
 │   │   └── {ab}/{cd}/{hash}/
 │   │       └── events-000001.jsonl
-│   ├── conversations/                # Event log: a stream for each conversation, beside its messages (commit)
+│   ├── conversations/                  # Event log: a stream for each conversation, beside its messages (commit)
 │   │   ├── {ab}/{cd}/{conversationId}/
 │   │   │   ├── events-000001.jsonl
-│   │   │   └── {resourceId}          # A message
+│   │   │   └── {resourceId}            # A message
 │   │   └── given/
-│   │       └── {contentChecksum}     # Instructions or tool definitions a model was given
-│   ├── anchored-text/                # The text of each PDF, with the place of each word (commit)
-│   │   └── {ab}/{cd}/{resourceId}/
-│   │       └── {contentChecksum}.json
-│   └── stack/                        # What the knowledge base needs to run (commit)
+│   │       └── {contentChecksum}       # Instructions or tool definitions a model was given
+│   └── stack/                          # What the knowledge base needs to run (commit)
 │       ├── knowledge-base.yaml
 │       ├── index.yaml
 │       └── inference/
 │           ├── anthropic.yaml
 │           └── ollama-gemma.yaml
-├── README.md                         # Optional, but recommended
-└── <your content>                    # Resource files — any structure you choose
+├── README.md                           # Optional, but recommended
+└── <your content>                      # Resource files — any structure you choose
 ```
 
 ### The project file
@@ -47,20 +45,20 @@ An append-only record of everything that has happened in the knowledge base. It 
 
 | Folder in `.xyno/` | What its streams record |
 |---|---|
-| `events/{ab}/{cd}/{resourceId}/` | One for each resource: its creation, annotations, tag changes, moves, and job lifecycle |
+| `resources/{ab}/{cd}/{resourceId}/` | One for each resource: its creation, annotations, tag changes, moves, and job lifecycle. The texts read out of a PDF are files beside it. The files you add stay where you put them |
 | `vocabulary/` | One for the knowledge base: each entity type and tag schema added to its vocabulary |
 | `principals/{ab}/{cd}/{hash}/` | One for each person and agent: what they are called. `{hash}` is made from their DID, which the events in it state |
 | `conversations/{ab}/{cd}/{conversationId}/` | One for each conversation: its name, its turns, and each run of a model that answers one, with the tools it called. The messages are files beside it, each a resource with a stream of its own |
 
 The two 2-character folders come from a hash of the resource's id, the DID or the conversation's id, so that no single folder grows too large ([Identifiers and shards](https://github.com/xynolog/protocol/blob/main/contract/ARCHIVIST.md#identifiers-and-shards)).
 
-Commit all of it to git alongside your resource files, so the full history travels with the repository. A knowledge base last run by images 26.12.1 or older also has `events/__system__/`, and newer images don't start until that folder is gone: [what to do first](./administration/MAINTENANCE.md#from-images-26121-or-older).
+Commit all of it to git alongside your resource files, so the full history travels with the repository. A knowledge base last run by images 26.12.1 or older has a folder `events/` in place of `resources/`, and newer images don't start on it: [what to do first](./administration/MAINTENANCE.md#from-images-26121-or-older).
 
 Each line is one JSON event, and each annotation in it a W3C Web Annotation, so the log reads with any JSON tool and no Xynolog running: [Your knowledge base is files you own](../FILES-YOU-OWN.md#reading-it-with-no-xynolog-running) has recipes.
 
 ### The texts of PDFs
 
-A worker reads the text out of each PDF once, and adds it to the PDF's resource as one more file: JSON, with each word and its place on its page, or the reason why there is no text. The file is named by the checksum of the PDF it was read from. Annotations quote it, and the search index is made from it. Nothing makes the same one again, so commit it. See [Anchoring](../architecture/ANCHORING.md#the-pipeline).
+A worker reads the text out of each PDF once, and adds it to the PDF's resource as one more file: JSON, with each word and its place on its page, or the reason why there is no text. The file is beside the resource's events, and is named by the checksum of the PDF it was read from. Annotations quote it, and the search index is made from it. Nothing makes the same one again, so commit it. See [Anchoring](../architecture/ANCHORING.md#the-pipeline).
 
 ### The stack's documents
 
@@ -105,9 +103,9 @@ A knowledge base after two resources have been added:
 
 % find .xyno -type f | sort
 .xyno/config.yaml
-.xyno/events/50/fa/47488f8a27471bf16f33aba56af90d12/events-000001.jsonl
-.xyno/events/66/71/1ed8b4936cfad473c2a7b14c22a945c0/events-000001.jsonl
 .xyno/principals/52/15/54f82a7d21f577abcfcae0b700ed9f749b02abfc1cfd0c8e3a2762267602e43b/events-000001.jsonl
+.xyno/resources/50/fa/47488f8a27471bf16f33aba56af90d12/events-000001.jsonl
+.xyno/resources/66/71/1ed8b4936cfad473c2a7b14c22a945c0/events-000001.jsonl
 .xyno/stack/index.yaml
 .xyno/stack/inference/anthropic.yaml
 .xyno/stack/inference/ollama-gemma.yaml

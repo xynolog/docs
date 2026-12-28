@@ -94,7 +94,7 @@ above.
 Which resource is, or has been, at a path:
 
 ```sh
-find .xyno/events -name '*.jsonl' -exec cat {} + |
+find .xyno/resources -name '*.jsonl' -exec cat {} + |
   jq -r --arg uri 'file://shared/copy.md' \
     'select(.payload | .storageUri == $uri or .toUri == $uri or .representation.storageUri == $uri) |
       .resourceId' |
@@ -105,7 +105,7 @@ Every annotation added to a resource, with its motivation, the passage it quotes
 and the software that generated it:
 
 ```sh
-cat .xyno/events/*/*/75cac8fed07641da9a9423a65108a2ce/events-*.jsonl |
+cat .xyno/resources/*/*/75cac8fed07641da9a9423a65108a2ce/events-*.jsonl |
   jq -c 'select(.type == "mark:added") | .payload.annotation |
     { id, motivation,
       quote: ([.target | objects | .selector | if type == "array" then .[] else . end
