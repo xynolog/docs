@@ -94,7 +94,7 @@ async function signIn(endpoint: HttpEndpoint, gatewayUrl: string): Promise<{ age
 
 ## Claiming jobs
 
-`client.job.claim({ accepts })` runs the claim protocol on the client's connection. Each entry of `accepts` is a `JobFilter`, a partial job description: `{ jobType: 'mark', params: { motivation } }` for the `mark` jobs of one motivation, or `{ jobType: 'yield' }`. A job matches a filter when every field the filter states equals the job's, and the worker is handed only jobs that match one of its filters. It pulls: it claims when the connection opens, again each time a job settles, on a matching `job:queued` while idle, and on every reconnect, and it waits when the dispatcher answers that nothing is pending. `job:queued` is a wake-up, not a reservation.
+`client.job.claim({ accepts })` runs the claim protocol on the client's connection. Each entry of `accepts` is a `JobFilter`, a partial job description: `{ jobType: 'mark', params: { motivation } }` for the `mark` jobs of one motivation, or `{ jobType: 'yield', params: { yields: 'resource' } }` for the jobs that make a resource. A job matches a filter when every field the filter states equals the job's, and the worker is handed only jobs that match one of its filters. It pulls: it claims when the connection opens, again each time a job settles, on a matching `job:queued` while idle, and on every reconnect, and it waits when the dispatcher answers that nothing is pending. `job:queued` is a wake-up, not a reservation.
 
 What it returns is the worker's claims:
 

@@ -351,14 +351,16 @@ What a host sees meanwhile:
 
 For an image the answer is that its media type has no text, which the canvas holds as a text that
 is empty: `data-annotate-deferred` becomes `"false"`, `data-drawing-mode` names the shape, the
-line goes, and a shape is made with no quote. While there is no answer, or the ask fails, the
-canvas goes on asking. If the answer is that there will be no text, the line says the text could
-not be read, and the canvas takes no drawing for as long as it is mounted. A canvas given no
+line goes, and a shape is made with no quote. If the ask fails, the line says the text could not be
+read, and the canvas takes no drawing until a later answer gives it the text. A canvas given no
 `session` paints, asks nothing and shows no line.
 
 The line is translated, so a canvas with a `session` is mounted inside a `TranslationProvider`
 (see [INTERNATIONALIZATION.md](INTERNATIONALIZATION.md)). The PDF canvas that `ResourceViewer` and
-`AnnotateView` mount keeps the same rule, and says it on `.xynolog-pdf-annotation-canvas`.
+`AnnotateView` mount keeps the same rule, and says it on `.xynolog-pdf-annotation-canvas`. A PDF has
+its text once somebody has added it, a worker as a rule. Until then its canvas waits, and it holds the
+text as soon as the resource has one. Where whoever read the PDF found no text in it, the line says
+that the text could not be read, and the canvas takes no drawing unless a text is added.
 
 ### Supported Shapes
 
