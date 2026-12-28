@@ -201,29 +201,17 @@ const {
 
 Delegated detection is driven by the session-scoped **mark state unit**
 (`createMarkStateUnit`, in `@xynolog/sdk`). The resource-viewer page state unit
-owns one per resource and exposes it as `stateUnit.mark`. It tracks six
+owns one per resource and exposes it as `stateUnit.mark`. It tracks four
 observables that the UI reads via `useObservable`:
 
-- `mark.delegatingMotivation$` — the motivation of the delegated job in progress (or `null` when idle)
-- `mark.progress$` — the latest `JobProgress`; a finished or cancelled job's stays until it is dismissed or the next job begins, and a failed job's is cleared
-- `mark.progressMotivation$` — the motivation that progress is of, which outlasts the job: `UnifiedAnnotationsPanel` gives the progress to that motivation's panel
-- `mark.failure$` — why the last job ended without completing (or `null`): a `JobCancelledError` for a cancelled job, whose display stays in its cancelled form
-- `mark.jobId$` — the delegated job's id, from the queue's answer to its creation to the job's end (or `null`); what `client.job.cancel` takes
+- `mark.delegatingMotivation$` — the motivation of the job under way (or `null` when idle)
+- `mark.job$` — the job itself, as the queue has it: from the queue's answer to its creation, through its end, until it is dismissed (or `null`). Who has it, how far they are, what it was asked to do and what was made for it are all read from it, and its `metadata.id` is what `client.job.cancel` takes
+- `mark.failure$` — why the job is followed no further: it failed, it was cancelled, or a request about it did not go through (or `null`). Beside a job that has not ended, it says only that nothing more is learnt of it here
 - `mark.pendingAnnotation$` — a pending manual annotation awaiting a body
 
-It is asked three things, each of its own resource: `mark.requestDelegate(params)`
-delegates a `mark` job and follows it, `mark.cancelPending()` drops the annotation
-being composed, and `mark.dismissProgress()` clears an ended job's display.
-
-A delegated job that says nothing for `delegateSilenceMs` (three minutes, in
-[`protocol/definitions/tables/client/timing.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/client/timing.ml)) is
-reported on the local channel `mark:delegate-timeout`. The signal ends nothing:
-the job goes on, the state unit keeps following it, and
-`delegatingMotivation$` stays set until the job ends. A frame on the job's
-channels that the follower refuses is not the job saying something: the
-silence goes on being counted past it. Saying the silence is all the unit does
-when it falls due: it does not ask for the job's status, which the follower
-already asks for once the job has said nothing for `jobSilenceMs`.
+It is asked three things, each of its own resource: `mark.requestDelegate(params, askedOf?)`
+asks for a `mark` job and follows it, `mark.cancelPending()` drops the annotation
+being composed, and `mark.dismissJob()` clears an ended job's display.
 
 To trigger detection, a panel asks the mark unit — there is no handler to wire
 up and no detection context object:
@@ -232,14 +220,16 @@ up and no detection context object:
 import { useObservable } from '@xynolog/react-ui';
 
 function DelegateReferences({ stateUnit }: { stateUnit: ResourceViewerPageStateUnit }) {
-  // Read the delegated job's live state from the mark state unit
+  // Read the delegated job as it stands from the mark state unit
   const delegatingMotivation = useObservable(stateUnit.mark.delegatingMotivation$) ?? null;
-  const progress = useObservable(stateUnit.mark.progress$) ?? null;
+  const job = useObservable(stateUnit.mark.job$) ?? null;
+  // How far whoever has the job is, once they have said.
+  const reported = job?.status === 'running' && 'percentage' in job.progress ? `${job.progress.percentage}%` : '';
 
   const handleDetect = () => {
     // The mark unit runs client.mark.delegate(...) for its own resource and
     // follows the job. The request carries the job's params, its motivation
-    // among them.
+    // among them. A second argument asks one person or agent by DID.
     stateUnit.mark.requestDelegate({
       motivation: 'linking',
       entityTypes: ['Person', 'Organization'],
@@ -248,68 +238,69 @@ function DelegateReferences({ stateUnit }: { stateUnit: ResourceViewerPageStateU
 
   return (
     <button onClick={handleDetect} disabled={!!delegatingMotivation}>
-      {delegatingMotivation ? `Detecting… ${progress?.message ?? ''}` : 'Detect references'}
+      {delegatingMotivation ? `Detecting… ${reported}` : 'Detect references'}
     </button>
   );
 }
 ```
 
-### Job Lifecycle (the unified job channels)
+### Following a job
 
-`mark.delegate(resourceId, params)` dispatches a `job:create` request
-and streams progress on the **unified job channels**:
+`mark.delegate(resourceId, params)` dispatches a `job:create` request, and
+follows the job on one channel, **`job:announce`**: the queue tells every client
+how a job stands each time it changes. The call gives the job at each change,
+the mark state unit keeps the latest in `job$`, and the panel just reads that.
+A job that failed ends the call in a `JobFailedError`, and one that was
+cancelled in a `JobCancelledError`.
 
-- `job:report-progress` - progress updates while the job runs
-- `job:complete` - the job finished successfully
-- `job:fail` - the job failed
+### The display of a job
 
-A cancellation is announced on none of them. The job's follower learns of one
-from the job's status, which it asks for once the job has said nothing for
-`jobSilenceMs`, and the delegation ends in a `JobCancelledError`.
+`DelegateProgress` shows a job from the job alone, and a panel composes it
+through `DelegateShell`:
 
-The mark state unit subscribes to these (filtered by its own `jobId`) and drives
-`delegatingMotivation$` / `progress$` from them; the panel just reads those
-observables.
+- A job that waits says so, since when, and whom it was asked of. One that waits again says how the attempt before ended.
+- A job somebody has says who, how far they are, and when they last said something of it. It may be a person who has it, and the job goes on however long ago that was.
+- A job that was asked to stop says so, and by whom. It is shown as cancelled once it is.
+- A job that has ended stays until it is dismissed.
 
-### The progress display's one control
+Every display has one control, ✕. While the job goes on it asks for the job to
+be stopped, through `client.job.cancel(jobId)`; from the click it reads
+**Cancelling…** and cannot be pressed again until the job is over, and a refused
+request, or an answer that is not `accepted`, gives it back. Once the job has
+ended it closes the display. Until the queue has answered with the job, there is
+no control.
 
-Every delegated job's progress display has one control, ✕. While the job runs
-it cancels it, through `client.job.cancel(jobId)`; from the click it reads
-**Cancelling…** and cannot be pressed again until the job ends, and a refused
-request, or an answer of `false`, gives it back. Once the job has ended it
-closes the display. A job the queue has not named yet has no control.
-
-`markJobControls(session, mark, jobId)` makes a mark panel's controls, whose
+`markJobControls(session, mark, job)` makes a mark panel's controls, whose
 close asks the mark unit to dismiss, and
-`delegatedJobControls(session, jobId, onDismiss)` any other display's.
+`delegatedJobControls(session, job, onDismiss)` any other display's.
 `DelegateShell` takes nothing else, so no display can be composed without
 naming the job it follows.
 
-A cancelled job keeps what it committed: a mark job stops after the piece it is
-working on, and that piece's annotations stand. Its display stays, in its
-cancelled form, until it is closed: the status line says it was cancelled, and
-the bar stays where the job stopped. `DelegateProgress`'s `ended` is
-`false | 'completed' | 'cancelled'`, and `DelegateShell` sets it from its
-`isDelegating` and `cancelled` props. The SDK's read-through cache refreshes itself off the resource's
-`browse.*` live queries when `job:complete` lands, so **no manual cache
-invalidation is needed** — newly created annotations appear automatically.
+A cancelled job keeps what was committed for it: the annotations made before it
+stopped stand, and the bar stays where the job stopped.
 
-For UI side effects (toasts, scroll), subscribe to the same job channels with
-`useEventSubscriptions`, scoping by `resourceId`:
+The SDK's read-through cache refreshes the resource's `browse.*` live queries as
+each annotation is recorded, so **no manual cache invalidation is needed** —
+newly created annotations appear automatically.
+
+For UI side effects (toasts, scroll), subscribe to `job:announce` with
+`useEventSubscriptions`, scoping by the job's resource. A change may be announced
+more than once, so act on a job's end once:
 
 ```typescript
 import { useEventSubscriptions } from '@xynolog/react-ui';
 
 function DelegatedJobMonitor({ resourceId }: { resourceId: ResourceId }) {
+  const seen = useRef(new Set<JobId>());
+
   useEventSubscriptions({
-    'job:complete': (e) => {
-      if (e.resourceId === resourceId) {
-        // The SDK cache refreshes off the same event — react here for
-        // UI side effects only (toasts, scroll, etc.).
-      }
-    },
-    'job:fail': (e) => {
-      if (e.resourceId === resourceId) { /* show error */ }
+    'job:announce': ({ job }) => {
+      if (job?.params.resourceId !== resourceId) return;
+      if (job.status !== 'complete' && job.status !== 'failed') return;
+      if (seen.current.has(job.metadata.id)) return;
+      seen.current.add(job.metadata.id);
+      // UI side effects only (toasts, scroll, etc.): `made` on a complete
+      // job, `error` on one that failed.
     },
   });
 }
@@ -360,14 +351,16 @@ What a host sees meanwhile:
 
 For an image the answer is that its media type has no text, which the canvas holds as a text that
 is empty: `data-annotate-deferred` becomes `"false"`, `data-drawing-mode` names the shape, the
-line goes, and a shape is made with no quote. While there is no answer, or the ask fails, the
-canvas goes on asking. If the answer is that there will be no text, the line says the text could
-not be read, and the canvas takes no drawing for as long as it is mounted. A canvas given no
+line goes, and a shape is made with no quote. If the ask fails, the line says the text could not be
+read, and the canvas takes no drawing until a later answer gives it the text. A canvas given no
 `session` paints, asks nothing and shows no line.
 
 The line is translated, so a canvas with a `session` is mounted inside a `TranslationProvider`
 (see [INTERNATIONALIZATION.md](INTERNATIONALIZATION.md)). The PDF canvas that `ResourceViewer` and
-`AnnotateView` mount keeps the same rule, and says it on `.xynolog-pdf-annotation-canvas`.
+`AnnotateView` mount keeps the same rule, and says it on `.xynolog-pdf-annotation-canvas`. A PDF has
+its text once somebody has added it, a worker as a rule. Until then its canvas waits, and it holds the
+text as soon as the resource has one. Where whoever read the PDF found no text in it, the line says
+that the text could not be read, and the canvas takes no drawing unless a text is added.
 
 ### Supported Shapes
 
@@ -584,7 +577,8 @@ See [EVENTS.md](EVENTS.md) for complete real-time collaboration architecture.
 - `ANNOTATORS` - The registry: one `Annotator` per annotation type
 - `annotatorKeyForMotivation(motivation)` - The registry key for a W3C motivation
 - `stateUnit.mark.requestDelegate(params)` - Delegate an annotation pass of the unit's resource, with a `mark` job's params
-- `useObservable(stateUnit.mark.delegatingMotivation$)` - Read the delegated job's live state
+- `useObservable(stateUnit.mark.job$)` - Read the delegated job as it stands
+- `useObservable(stateUnit.mark.delegatingMotivation$)` - Read the motivation of the job under way
 
 ### Types
 

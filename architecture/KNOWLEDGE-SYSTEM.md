@@ -9,6 +9,8 @@ The knowledge base itself is inert — no goals, no decisions, never initiating 
 
 All seven are reached only over the bus and expose no public business methods; the pipelines are followers of the record ([TRANSPORT-CONTRACT.md § What repairs a passing frame](https://github.com/xynolog/protocol/blob/main/contract/TRANSPORT-CONTRACT.md#what-repairs-a-passing-frame)): each keeps a cursor for each log it follows and sweeps the record at its start and each time its stream opens again, and repairs what its store lost (the Weaver's reconcile once its first sweep is done, the Smelter's reconcile where it starts a log with no cursor). All seven run standalone, none in the gateway, split by store affinity: the record's three (Stower, Browser, CloneTokenManager) are the Archivist's, a Rust service ([images/archivist](https://github.com/xynolog/images/tree/main/archivist)) in which they are its commands, its browse reads and its clone tokens; the LLM-bound pair (Gatherer, Matcher) in the Librarian ([images/librarian](https://github.com/xynolog/images/tree/main/librarian)), and each projection as part of its store's stack: the Weaver ([images/weaver](https://github.com/xynolog/images/tree/main/weaver)) and the Smelter ([images/smelter](https://github.com/xynolog/images/tree/main/smelter)). The Librarian, the Weaver and the Smelter are each a Rust service. Callers never call into an actor directly; they put a message on the bus and trust the actor is listening.
 
+The **Steward** is none of the seven, since it keeps no store and answers nobody. It follows the record as the pipelines do, and holds it to rules: where a resource lacks what a rule says it must have, such as the text of a PDF, the Steward asks the job queue for the job that gives it that. It runs in the dispatcher's container. The rules, and what it does by them, are in [its protocol](https://github.com/xynolog/protocol/blob/main/contract/STEWARD.md).
+
 The third derived read model — the materialized views — is deliberately **not** pipeline-maintained: the Archivist changes a resource's view as part of appending each event, before the event is published, so subscribers get a read-your-writes guarantee that a fire-and-forget pipeline cannot provide.
 
 **The seam rule (standing).** Any new read path that consumes an eventually-consistent projection (the graph, the vectors) for content that may have *just been written* MUST declare its ordering semantics, in a comment at the read — one of exactly two choices:
@@ -37,16 +39,14 @@ graph TB
         ARCH["xynolog-&lt;kb&gt;-archivist<br/>Stower · Browser · CloneTokenManager"]
         QD["xynolog-qdrant<br/>Qdrant — every KB's vector index"]
         NEO["xynolog-&lt;kb&gt;-neo4j<br/>Neo4j — graph projection"]
-        ANCH[("anchored-text store")]
         VIEWS[("views<br/>resources/ · projections/")]
-        TREE[("KB working tree<br/>content · event log · git state")]
+        TREE[("KB working tree<br/>content · anchored texts · event log · git state")]
     end
 
     OL["xynolog-ollama<br/>Ollama — embeddings · local inference"]
 
     ARCH -->|rw| TREE
     ARCH --> VIEWS
-    ARCH --> ANCH
     SMELT -->|HTTP| ARCH
 
     WEAVE --> NEO
@@ -63,7 +63,7 @@ graph TB
 
     class LIB,SMELT,WEAVE,ARCH svc
     class QD,NEO,OL infra
-    class ANCH,VIEWS store
+    class VIEWS store
     class TREE record
 
     LIB ~~~ SMELT
@@ -72,12 +72,12 @@ graph TB
     TREE ~~~ OL
     NEO ~~~ TREE
     NEO ~~~ VIEWS
-    QD ~~~ ANCH
+    QD ~~~ VIEWS
 
     style G2 fill:none,stroke:#888,stroke-width:1.5px,stroke-dasharray:6 4
 ```
 
-This is the knowledge-system cut of [CONTAINER-TOPOLOGY.md](../operator/CONTAINER-TOPOLOGY.md)'s state view, same grammar throughout: the librarian reads in from above, the dashed frame is the record's world — its actors, its projections, its stores — and Ollama serves embeddings and inference below. The deep-blue cylinder is the working tree — the git-tracked system of record; every purple store is derived from it. Actor placement rides the labels (Stower, Browser, and CloneTokenManager in the archivist; Gatherer and Matcher in the librarian); the bus flows that drive these actors are the sections below. Each label begins with its container's name, where `<kb>` is the knowledge base's did:web domain made safe for a name ([the launcher's names](../operator/services/OVERVIEW.md#the-launchers-names)).
+This is the knowledge-system cut of [CONTAINER-TOPOLOGY.md](../operator/CONTAINER-TOPOLOGY.md)'s state view, same grammar throughout: the librarian reads in from above, the dashed frame is the record's world — its actors, its projections, its stores — and Ollama serves embeddings and inference below. The deep-blue cylinder is the working tree — the git-tracked system of record; the purple one, the views, is derived from it. Actor placement rides the labels (Stower, Browser, and CloneTokenManager in the archivist; Gatherer and Matcher in the librarian); the bus flows that drive these actors are the sections below. Each label begins with its container's name, where `<kb>` is the knowledge base's did:web domain made safe for a name ([the launcher's names](../operator/services/OVERVIEW.md#the-launchers-names)).
 
 ## Storage layout
 
@@ -88,7 +88,7 @@ This is the knowledge-system cut of [CONTAINER-TOPOLOGY.md](../operator/CONTAINE
 | **Content Store** | Working-tree files addressed by `storageUri` (documents, images, PDFs); the Archivist's container is the only one that mounts the tree | Stower registers; all other byte reads ride the Archivist's HTTP surface (the gateway proxies for external clients) |
 | **Graph** | Eventually consistent relationship projection for traversal queries (backlinks, entity networks) | Weaver projects; Gatherer/Matcher traverse and search |
 | **Vectors** | Embedding vectors in Qdrant for semantic similarity search; eventually consistent | Smelter projects; Gatherer/Matcher search |
-| **Anchored text** | Geometry maps of resources' [displays](FILESYSTEM.md#content), from PDF/OCR extraction, keyed by content checksum (see [ANCHORING.md](ANCHORING.md)) | Smelter produces it (sole producer) and stores each entry over the Archivist's HTTP surface; the Archivist, the only container that mounts it, serves it (`GET /resources/:id/anchored-text`), which every client reaches through the gateway |
+| **Anchored text** | The text of a resource whose bytes are not their own text, such as a PDF, with the place of each word (see [ANCHORING.md](ANCHORING.md)). It is one of the resource's files, in the working tree under `.xynolog/`, and part of the record | A worker adds it for a job, or a person does, with `POST /resources/:id/representations`; the Archivist files and records it. A reader finds it in the resource's description, and reads its bytes as it reads any file's |
 
 ## The seven KB actors
 
@@ -96,7 +96,7 @@ Five access actors mediate reads and writes — the record's three (Stower, Brow
 
 ### Stower (archivist)
 
-The single write gateway. Bus commands (`mark:create-request`, `mark:commit`, `yield:create`, `job:complete`, …) become domain events on the event log and content registrations; replies (`*-ok` / `*-failed`) confirm completion, and every appended event is published as a fact. Nothing else appends to the log or writes the content store. Each command, its refusals and what it records are in [the Archivist's protocol](https://github.com/xynolog/protocol/blob/main/contract/ARCHIVIST.md#commands).
+The single write gateway. Bus commands (`mark:create-request`, `mark:commit`, `yield:create`, `job:append`, …) become domain events on the event log and content registrations; replies (`*-ok` / `*-failed`) confirm completion, and every appended event is published as a fact. Nothing else appends to the log or writes the content store. Each command, its refusals and what it records are in [the Archivist's protocol](https://github.com/xynolog/protocol/blob/main/contract/ARCHIVIST.md#commands).
 
 ### Browser (archivist)
 
@@ -120,7 +120,7 @@ Follows the record and keeps the graph projection in sync; beyond the bus and th
 
 ### Smelter (projection pipeline)
 
-The vector pipeline. It reaches everything over the network: events arrive over SSE, content bytes are fetched from the archivist verbatim (the checksum stamped onto every upsert must hash exactly the stored bytes), chunks are embedded (Voyage AI or Ollama) and indexed into Qdrant. It is also the sole producer of the anchored text, derived during the same ingest read and stored over the Archivist's HTTP surface: the Archivist is the only container that mounts the store. It is a follower of the record ([TRANSPORT-CONTRACT.md § What repairs a passing frame](https://github.com/xynolog/protocol/blob/main/contract/TRANSPORT-CONTRACT.md#what-repairs-a-passing-frame)): a cursor for each resource's log, kept on its container's own disk, and a sweep of the record at its start and each time its stream opens again, so what it missed while running is read from the record. A resource it starts with no cursor (every one, when its container is made again or its index made anew) it starts by reconciling Qdrant against the catalog — membership *and* content freshness via the checksum stamps — re-embedding what's missing or stale and purging orphans, so a wiped volume recovers by restart. The index states the embedding model and the chunking it was made by, and one made by another is cleared and filled again whole. One resource's events are taken a run at a time and in the order they were recorded, consecutive annotations embedded in one batch, and those of different resources in no fixed order. What it does, rule by rule, is [the Smelter's protocol](https://github.com/xynolog/protocol/blob/main/contract/SMELTER.md).
+The vector pipeline. It reaches everything over the network: events arrive over SSE, content bytes are fetched from the archivist verbatim (the checksum stamped onto every upsert must hash exactly the stored bytes), chunks are embedded (Voyage AI or Ollama) and indexed into Qdrant. A resource whose text is not its bytes, such as a PDF, is indexed by its anchored text, once somebody has added one: the Smelter makes none, and opens no PDF. It is a follower of the record ([TRANSPORT-CONTRACT.md § What repairs a passing frame](https://github.com/xynolog/protocol/blob/main/contract/TRANSPORT-CONTRACT.md#what-repairs-a-passing-frame)): a cursor for each resource's log, kept on its container's own disk, and a sweep of the record at its start and each time its stream opens again, so what it missed while running is read from the record. A resource it starts with no cursor (every one, when its container is made again or its index made anew) it starts by reconciling Qdrant against the catalog — membership *and* content freshness via the checksum stamps — re-embedding what's missing or stale and purging orphans, so a wiped volume recovers by restart. The index states the embedding model and the chunking it was made by, and one made by another is cleared and filled again whole. One resource's events are taken a run at a time and in the order they were recorded, consecutive annotations embedded in one batch, and those of different resources in no fixed order. What it does, rule by rule, is [the Smelter's protocol](https://github.com/xynolog/protocol/blob/main/contract/SMELTER.md).
 
 ## See also
 

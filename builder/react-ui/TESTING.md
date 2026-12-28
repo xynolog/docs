@@ -416,9 +416,6 @@ it('should navigate with keyboard', async () => {
 
   await user.tab();
   expect(screen.getByRole('link', { name: 'know' })).toHaveFocus();
-
-  await user.tab();
-  expect(screen.getByRole('link', { name: 'moderate' })).toHaveFocus();
 });
 ```
 

@@ -101,7 +101,7 @@ The workers' image is named by their own document ([The workers' document](#the-
 
 Each container a document describes is given the memory ceiling its `resources.limits.memory` states, a whole number of gigabytes or megabytes (`2G`, `512M`). `xynolog init` writes 2G for each of Xynolog's services. Each worker's is the workers' document's; the ceilings of Ollama and the telemetry containers are the launcher's own, and `--dry-run` shows the ceiling each container is given.
 
-Two services size themselves by theirs. The gateway takes half of its memory for what it holds queued to its streams, and the rest for connections. The smelter works on as many PDFs at once as the KnowledgeIndex's `spec.smelter.pdfsAtOnce` says. Deriving a scanned document's text holds a page in pixels and an OCR process, and 2G holds one, so `xynolog init` writes one for each 2G of the smelter's ceiling. A knowledge base of large scans is derived sooner with a larger ceiling and a larger number; more PDFs at once than the ceiling holds at 2G each is a smelter that can run out of memory.
+The gateway sizes itself by its own: it takes half of its memory for what it holds queued to its streams, and the rest for connections. A worker does not. The one that reads PDFs, `local`, reads one scanned page at a time, whatever its ceiling, and does one job that reads a PDF at a time for each knowledge base.
 
 ### Inference
 
@@ -115,9 +115,11 @@ xynolog settings config anthropic   # make it this knowledge base's choice on th
 
 A start with no `--config` runs the choice recorded for the knowledge base: the one `xynolog init` wrote, or the one a successful start last named, else `ollama-gemma`. A document's `metadata.name` is its file's name, and a start refuses one that differs.
 
-Each job and each actor has its engine stated by itself, keyed as a job is described ([`ArchivistEngines`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/components/schemas/archivist_engines.ml)): a `mark` job by its motivation, under `spec.engines.jobs.mark`, a `yield` job at `spec.engines.jobs.yield`, and the librarian's two actors that call a model, the `gatherer` and the `matcher`, under `spec.engines.actors`. Nothing stands in for an engine the document leaves out: a job with none is done by no software worker, and the librarian does not start without both actors' engines. An engine is how software does a job; a person who holds the worker role claims jobs from the same queue and uses none. `xynolog init` gives every job and actor the one model chosen; anything finer is your edit, and providers can be mixed: a stronger model for the jobs that reason, a lighter or local one for the high-volume ones.
+Each job and each actor has its engine stated by itself, keyed as a job is described ([`ArchivistEngines`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/components/schemas/archivist_engines.ml)): a `mark` job by its motivation, under `spec.engines.jobs.mark`, a `yield` job by what it makes, a resource at `spec.engines.jobs.yield.resource`, and the librarian's two actors that call a model, the `gatherer` and the `matcher`, under `spec.engines.actors`. Nothing stands in for an engine the document leaves out: a job with none is done by no software worker, and the librarian does not start without both actors' engines. An engine is how software does a job; a person takes jobs from the same queue and uses none. `xynolog init` gives every job and actor the one model chosen; anything finer is your edit, and providers can be mixed: a stronger model for the jobs that reason, a lighter or local one for the high-volume ones.
 
-The document a stack starts on gives the knowledge base's own worker, `local`, its jobs and their engines. Each other document in `inference/` defines a worker of its name, which does that document's jobs beside `local` once it is switched on ([The workers](#the-workers)). With no job's engine stated, a document's worker has nothing to do, and a start says so.
+The document a stack starts on gives the knowledge base's own worker, `local`, its jobs and their engines. Each other document in `inference/` that gives a job an engine defines a worker of its name, which does that document's jobs beside `local` once it is switched on ([The workers](#the-workers)).
+
+The job that reads a PDF for its text takes no model, so no document states an engine for it. `local` does it at every knowledge base, and with no job's engine stated that is all it does there.
 
 An engine's `provider` is one of seven, and each one an engine names needs its entry in `spec.providers`, which says how it is reached ([`Provider`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/stack/provider.ml)):
 
@@ -133,7 +135,7 @@ OpenAI's, Google's and Together's APIs do not say what a model can take: its win
 
 The KnowledgeIndex's `spec.embedding` is the model that turns text into vectors, and it is required: semantic search is always available. Its `type` is `ollama`, served by the shared Ollama unless it states an `endpoint`, or `voyage`, with an `apiKey`. The shared Ollama is one process whoever asks for it: it serves inference too when the Inference document's `ollama` entry states no `baseURL`, and runs for the embeddings alone when inference is remote or somebody else's.
 
-The embedding's `type` and `model` and the two chunking numbers are what the vector index is made by, and the index states them. Change any of the four and the smelter, when it next starts, clears the index and indexes every resource and every annotation again: its log says so, as a warning. That embeds every chunk of the knowledge base again, which with a remote provider is a cost, and derives the text of every PDF that has none stored, a few PDFs at a time ([Memory](#memory)): a knowledge base of large scanned documents takes a while, and its log says each one as it is done, with how much memory the smelter then holds (`residentBytes`). Where the model is served (`endpoint`) is no part of it.
+The embedding's `type` and `model` and the two chunking numbers are what the vector index is made by, and the index states them. Change any of the four and the smelter, when it next starts, clears the index and indexes every resource and every annotation again: its log says so, as a warning. That embeds every chunk of the knowledge base again, which with a remote provider is a cost. No PDF is read again for it, since its text is one of its resource's files. The smelter's log says each resource as it is done, with how much memory the smelter then holds (`residentBytes`). Where the model is served (`endpoint`) is no part of it.
 
 ### Graph and vectors
 
@@ -242,6 +244,8 @@ A worker does the jobs of the knowledge bases it serves, with the models it has.
 | One named for another of a knowledge base's Inference documents | That document, `.xynolog/stack/inference/<name>.yaml` | At that knowledge base, once you switch it on |
 | One this machine provides, by the name you give it | `spec.workers` in this machine's `workers.yaml` | Where you switch it on. A knowledge base that starts for the first time switches it on when the document it starts on names every provider the worker uses |
 
+`local` also reads the knowledge base's PDFs for their text, which takes no model. No other worker does. With `local` switched off nobody on this machine reads them, and a start says so.
+
 `xynolog worker list` shows every one: the knowledge bases it serves or can, whether it is on there, and what it does each job with.
 
 ### Adding a worker
@@ -296,7 +300,7 @@ spec:
             model: claude-sonnet-4-5-20250929
 ```
 
-The first command that needs it (a start that runs a worker, `xynolog worker add`, `xynolog settings worker`) writes it from the launcher's catalog, with no `spec.workers`, and says where. `xynolog settings worker` shows it, and `xynolog settings worker --path` prints its path alone. Edit it, and the next start that runs a worker runs what it says:
+The first command that needs it (a start, `xynolog worker add`, `xynolog settings worker`) writes it from the launcher's catalog, with no `spec.workers`, and says where. `xynolog settings worker` shows it, and `xynolog settings worker --path` prints its path alone. Edit it, and the next start that runs a worker runs what it says:
 
 - **`spec.worker.image`**: the image every worker runs, verified as any of Xynolog's are ([Images](#images)); a `:local` one runs a build of this checkout.
 - **`spec.worker.resources.limits.memory`**: the memory ceiling of each worker, not of all together ([Memory](#memory)).
@@ -307,7 +311,7 @@ A name is one to forty lowercase letters, digits and inner hyphens. `local` is t
 
 ### What a start does with them
 
-A start puts its knowledge base on the list of each worker that is on there. A knowledge base someone else runs is put on the list of a worker this machine provides by `xynolog worker kb add <domain>` ([What the worker's owner does with it](AUTHENTICATION.md#what-the-workers-owner-does-with-it)). Until each local knowledge base has a gateway port of its own, a start takes off every list any other local knowledge base whose gateway was on its port, and says so.
+A start puts its knowledge base on the list of each worker that is on there. A knowledge base someone else runs is put on the list of a worker this machine provides by `xynolog worker kb add <domain>` ([What the worker's owner does with it](AUTHENTICATION.md#what-the-workers-owner-does-with-it)). Until each local knowledge base has a gateway port of its own, a start takes off every list any other local knowledge base whose gateway was on its port, and says so. It also says which knowledge base's entry it cannot read, as one that another version of the launcher wrote: no worker serves that one until its own next start, which writes the entry again.
 
 It resolves every provider key the engines of those workers name, at every knowledge base they serve, and refuses when one is missing, saying what names it. Each worker is handed only the keys its own engines name. A start writes each worker's configuration document to `shared/worker-<name>.json` in the state home, and keeps a running worker when that document, its image and its memory are what the start would run; it restarts the worker otherwise, and stops one whose list is empty.
 
@@ -329,7 +333,7 @@ The launcher runs documents like these too, and starts only what is left for it 
 A document never holds a secret. It names one with a [`SecretRef`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/stack/secret_ref.ml), the environment variable the service is handed: `apiKey: { fromEnv: ANTHROPIC_API_KEY }`.
 
 - **`xynolog start` refuses** when a variable that something it starts reads is set neither in your environment nor by a source registered with `xynolog settings secret set`. A variable the documents name where nothing reads it is not asked for.
-- **A service is handed only the variables its own document names.** The Anthropic key reaches the librarian and the worker and no other service.
+- **A service is handed only the variables its own document names.** The Anthropic key reaches the librarian and each worker whose engines name it, and no other service.
 - **The launcher's own names cannot be used**: `NEO4J_PASSWORD`, `POSTGRES_PASSWORD`, `NATS_USER` and `NATS_PASSWORD` belong to the daemons it runs, whose passwords it generates and keeps. A document that names one is refused.
 
 ## Environment variables
@@ -370,7 +374,7 @@ The launcher walks up from the current directory looking for `.xynolog/`, as `gi
 | An engine's provider is one `spec.providers` says nothing of | Add `spec.providers.<provider>` |
 | `spec.providers.<provider>.baseURL` is not stated | State the address of the provider's API |
 | `spec.engines.actors.<actor>` is not stated | State a provider and a model. The librarian cannot start without both actors' engines |
-| The start says no job has an engine, so no worker serves the knowledge base | The stack runs with no worker, and no software does a job. State a job's engine under `spec.engines.jobs`, or switch on a worker that has engines of its own ([The workers](#the-workers)). `xynolog start --service worker` is refused meanwhile, since there is no worker to start |
+| `"<field>" is no field here. Fields here: …` | Write one of the fields it names, or delete the line. A document that an older launcher wrote may have to change by hand ([From launcher 26.12.1 or older](MAINTENANCE.md#from-launcher-26121-or-older)) |
 | The documents name a variable (`fromEnv`) that is not set | Export it, or register its source with `xynolog settings secret set NAME` |
 | The documents name a variable the launcher keeps for a daemon it runs | Name a variable of your own |
 | `spec.vectors.type` is `memory` | Use `qdrant` ([Graph and vectors](#graph-and-vectors)) |

@@ -33,10 +33,7 @@ import type {
   TransportTiming as _TransportTiming,
   ByteSource as _ByteSource,
 } from '@xynolog/sdk';
-import type {
-  GenerationJobParams as _GenerationJobParams,
-  components as _components,
-} from '@xynolog/core';
+import type { components as _components } from '@xynolog/core';
 import type { FaultyTransport as _FaultyTransport } from '@xynolog/sdk/testing';
 import type { ShellStateUnit as _ShellStateUnit } from '@xynolog/react-ui';
 
@@ -102,8 +99,6 @@ declare global {
   const ctx: _GatheredContext;
   const gatheredContext: _GatheredContext;
   const resourceContext: _GatheredContext;
-  /** A `yield` job's params: what to make, and the gathered context to make it from. */
-  const params: _GenerationJobParams;
   const input: _components['schemas']['CreateAnnotationRequest'];
   const MY_TAG_SCHEMA: _TagSchema;
   const kb: _KnowledgeBase;
@@ -137,6 +132,7 @@ declare global {
   const newToken: string;
   const refreshToken: string;
   const content: string;
+  const checksum: string;
   const start: number;
   const end: number;
 

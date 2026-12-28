@@ -39,7 +39,7 @@ graph TB
     MW -->|"4. verify signature against"| JWKS
     MW -->|"5. derive from the token's own claims"| Principal
     Principal --> API
-    App -->|"6. POST /api/tokens/media (resource-scoped)"| TokenGen
+    App -->|"6. POST /api/tokens/media (for one file)"| TokenGen
 ```
 
 No datastore appears in that diagram, and that is the point: step 5 reads the
@@ -60,7 +60,7 @@ token, not a table; the PostgreSQL in a stack is Keycloak's — see
 | Token | TTL | Carried as | Purpose |
 |---|---|---|---|
 | **Access** | **5 minutes** | `Authorization: Bearer` | Per-request API auth for people and agents alike; minted by the issuer, validated here on every protected route. This is the revocation window: a disabled account's token works until it expires. |
-| **Media** | 5 minutes | `?token=` query param | Resource-scoped token for `GET /api/resources/:id` (images, PDFs) where a header can't be set. |
+| **Media** | 1 hour | `?token=` query param | Opens one file of one resource at `GET /api/resources/:id` (an image, a PDF, a recording, a download) where a header can't be set. |
 
 This table is the only place these values are written down; everywhere else says
 "short-lived" and links here. Each one is one `grep` from its mint site — check a
@@ -69,7 +69,7 @@ row against the literal, not against another document:
 | Token | Minted at | Literal |
 |---|---|---|
 | Access | the realm the launcher creates, [cli's `internal/launcher/identity.go`](https://github.com/xynolog/cli/blob/main/internal/launcher/identity.go) | `keycloakAccessTokenLifespan`, which `xynolog init` writes into the KnowledgeBase document as `spec.issuer.shared.accessTokenLifespan`, and the launcher into the knowledge base's realm as `accessTokenLifespan`. A knowledge base changes it there. **Applied only when the realm is created** — a start leaves a realm Keycloak already holds as it is, which keeps what it was created with, and `xynolog start` warns when the realm's actual lifespan disagrees with the document. |
-| Media | [`images/gateway/src/tokens.rs`](https://github.com/xynolog/images/blob/main/gateway/src/tokens.rs) | `MEDIA_TOKEN_SECONDS` (five minutes) |
+| Media | [`images/gateway/src/tokens.rs`](https://github.com/xynolog/images/blob/main/gateway/src/tokens.rs) | `lifetime_seconds` (3600) in [`protocol/definitions/tables/gateway/media_token.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/gateway/media_token.ml), which the gateway signs each one with |
 
 ### Revocation
 
@@ -128,7 +128,7 @@ data.
 
 ### Media tokens (`?token=`)
 
-`GET /api/resources/:id` additionally accepts a short-lived, resource-scoped **media token** as `?token=` (minted by `POST /api/tokens/media`), checked **before** the `Authorization` header. A media token names the knowledge base whose gateway minted it, and another knowledge base's gateway refuses it even when the two share a `JWT_SECRET`. This is the path `<img>` / PDF / media use, where a request header can't be set. It is the *only* `?token=` path — it does not apply to the bare `/resources/:id` IRI.
+`GET /api/resources/:id` additionally accepts a short-lived **media token** as `?token=` (minted by `POST /api/tokens/media`). Where a request has one, it alone decides: a refused one is a 401, whatever the `Authorization` header holds. It opens one file of the resource, the one whose `checksum` it was minted for and the address names. Whoever holds the address can read that file until the token expires: signing out does not end it, and neither does losing access. A media token names the knowledge base whose gateway minted it, and another knowledge base's gateway refuses it even when the two share a `JWT_SECRET`. This is the path `<img>` / PDF / media use, where a request header can't be set. It is the *only* `?token=` path — it does not apply to the bare `/resources/:id` IRI.
 
 ### Bare-IRI navigation → 401
 
@@ -155,7 +155,7 @@ Every bearer is the issuer's — a person's or an agent's — and every one is v
 4. **Subject and email** — the claim `subjectClaim` names must be present and non-empty; an `email` is optional, and when present an `email_verified` of false is refused.
 5. **Principal** — built from those claims. The DID is `did:web:<site domain>:agents:<subject>` when the token's `kind` claim is `agent`, and `did:web:<site domain>:users:<subject>` otherwise, the subject being the value of the configured claim; the email is carried for display and is not part of the identity; `name` and `picture` are carried through when the issuer sends them. Nothing is looked up, and there is no second admission check.
 
-A token the gateway signed itself is never a bearer: the one token it signs is a media token, which opens one resource on one route.
+A token the gateway signed itself is never a bearer: the one token it signs is a media token, which opens one file on one route.
 
 **What the record keeps about a principal, and what it does not.** The DID is the identity, and it is all any artifact carries. The `name` is recorded separately — one line on the knowledge base's system log per name a subject has had, written by the gateway when that principal acts and only when the name differs from the last one recorded — so that a reader can resolve a DID to a person or an agent from the log alone, without asking the issuer. **The email is never recorded**: it is carried on the token for display during a request and is written nowhere, which is deliberate, because an append-only log is the wrong home for a piece of personal data the display does not need. Nothing about a principal is written for merely reading.
 
@@ -163,7 +163,7 @@ A token the gateway signed itself is never a bearer: the one token it signs is a
 
 ### Bearer validation (`images/gateway/src/http.rs`)
 
-A protected route takes the `Authenticated` extractor, which runs before its body is read: it takes the token from an `Authorization: Bearer` header — a missing one returns the actionable 401 above — and resolves the principal (`principal_from_token` in `images/gateway/src/principal.rs`). `GET /api/resources/{id}` takes `MediaOrBearer` instead, which accepts that resource's media token in `?token=` before falling back to the header.
+A protected route takes the `Authenticated` extractor, which runs before its body is read: it takes the token from an `Authorization: Bearer` header — a missing one returns the actionable 401 above — and resolves the principal (`principal_from_token` in `images/gateway/src/principal.rs`). `GET /api/resources/{id}` takes `MediaOrBearer` instead: the file's media token where the request has a `?token=`, and the header where it has none.
 
 ### Route protection (`images/gateway/src/routes/mod.rs`)
 
@@ -204,8 +204,8 @@ xynolog start --service gateway        # or restart however you deploy
 # 2. Nothing breaks. New media tokens are signed with the new key; tokens
 #    already issued still verify against the old one.
 
-# 3. Once every outstanding media token has expired (five minutes, the media
-#    TTL above), drop the tail:
+# 3. Once every outstanding media token has expired (the media TTL above),
+#    drop the tail:
 export JWT_SECRET="$NEW_SECRET"
 xynolog start --service gateway
 ```
@@ -239,7 +239,7 @@ xynolog identity grant alice --key alice.jwks
 
 - confidential, authenticating by signed JWT with that key;
 - its client-credentials grant enabled;
-- its token stamped with `xynolog-worker` as its one role, in the flat `roles`; with a `kind` of `agent`; with its client id as its `name`; and with this knowledge base's audience.
+- its token stamped with a `kind` of `agent`, with its client id as its `name`, and with this knowledge base's audience. It carries no role.
 
 It prints the knowledge base's domain, the client id, the gateway's address, and the `xynolog worker kb add` line that adds this knowledge base on the worker's machine, to send back. None of it is secret. Before anything reaches the realm, it refuses a private key, a key that is not RSA, and a name that one of this machine's own workers has or had here, unless the key is that worker's. If the knowledge base's documents state the gateway at a loopback address, it warns, since a worker on another machine cannot reach one.
 
@@ -262,7 +262,7 @@ Create the client yourself. It is the same client:
 - **Confidential**, authenticating by a **signed JWT**: RFC 7523's client assertion, RS256. Keycloak calls this authenticator "Signed JWT".
 - **The worker's public key registered on it**, under the key id each assertion names: the `kid` of the JWK Set that `xynolog worker key --worker <name>` prints. An issuer given the PEM must be given that key id too; Keycloak refuses an assertion naming a key id its client does not hold.
 - **The client-credentials grant enabled**, and nothing else: no browser flow, no password grant.
-- **A flat `roles` claim** carrying `xynolog-worker` and not `xynolog-service`, a **`kind`** of `agent`, a **`name`**, what the worker is called here, and an **`aud`** carrying this knowledge base's resource identifier ([At the issuer](#at-the-issuer)).
+- **A `kind` claim** of `agent`, a **`name`**, what the worker is called here, and an **`aud`** carrying this knowledge base's resource identifier ([At the issuer](#at-the-issuer)). It needs no role, and must not carry `xynolog-service`.
 
 The worker's assertion names the client as its `iss` and its `sub`, and the issuer's token endpoint as its `aud`, so the issuer must accept that audience. Its whole shape is [`protocol/definitions/tables/session/client_assertion_cases.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/session/client_assertion_cases.ml). A worker written with any Xynolog SDK (TypeScript, Python, Rust, Go or Kotlin) signs it, each SDK held to that table, so a participant's own worker is admitted the same way as Xynolog's.
 
@@ -276,7 +276,7 @@ To revoke, delete the client.
 xynolog worker kb add kb.example.org --worker cloud --gateway https://kb.example.org --client-id xynolog-worker-alice
 ```
 
-The worker has to be one the machine provides: `local`, and a worker named for a knowledge base's own document, have only the models that knowledge base gives them. It does the same jobs there as everywhere, on this machine's provider keys. The launcher takes the issuer from the gateway, which names it at `/.well-known/oauth-protected-resource`. The worker serves the knowledge base from the next start: there it signs in as the client that knowledge base's realm holds its key on. `xynolog worker list` shows every knowledge base a worker serves, and `xynolog worker kb remove <domain> --worker cloud` takes one off.
+The worker has to be one the machine provides: `local`, and a worker named for a knowledge base's own document, have only the models that knowledge base gives them. It does the same jobs there as everywhere, on this machine's provider keys, but it doesn't read the PDFs: that knowledge base's own `local` does. The launcher takes the issuer from the gateway, which names it at `/.well-known/oauth-protected-resource`. The worker serves the knowledge base from the next start: there it signs in as the client that knowledge base's realm holds its key on. `xynolog worker list` shows every knowledge base a worker serves, and `xynolog worker kb remove <domain> --worker cloud` takes one off.
 
 A worker started another way is given the same in its document: one `knowledgeBases` entry for each knowledge base, with its domain, its gateway, its issuer and client id, and the engines it offers it ([the worker's configuration](https://github.com/xynolog/images/blob/main/worker/README.md#configuration)). Its key is `XYNOLOG_OIDC_CLIENT_KEY` in its environment, the same for every knowledge base.
 
@@ -313,13 +313,13 @@ An operator federating a **different** issuer owes Xynolog the following. Everyt
 
 **And a `kind` claim holding `agent`**, a string at the top level. It marks the account an agent's rather than a person's: every service's account and every worker's carries it, and a person's never does. It is a kind, not a role, because roles are capabilities that people and agents can both be granted.
 
-**A worker's token carries `xynolog-worker`** in that same array, and not `xynolog-service`: a worker is none of the knowledge base's own services, and an account carries only its own role. The gateway stamps the token's roles onto everything the worker emits, and the dispatcher admits a `job:claim` only from a token carrying `xynolog-worker`. Its `name` says what the worker is called. A worker with none does its jobs, and nothing says what it is called. A worker that is not yours is admitted by its key: see [Admitting a worker someone else runs](#admitting-a-worker-someone-else-runs).
+**A worker's token carries no role.** A worker is none of the knowledge base's own services, so it must not carry `xynolog-service`, and it needs nothing in its place: whoever can sign in may take a job. Its `name` says what the worker is called. A worker with none does its jobs, and nothing says what it is called. A worker that is not yours is admitted by its key: see [Admitting a worker someone else runs](#admitting-a-worker-someone-else-runs).
 
 **For people to sign in at all**, the issuer needs two public clients. `xynolog-cli` supports the device grant, for `xynolog login`. `xynolog-browser` is what an application signs a person in as, through their web browser: it supports the authorization code flow, with PKCE required and the implicit flow off. A desktop application takes the answer to a sign-in at a loopback address, on whatever port is free ([RFC 8252 § 7.3](https://www.rfc-editor.org/rfc/rfc8252#section-7.3)), so that client's redirect URIs cover `http://localhost` and `http://127.0.0.1` at any port. A web application needs its own address on the client twice: as a redirect URI, and as a web origin, because the page exchanges the code for its tokens itself. In a realm the launcher runs, add both in Keycloak's admin console; the launcher removes neither.
 
 **Each Xynolog service needs its own client**, not one shared between them: the archivist, dispatcher, gateway, librarian, smelter, weaver and worker each authenticate as themselves, and a shared credential would let any one of them act as any other. For the Keycloak the launcher runs, named by `spec.issuer.shared`, the launcher creates all seven in the knowledge base's realm, with a client for each worker that is on. For an issuer at `spec.issuer.external` you create them there and supply each secret as `XYNOLOG_OIDC_CLIENT_SECRET_<SERVICE>` — but the worker's: the worker proves itself with a key, signing each sign-in (a JWT client assertion, RFC 7523), so its client, `xynolog-worker-<name>`, authenticates by signed JWT and holds the public key `xynolog worker key --worker <name>` prints. There is one for each worker you switch on, and you disable it when you switch the worker off. See [Maintenance](./MAINTENANCE.md) for rotation.
 
-`xynolog start` checks every one of these against whatever issuer is configured and reports what it finds, so a federation that does not conform says so at startup rather than one 401 at a time. It refuses an account that lacks its role or carries another's, and warns of a worker with no `name`.
+`xynolog start` checks every one of these against whatever issuer is configured and reports what it finds, so a federation that does not conform says so at startup rather than one 401 at a time. It refuses a service's account that lacks `xynolog-service` and a worker's that carries it, and warns of a worker with no `name`.
 
 In a realm the launcher runs, every start first brings Xynolog's own accounts up to date, and says what it changed: it creates a client the realm lacks, has the token of each service and of each worker, the granted ones too, say what is listed here, gives each of this machine's workers its present key, and locks the account of each that is off. It changes no person's account, no secret and no granted worker's key. It knows an account of this machine's by the key it last gave it: one that holds another key is somebody else's worker's, and the start leaves it and refuses. `xynolog identity sync` does the same without starting anything, and does what a start leaves to you: it adds the loopback redirect URIs, turns the implicit flow off, and sets the access-token lifetime to match `spec.issuer.shared`. A token already issued says what it said until it expires.
 

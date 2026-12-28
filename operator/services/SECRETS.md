@@ -215,8 +215,8 @@ a value instead of pointing at one.
 
 **Only to the services that read them.** Each service is handed the variables its configuration
 document names, and no other. The
-Anthropic key an Inference document names reaches the librarian and the worker, and no other service. They are
-the only services that call a model, so they are also the ones that report each model's limits
+Anthropic key an Inference document names reaches the librarian and the workers whose engines
+name it, and no other service. They are the only services that call a model, so they are also the ones that report each model's limits
 (context window, output ceiling); the archivist lists the knowledge base's engines from its configuration document, which names each job's and each actor's provider and model and no key.
 A daemon's password reaches the services that connect to that daemon: Neo4j's goes to the
 librarian and to the weaver, whose documents name it, and the broker's pair goes to

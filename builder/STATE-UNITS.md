@@ -146,7 +146,7 @@ Once you've seen one state unit, you can read any of them.
 
 After dispose, the unit is dead: methods become no-ops or throw, no more emissions reach subscribers. Code consuming a state unit can rely on this — once you've called `dispose()`, no stray emit will arrive later.
 
-**Activation timing is the unit's call.** Most state units start work when the factory returns (subscribe to bus channels, wire up internal logic). Some have explicit `start()` / `stop()` for cases where eager work is wasteful — the job-claim adapter waits to be told to start claiming, for example. Either way, `dispose()` works the same.
+**Activation timing is the unit's call.** Most state units start work when the factory returns (subscribe to bus channels, wire up internal logic). Some have explicit `start()` / `stop()` for cases where eager work is wasteful — the HTTP transport's `ActorStateUnit` opens its stream when it is told to start, for example. Either way, `dispose()` works the same.
 
 **Hot vs. cold is per-surface.** Most public Observables are hot (BehaviorSubject- or Subject-backed) so multiple subscribers share state. Some are cold — `yield.resource` returns an `UploadObservable` that triggers a fresh upload per subscriber. The unit picks honestly per slot.
 
@@ -227,11 +227,11 @@ A consumer that needs the value now, without subscribing, reads `getValue()` on 
 
 A few specific shapes are wrong and worth calling out:
 
-**No `Promise<T>` on long-running operations.** If the operation has progress events plus a final value plus a "loading" state, return a `StreamObservable<T>`, `DelegationObservable<C>`, `CacheObservable<T>`, or `UploadObservable<T>` — not `Promise<T>`. Promise plus Observable on the same conceptual operation breaks the return-shape discipline. (See [REACTIVE-MODEL.md](./REACTIVE-MODEL.md).)
+**No `Promise<T>` on long-running operations.** If the operation has progress events plus a final value plus a "loading" state, return a `StreamObservable<T>`, `DelegationObservable`, `CacheObservable<T>`, or `UploadObservable<T>` — not `Promise<T>`. Promise plus Observable on the same conceptual operation breaks the return-shape discipline. (See [REACTIVE-MODEL.md](./REACTIVE-MODEL.md).)
 
 **No `Promise<void>` for fire-and-forget signals.** When a method's only purpose is to emit on the bus and return — `beckon.hover`, `mark.request`, `bind.initiate` — the return type is `void`, not `Promise<void>`. `Promise<void>` implies an ack ("the operation completed"); collaboration signals don't have one; they fan out and the caller doesn't wait. The honest type documents the semantics.
 
-**Don't expose the same state both via the bus and via a state-unit field.** If `markStateUnit.progress$` exists, consumers shouldn't also reach for `client.bus.on('job:report-progress')`. Two paths to the same value invites consumers to subscribe to both, then needs synchronization, then needs invariants, then breaks.
+**Don't expose the same state both via the bus and via a state-unit field.** If `markStateUnit.job$` exists, consumers shouldn't also reach for `client.bus.on('job:announce')`. Two paths to the same value invites consumers to subscribe to both, then needs synchronization, then needs invariants, then breaks.
 
 ### Writing a new state unit — checklist
 
@@ -242,7 +242,7 @@ A few specific shapes are wrong and worth calling out:
 5. **Track every internal subscription.** Use a `Subscription[]` or `createDisposer()`. On `dispose()`, unsubscribe all of them and complete every Subject you own.
 6. **Compose by parameter, not by ownership.** Take collaborators as arguments. Don't dispose passed-in collaborators.
 7. **No module-scoped state.** Everything mutable lives in the closure.
-8. **Add the axiom block.** In the unit's test file, call `assertStateUnitAxioms<FooStateUnit>({ setup, surfaces?, invocations?, ownedChildSurfaces? })` from `@xynolog/core/testing/axioms`, naming the unit it holds (add `fast-check` to your devDependencies — the doubles at `@xynolog/core/testing` need no such thing) — it checks the lifecycle and composition axioms (X1/A5/A5b/A6/X3/A7) for you. Mirror an existing `*-state-unit.test.ts`; see [§ How these rules are enforced](#how-these-rules-are-enforced).
+8. **Add the axiom block.** In the unit's test file, `await assertStateUnitAxioms<FooStateUnit>({ setup, surfaces?, invocations?, ownedChildSurfaces? })` from `@xynolog/core/testing/axioms`, naming the unit it holds (add `fast-check` 5.0.1 or later to your devDependencies — the doubles at `@xynolog/core/testing` need no such thing) — it checks the lifecycle and composition axioms (X1/A5/A5b/A6/X3/A7) for you. Mirror an existing `*-state-unit.test.ts`; see [§ How these rules are enforced](#how-these-rules-are-enforced).
 
 ## In Rust
 
@@ -283,22 +283,22 @@ consumer tests in `Xynolog.Testing`. See the [testing toolkit](https://github.co
 
 ## In Swift
 
-The [Swift SDK](https://github.com/xynolog/sdk/blob/main/swift/sdk/README.md#registry-and-state-units) has `MarkStateUnit`, `YieldStateUnit`, `GatherStateUnit`, `MatchStateUnit`, `BeckonStateUnit`, `HoverDwell`, `SearchPipeline` and `SessionSignals`, and `Cache` for an application's own read-through queries. Each unit exposes its state as `Watched<T>` values, read with `for await`. `dispose()` cancels a unit's work and finishes its streams. The client passed to a unit stays the application's.
+The [Swift SDK](https://github.com/xynolog/sdk/blob/main/swift/sdk/README.md#registry-and-state-units) has `MarkStateUnit`, `YieldStateUnit`, `GatherStateUnit`, `MatchStateUnit`, `BeckonStateUnit`, `JobsStateUnit`, `HoverDwell`, `SearchPipeline` and `SessionSignals`, and `Cache` for an application's own read-through queries. Each unit exposes its state as `Watched<T>` values, read with `for await`. `dispose()` cancels a unit's work and finishes its streams. The client passed to a unit stays the application's.
 
 The Swift SDK runs the shared behavior cases, and its `XynologTesting` library has `assertLivenessAxioms` for consumer tests.
 
 ## In Haskell
 
 The [Haskell SDK](https://github.com/xynolog/sdk/blob/main/haskell/sdk/README.md#state-units) exposes opaque
-units in `Xynolog.State.Mark`, `Yield`, `Gather`, `Match`, `Beckon`,
-`HoverDwell`, `Search`, and `SessionSignals`; the cache and session complete the
-ten units. Read a unit's `StateValue` with `current` in STM, or scope a stream
+units in `Xynolog.State.Mark`, `Yield`, `Gather`, `Match`, `Beckon`, `Jobs`,
+`HoverDwell`, `Search`, and `SessionSignals`; the cache and session are units
+too. Read a unit's `StateValue` with `current` in STM, or scope a stream
 of observations with `watch`. Consumers receive no state writer.
 
 Construct units beside the client they borrow and use `bracket` with their
 `dispose`. Disposal joins owned work, completes observations and leaves the
 client to its owner. Hover and search use the caller's absolute clock/wait
-actions; mark also takes timing settings for its silence notices. A search
+actions. A search
 cancels and joins its previous source when the next query settles. Session
 notices are separate from the session's credential state, so a host can
 acknowledge one without changing a token.
@@ -324,7 +324,7 @@ Five enforcement tiers:
 | **Static compliance** — grep audits in sdk's `typescript/scripts/compliance/`; its `make test-typescript` runs the session-typed factories one | bash + grep | no `class` in a `*-state-unit.ts` file (TypeScript's convention: its units are made by factories) · **X3-static** no module-scoped mutable state · **X5** no fire-and-forget `Promise<void>` in SDK namespaces · **session-typed factories** — no `!`-asserted factory args; `useStateUnit` confined to the shell allowlist | X3: Rust, as a test that fails any `static` item; Python, as a test that fails module state not marked `Final` |
 | **Conventions** — code review only | — | **A3-interior** internal state in Subjects · **X2** no `Promise<T>` on long-running ops · **X6** no dual bus+field exposure of the same state | — |
 
-Every state unit's test carries an `assertStateUnitAxioms<Unit>({...})` block that names its unit — all 17 units across `@xynolog/sdk`, `@xynolog/http-transport` and `@xynolog/react-ui`, `XynologSession` among them. In the other languages a census holds every unit to its test: sdk's `rust/sdk/tests/census.rs` fails a Rust unit with no axiom test, sdk's `python/sdk/tests/test_census.py` a Python one, and sdk's `go/units_axioms_test.go` a Go one.
+Every state unit's test awaits an `assertStateUnitAxioms<Unit>({...})` that names its unit: every unit across `@xynolog/sdk`, `@xynolog/http-transport` and `@xynolog/react-ui`, `XynologSession` among them. In the other languages a census holds every unit to its test: sdk's `rust/sdk/tests/census.rs` fails a Rust unit with no axiom test, sdk's `python/sdk/tests/test_census.py` a Python one, and sdk's `go/units_axioms_test.go` a Go one.
 
 ### Rule reference
 
@@ -334,7 +334,7 @@ Every state unit's test carries an `assertStateUnitAxioms<Unit>({...})` block th
 - **A5 / A5b — dispose is idempotent and total; methods are inert afterward.** *Every SDK.*
 - **A6 — every owned Subject completes on dispose** (pre-dispose subscribers see `complete`; post-dispose subscriptions are inert). *Every SDK.*
 - **A7-passed / A7-owned — compose by parameter.** Never dispose an injected dependency; always dispose a child you constructed internally. *Every SDK.*
-- **X5 — fire-and-forget signals return `void`, not `Promise<void>`.** A thin regression speed-bump: the SDK complies, and the script's allowlist holds the genuinely-awaiting acks (`delete`, `logout`, `addEntityType`, …). *TypeScript only: the rule is about `Promise<void>`.*
+- **X5 — fire-and-forget signals return `void`, not `Promise<void>`.** A thin regression speed-bump: the SDK complies, and the script's allowlist holds the genuinely-awaiting acks (`delete`, `archive`, `logout`, …). *TypeScript only: the rule is about `Promise<void>`.*
 - **A3-interior / X2 / X6 — review only.** Internal state held in Subjects, no `Promise<T>` on operations that have progress + a final value, and no exposing the same state on both the bus and a unit field — these resist a cheap static check and are caught in review. *TypeScript.*
 
 ### Deferred enforcement

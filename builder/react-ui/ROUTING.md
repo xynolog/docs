@@ -19,32 +19,31 @@ props a component renders it with; a host's link passes them on to its anchor.
 interface RouteBuilder {
   resourceDetail: (id: string) => string;
   knowledge?: () => string;
-  moderate?: () => string;
 }
 ```
 
 A `ResourceId` is a string, so `routes.resourceDetail(resourceId)` needs no conversion.
 
-`resourceDetail` is the path of every link to a resource. `knowledge` and `moderate` are optional:
-`NavigationMenu` links to them, and `ResourceViewerPage` filters by an entity type at
-`routes.knowledge()`; a host without those pages leaves them out.
+`resourceDetail` is the path of every link to a resource. `knowledge` is optional:
+`NavigationMenu` links to it, and `ResourceViewerPage` filters by an entity type there; a host
+without that page leaves it out.
 
 ## Which components take them
 
 | Takes | Components |
 |---|---|
 | `Link` and `routes` | `PageLayout`, `UnifiedHeader`, `LeftSidebar`, `NavigationMenu`, `AnnotationHistory`, `HistoryEvent`, `ReferencesPanel`, `UnifiedAnnotationsPanel`, `ResourceViewerPage` |
-| `Link` only | `CollapsibleResourceNavigation`, `SortableResourceTab`, `SimpleNavigation`, `AuthErrorDisplay` |
+| `Link` only | `CollapsibleResourceNavigation`, `SortableResourceTab`, `AuthErrorDisplay` |
 
 Each declares them in its props as `Link: ComponentType<LinkComponentProps>` and
 `routes: RouteBuilder`; `NavigationMenu` takes a `Partial<RouteBuilder>`.
 
 ```tsx
-<AnnotationHistory events={events} Link={Link} routes={routes} />
+<AnnotationHistory session={session} events={events} Link={Link} routes={routes} />
 ```
 
-Two components name paths of their own: `NavigationMenu` links to `/know` and `/moderate` when
-`routes` lacks `knowledge` or `moderate`, and `AuthErrorDisplay` links to `/auth/signin`.
+Two components name paths of their own: `NavigationMenu` links to `/know` when `routes` lacks
+`knowledge`, and `AuthErrorDisplay` links to `/auth/signin`.
 
 ## Supplying them
 
@@ -62,7 +61,6 @@ export function Link({ href, ...props }: LinkComponentProps) {
 export const routes: RouteBuilder = {
   resourceDetail: (id) => `/know/resource/${id}`,
   knowledge: () => '/know',
-  moderate: () => '/moderate',
 };
 ```
 
@@ -82,5 +80,5 @@ A test passes a plain anchor and a literal `routes`:
 const Link = ({ href, children, ...props }: LinkComponentProps) => <a href={href} {...props}>{children}</a>;
 const routes: RouteBuilder = { resourceDetail: (id) => `/resource/${id}` };
 
-renderInEnglish(<AnnotationHistory events={[]} Link={Link} routes={routes} />);
+renderInEnglish(<AnnotationHistory session={null} events={[]} Link={Link} routes={routes} />);
 ```

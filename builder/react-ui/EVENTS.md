@@ -136,7 +136,7 @@ Prefixes encode scope + direction:
 | `match:` | session | Search / matching flows | Request + paginated results |
 | `bind:` | session | Reference resolution wizard | Initiate, search, update-body |
 | `yield:` | session | Resource generation / cloning | Commands + progress + persisted events |
-| `job:` | session | Background-worker jobs | Create, status, result |
+| `job:` | session | Jobs: asked for, taken, ended | Commands + replies; how each job stands is told to everyone as it changes (`job:announce`) |
 | `panel:` | shell | Toolbar panel open/close/toggle | UI-only |
 | `shell:` | shell | Sidebar collapse, app-level shell state | UI-only |
 | `tabs:` | shell | Open-resource tab close / reorder | UI-only (persistence via storage) |

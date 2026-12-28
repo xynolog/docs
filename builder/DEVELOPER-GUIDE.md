@@ -84,12 +84,12 @@ variants.
 Every method returns a `Promise<T>` (one value) or one of four Observable subclasses:
 `StreamObservable` (progress streams), `DelegationObservable` (delegated jobs) and
 `UploadObservable` (uploads) are **awaitable** — `await` gives the final value, and for a
-delegated job that is the job's completion; `CacheObservable` (live queries) is **not** —
+delegated job that is the job once it is complete; `CacheObservable` (live queries) is **not** —
 `.subscribe(...)` gives typed `CacheState` emissions kept live, and the one-shot network read
 is spelled **`.fresh()`** (an `await` on a live query deliberately does not compile).
 
 ⚠️ Streams, delegations and uploads are **cold** — do **not** both `.subscribe()` *and* `await`
-the same instance. Each consumption re-runs the producer; for a delegation that creates the
+the same instance. Each consumption re-runs the producer; for a delegation that asks for the
 job **twice**. To get progress *and* the terminal result from one execution, use **`.run(onNext)`**.
 
 ```typescript
@@ -101,7 +101,7 @@ const sub = session.client.browse.annotations(rId)                      // live 
 const anns = await session.client.browse.annotations(rId).fresh();      // one-shot fresh read
 
 const done = await session.client.mark.delegate(rId, { motivation: 'linking', entityTypes })
-  .run((ev) => { if (ev.kind === 'progress') showProgress(ev.data); }); // progress + completion, ONE run
+  .run((job) => { if (job.status === 'running') showProgress(job.progress); }); // progress + the complete job, ONE run
 ```
 
 → [REACTIVE-MODEL.md](./REACTIVE-MODEL.md) for the design of the shapes and consumption per method.
@@ -214,22 +214,24 @@ The params state the `motivation` and what that motivation takes: `'linking'` ex
 entity references (the connections later retrieval reads as graph context), `'tagging'` applies
 a tag schema, plus `'highlighting'`/`'assessing'`/`'commenting'`. Each motivation takes its own
 params and no others — [the Mark flow](https://github.com/xynolog/protocol/blob/main/contract/flows/MARK.md#delegation) has the table. It's a long-running job —
-`.run()` for progress. Each snapshot carries a `message` CODE with typed params rather than
+`.run()` gives the job each time it changes. While somebody has it, its `progress` is what they
+last reported, and carries a `message` CODE with typed params rather than
 a sentence — the client owns the wording, so a browser localizes it and a CLI renders English
 from the same value. `detecting-entities` names the entity type being worked on, and the last,
 `complete-created`, states the count and the job's motivation.
 
 ```typescript
 const done = await session.client.mark.delegate(resourceId, { motivation: 'linking', entityTypes: ['Person', 'Organization'] })
-  .run((ev) => {
-    if (ev.kind !== 'progress') return;
-    const m = ev.data.message;
+  .run((job) => {
+    if (job.status !== 'running' || !('percentage' in job.progress)) return;
+    const m = job.progress.message;
     if (m && 'entityType' in m) log(m.entityType);
   });
 
-// The result is a mark job's: a decline, or the counts every motivation reports
-// (what the model proposed, what was written).
-if (done.result && 'found' in done.result) log(done.result.found, done.result.persisted);
+// `made` is what the knowledge base has recorded for the job, and `result` what whoever
+// did it says of it: the counts every motivation reports, or a decline.
+if (done.made && 'annotations' in done.made) log(done.made.annotations);
+if (done.result && 'found' in done.result) log(done.result.found);
 
 // structured tagging:
 await session.client.mark.delegate(resourceId, { motivation: 'tagging', schemaId: 'legal-irac', categories: ['issue', 'rule', 'application', 'conclusion'] });
@@ -250,29 +252,26 @@ await session.client.mark.updateEntityTypes(rId, current, [...current, 'Person']
 (Don't confuse this with `frame.addEntityTypes` (§4), which grows the KB-wide *vocabulary*
 — a different axis from one resource's tags.)
 
-**What runs the work — the engines.** Before delegating a pass, you can name the engine the
-job will be done with: `browse.engines()` returns the KB's engines as `EngineWithLimits[]` —
-each entry an `engine`, a provider and a model, the jobs the KB's Inference document has it
-used for, as `jobs` (a list of `JobFilter`, the partial job descriptions a claim names), and
-its `limits` once the service holding its key reports them (all importable from
-`@xynolog/core`). An engine is not a principal: a job is done by whichever worker claims it,
-under its own account. The knowledge base names that worker as the `generator` of what it
-makes, and the worker says which engine it used, as the
-[`instrument`](./Usage.md#instrument) of each act. A person who claims a job uses no engine. It's a
+**What runs the work — the engines.** `browse.engines()` returns the engines the KB's
+Inference document names, as `EngineWithLimits[]` — each entry an `engine`, a provider and a
+model, and its `limits` once the service holding its key reports them (importable from
+`@xynolog/core`). An engine is not a principal: a job is done by whoever takes it, under
+their own account. The knowledge base names them as the `generator` of what they
+make, and a worker says which engine it used, as the
+[`instrument`](./Usage.md#instrument) of each act. A person who takes a job uses no engine. It's a
 KB-wide live query like `entityTypes()`: cached for the client's lifetime and refreshed after
 a connection gap (changing the engines means restarting the stack, which always presents as
-one). Match a job to its engine and you know the model *before* the work runs:
+one).
 
 ```typescript
-import type { EngineWithLimits, JobFilter } from '@xynolog/core';
+import type { EngineWithLimits } from '@xynolog/core';
 
 const engines: EngineWithLimits[] = await session.client.browse.engines().fresh();
-const linking = (f: JobFilter) => f.jobType === 'mark' && f.params.motivation === 'linking';
-const linker = engines.find((e) => e.jobs?.some(linking));
-// linker?.engine — the provider and model a linking job is done with
-// mark.delegate(rId, { motivation: 'linking', … }); entries without jobs are
-// engines only the librarian's actors ask (retrieval/search).
+for (const { engine, limits } of engines) log(engine.provider, engine.model, limits);
 ```
+
+Who takes which jobs, and with which engine, is `job.workers()`:
+[recipe 12](#12-ask-for-a-job-or-take-one).
 
 (In React, feed any live query to `useObservable` from `@xynolog/react-ui` — e.g.
 `useObservable(useMemo(() => session.client.browse.engines(), [session]))` — and the engines
@@ -310,16 +309,16 @@ annotations* a delegated `'tagging'` pass writes, which `excludeEntityTypes` doe
 `GatheredContext`, which is `params.context` — the job names no resource of its own: the
 context's `focus.kind` decides the shape
 (resource focus mints source→derived provenance; annotation focus auto-binds the new
-resource to the reference), and the job's ids are derived from the focus. `title`, `storageUri`
-and `context` are required. `outputMediaType` sets the result's format (default
+resource to the reference), and the job's ids are derived from the focus. `yields: 'resource'`, `title`,
+`storageUri` and `context` are required. `outputMediaType` sets the result's format (default
 `text/markdown`); under it, `task` carries the framing (`'resource' | 'answer' | 'summary'`,
 or any custom string — used verbatim, with a worker-side warn) and `structure` the shape
 (`'prose' | 'sections' | 'chat'`, or any custom string; **unset ⇒ no structure directive** —
 the task framing and the model decide, and `maxTokens` is length only). `prompt` is a
 refining instruction that composes with `task` (task = what, prompt = how): the role
 belongs in `task`, not in `prompt`. On completion the worker mints a source→derived reference
-annotation, so provenance is automatic. The generated resource id arrives on the job's
-completion, as `result.resourceId`. The context excerpts embedded in the generation prompt are id-labelled
+annotation, so provenance is automatic. The generated resource's id is on the
+complete job, as `made.resourceId`. The context excerpts embedded in the generation prompt are id-labelled
 (`[<resourceId>]` / `[<resourceId>/<annotationId>]`), and `cite: true` turns that into
 inline citations: the model wraps the words each source supports as `[[<id>: <claim>]]`,
 and a bare `[[<id>]]` becomes the source's name. The worker takes the tokens out before
@@ -329,6 +328,7 @@ references, not links in the text.
 
 ```typescript
 const done = await session.client.yield.delegate({
+  yields: 'resource',
   title: 'Summary',
   storageUri: 'file://generated/summary.md',
   context,
@@ -336,14 +336,12 @@ const done = await session.client.yield.delegate({
   prompt: 'Ground every claim in the provided context.',
   entityTypes: ['Concept'],
   outputMediaType: 'text/markdown',
-}).run((ev) => { if (ev.kind === 'progress') showProgress(ev.data); });
+}).run((job) => { if (job.status === 'running') showProgress(job.progress); });
 
-// `done` is the job's completion, and its result is a yield job's: the resource
-// it made, or a decline. The two share no member, so one check tells them apart.
-// (`truncated` beside `resourceId` says whether the model hit the maxTokens
-// ceiling; a cut-off artifact should be reported as such.)
-const newId =
-  done.result && 'resourceId' in done.result ? done.result.resourceId : undefined;
+// `done` is the complete job. `made` is the resource made for it, and there is none
+// where the job was declined. (`truncated` in its `result` says whether the model hit
+// the maxTokens ceiling; a cut-off artifact should be reported as such.)
+const newId = done.made && 'resourceId' in done.made ? done.made.resourceId : undefined;
 ```
 
 (An annotation-anchored generation is the same call with an annotation-focus context
@@ -396,7 +394,7 @@ To add a reference body to an *existing* annotation, use `bind.body(resourceId, 
 passage by quoting it, and may misquote it. `reconcile` is what finds the words in the text.
 The other two build a whole annotation, with an id derived from what the annotation is, so
 that building it again gives the same id. That is what a worker commits for a job it holds:
-see the [worker skill](skills/xynolog-worker/SKILL.md).
+see the [worker skill](https://github.com/xynolog/sdk/blob/main/skills/xynolog-worker/SKILL.md).
 
 | To do | Builder |
 |---|---|
@@ -444,38 +442,90 @@ session.client.beckon.attention(resourceId, annotationId);             // emit a
 // teardown: sub.unsubscribe(); focus.unsubscribe();
 ```
 
-## 12. Drive a long-running job
+## 12. Ask for a job, or take one
 
-`mark.delegate` and `yield.delegate` *are* jobs — their `DelegationObservable` already surfaces the
-lifecycle. When you instead hold a `jobId` (e.g. handed one out-of-band), poll it through the
-`job` namespace.
+A job has whoever asked for it and, once it is taken, whoever holds it. Anybody may take a job
+that waits, a person as well as a worker, and whoever holds it ends it. `mark.delegate` and
+`yield.delegate` ask for a job and follow it to its end. `job.create` asks for the same job and
+follows nothing, which suits a job that may take somebody a while.
 
-```typescript
-const job   = await session.client.job.status(jobId);   // the job as the queue holds it; `job.status` is its state
-const final = await session.client.job.pollUntilComplete(jobId, { everyMs: 2_000 }, (j) => log(j.status));
-```
-
-**Silence is handled for you.** A job's progress and its end can be lost when a stream
-drops, and nothing sends them again. So a call that follows a job (`mark.delegate`,
-`yield.delegate`) asks for the job's status once it has heard nothing for a while, and
-goes on asking until the job says something. A job that failed for good rejects as
-`JobFailedError`, and one that was cancelled as `JobCancelledError`.
-
-A generation also has a stall deadline, sized from the length it was asked for. When it
-passes, the SDK asks for the job to be cancelled and the call rejects as
-`GenerationStallError`. Pass a deadline in milliseconds as `yield.delegate`'s second argument
-to choose your own:
+**Ask somebody by name.** Each of the three takes a DID last, and then nobody else can take the
+job. `browse.profiles()` gives everybody the knowledge base knows by name.
 
 ```typescript
-import { GenerationStallError } from '@xynolog/sdk';
+import { userId } from '@xynolog/sdk';
 
-try {
-  await session.client.yield.delegate(params, 90_000);
-} catch (err) {
-  if (err instanceof GenerationStallError) log('The generation went quiet and was cancelled.');
-  else throw err;
+const everybody = await session.client.browse.profiles();
+const reviewer = everybody.find((one) => one['@type'] === 'Person');   // your app lets its user choose
+if (reviewer) {
+  const asked = await session.client.job.create(
+    { jobType: 'mark', resourceId: rId, params: { motivation: 'commenting' } },
+    userId(reviewer['@id']),
+  );
+  log(asked.metadata.id, asked.status);   // it waits until the reviewer takes it
 }
 ```
+
+**Take one, and end it.** Coming too late is an answer: `accepted` is false, and the job beside
+it says who has it. A job is yours from the moment you take it, for as long as you like. The
+annotations and resources that name the job are what the complete job's `made` counts; one that
+names no job is your own, made beside it. An app that shows somebody what waits for them watches
+the queue's jobs, as in the last example here.
+
+```typescript
+const me = await session.client.auth!.me();
+const { jobs } = await session.client.job.list({ limit: 100 });        // oldest first
+const forMe = jobs.find((job) => job.status === 'pending' && job.metadata.askedOf === me.did);
+
+if (forMe) {
+  const { accepted, job } = await session.client.job.take(forMe);
+  if (accepted && job.status === 'running') {
+    // What you make for the job names it, and your attempt at it.
+    await session.client.mark.annotation({
+      motivation: 'commenting',
+      target: { source: rId },
+      body: { type: 'TextualBody', value: 'This contradicts the second paragraph.', purpose: 'commenting' },
+      jobId: job.metadata.id,
+      attempt: job.attempt,
+    });
+    // Then say that it is done.
+    await session.client.job.complete(job);
+    // or give it back, and it waits again: session.client.job.release(job)
+  }
+}
+```
+
+**See who works here.** `job.workers()` gives each account that runs workers, what each worker
+takes, and the engine it does it with. It is what the account said last, and does not mean that
+the worker is running.
+
+```typescript
+for (const { account, workers } of await session.client.job.workers()) {
+  for (const { accepts, engine } of workers) log(account, accepts, engine?.model);
+}
+```
+
+**Follow a job you have the id of,** one you were handed, say. Ask for it once, or watch the
+queue's jobs change.
+
+```typescript
+import { createJobsStateUnit } from '@xynolog/sdk';
+
+const job = await session.client.job.status(jobId);   // the job as the queue holds it; `job.status` is its state
+
+const queue = createJobsStateUnit(session.client);    // every job the queue has, each as it changes
+const sub = queue.state$.subscribe(({ jobs }) => log(jobs.find((j) => j.metadata.id === jobId)?.status));
+// teardown: sub.unsubscribe(); queue.dispose();
+```
+
+**A lost message is handled for you.** The queue announces each change of a job, so a call that
+follows one (`mark.delegate`, `yield.delegate`) learns its end even when the message that said
+it was lost. When the stream drops and opens again, the call asks for the job's status. It follows
+the job for as long as the job takes. A job that failed for good rejects as `JobFailedError`, and
+one that was cancelled as `JobCancelledError`. To have a job stopped, call `job.cancel(jobId)`.
+
+→ [Usage § Job](./Usage.md#job) for each call. To write a worker, start from the
+[`xynolog-worker` skill](https://github.com/xynolog/sdk/blob/main/skills/xynolog-worker/SKILL.md).
 
 ## 13. Handle errors
 
@@ -528,54 +578,60 @@ resource's content plus its annotation overlay (highlights, references, comments
 any media type, and routes reference clicks back to your own navigation. No `XynologProvider`,
 no cache or translation context — it consumes the same `XynologSession` you built in recipe 1.
 
-Two hooks load from that session's client (both take the bare `session.client`, not a
-provider): `useResourceLoader` for the resource and its grouped annotations, and
-`useMediaToken` for the short-lived authed URL that image/PDF media need. The *content* is the
-host's to fetch — text via `browse.resourceRepresentation`, an image or PDF via the media-token
-URL, nothing for a type with no preview — and handed to the viewer on the resource, so the
-viewer stays agnostic about how bytes arrive.
+Three hooks load from that session's client (each takes the bare `session.client`, not a
+provider): `useResourceLoader` for the resource and its grouped annotations,
+`useResourceContent` for a text, decoded, and `useMediaUrl` for the address of an image, a PDF,
+audio or video, which it renews before it expires. The *content* is the host's to load, and is
+handed to the viewer on the resource, so the viewer stays agnostic about how bytes arrive.
 
 ```tsx
-import { useState, useEffect } from 'react';
-import { ResourceViewer, useResourceLoader, useMediaToken } from '@xynolog/react-ui';
+import {
+  ResourceViewer, useMediaUrl, useResourceContent, useResourceLoader, type AnnotationsCollection,
+} from '@xynolog/react-ui';
 import { resourceId, type XynologSession } from '@xynolog/sdk';
-import { capabilitiesOf, decodeWithCharset, getPrimaryMediaType } from '@xynolog/core';
+import {
+  capabilitiesOf, getPrimaryMediaType, getPrimaryRepresentation, type ResourceDescriptor,
+} from '@xynolog/core';
 
 function ResourcePane({ session, id, onOpenResource }: {
   session: XynologSession;
   id: string;
   onOpenResource: (resourceId: string) => void;   // host-owned nav for a followed reference
 }) {
-  const rid = resourceId(id);
-  const { resource, annotations, loading, error } = useResourceLoader(session.client, rid);
-
-  // A resource with no display has no media type, and nothing to load: the viewer says so.
-  const mediaType = getPrimaryMediaType(resource);
-  const render = mediaType === undefined ? 'none' : capabilitiesOf(mediaType)?.render ?? 'none';
-  const byUrl = render === 'image' || render === 'pdf';
-
-  // Load what the view reads: an image/PDF view takes a short-lived authed token URL, a text
-  // view takes the fetched + decoded text, and a type with no preview takes nothing.
-  const { token } = useMediaToken(byUrl ? session.client : null, rid);
-  const [text, setText] = useState('');
-  useEffect(() => {
-    if (!resource || render !== 'text') return;
-    void session.client.browse.resourceRepresentation(rid)
-      .then(({ data, contentType }) => setText(decodeWithCharset(data, contentType)))
-      .catch(() => { /* leave empty — the viewer falls back to metadata + download */ });
-  }, [session, rid, resource, render]);
-
-  const content = byUrl
-    ? (token ? `${session.client.baseUrl}/api/resources/${rid}?token=${token}` : '')
-    : text;
+  const { resource, annotations, loading, error } = useResourceLoader(session.client, resourceId(id));
 
   if (error) return <p role="alert">{error.message}</p>;
   if (loading || !resource) return <p>Loading…</p>;
   return (
+    <LoadedResource session={session} resource={resource} annotations={annotations} onOpenResource={onOpenResource} />
+  );
+}
+
+function LoadedResource({ session, resource, annotations, onOpenResource }: {
+  session: XynologSession;
+  resource: ResourceDescriptor;
+  annotations: AnnotationsCollection;
+  onOpenResource: (resourceId: string) => void;
+}) {
+  // A resource with no display has no media type, and nothing to load: the viewer says so.
+  const mediaType = getPrimaryMediaType(resource);
+  const render = mediaType === undefined ? 'none' : capabilitiesOf(mediaType)?.render ?? 'none';
+  const byUrl = render !== 'text' && render !== 'none';
+
+  // Load what the view reads: a text view takes the decoded text, a type with no preview takes
+  // nothing, and every other view takes the address of the file it shows.
+  const text = useResourceContent(render === 'text' ? session.client : null, resource['@id'], resource);
+  const file = useMediaUrl(
+    byUrl ? session.client : null, resource['@id'], getPrimaryRepresentation(resource)?.checksum,
+  );
+
+  // With no content the viewer shows the type and a download, so wait for what is on its way.
+  if (text.loading || file.loading) return <p>Loading…</p>;
+  return (
     <ResourceViewer
       locale="en"
       session={session}
-      resource={{ ...resource, content }}
+      resource={{ ...resource, content: byUrl ? file.url : text.content }}
       annotations={annotations}
       onOpenResource={onOpenResource}
     />
@@ -738,9 +794,8 @@ retry/exhaustion path through timeouts. The cache's own breadcrumbs
 (`[cache RETRY]`, `[cache IDLE]`) landing on `console.warn` are your proof the real
 path ran. `invalidationWindowMs` is the same kind of knob for B19's window: a test that
 sends a key two events passes a small value, and does not wait a second for the refetch the
-window owes. `jobSilenceMs` and `jobStatusPollMs` are the same for a followed job: how long it
-may be silent before `mark.delegate` or `yield.delegate` asks for its status, and how often
-after that.
+window owes. `jobAskAgainMs` is the same for a followed job: how long `mark.delegate` or
+`yield.delegate` waits before it asks for the job's status again, when asking failed.
 
 ---
 

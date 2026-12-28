@@ -2,7 +2,7 @@
 
 A skill is a definition an AI coding assistant loads to do one job with Xynolog: a `SKILL.md` that says when the skill applies, what to ask the user, and the script to write. Each one here stands alone, so copy the directories you want into your assistant's skills directory (`.claude/skills/` for Claude Code), or into a knowledge base's own repository beside the skills written for its corpus.
 
-The scripts are TypeScript on `@xynolog/sdk`, and every code fence in them is type-checked against the built SDK with the rest of the builder docs. [`xynolog-worker`](xynolog-worker/SKILL.md) shows its worker in Rust and in Python too, and each of those blocks is, word for word, a program its SDK's own tests compile and run. Its complete TypeScript worker is run as it stands too, by a test of sdk's `typescript/sdk`. See [the SDK guide](../Usage.md) for the calls they use.
+The scripts are TypeScript on `@xynolog/sdk`, and every code fence in them is type-checked against the built SDK with the rest of the builder docs. The guide to a worker, [`xynolog-worker`](https://github.com/xynolog/sdk/blob/main/skills/xynolog-worker/SKILL.md), is in the `sdk` repository, beside the code it describes. It shows its worker in TypeScript, in Rust and in Python, and each of the three is, word for word, a program its SDK's own tests compile and run. See [the SDK guide](../Usage.md) for the calls they use.
 
 ## The layers
 
@@ -24,4 +24,4 @@ In verbs: [yield](https://github.com/xynolog/protocol/blob/main/contract/flows/Y
 |---|---|
 | [`xynolog-local`](xynolog-local/SKILL.md) | Installing the launcher and running a knowledge base on your own machine |
 | [`xynolog-session`](xynolog-session/SKILL.md) | A script that keeps running: token renewal, bus subscriptions, shutdown |
-| [`xynolog-worker`](xynolog-worker/SKILL.md) | A daemon that claims jobs from the queue and reports their progress |
+| [`xynolog-worker`](https://github.com/xynolog/sdk/blob/main/skills/xynolog-worker/SKILL.md) | A daemon that claims jobs from the queue, does each one, and says how it went |
