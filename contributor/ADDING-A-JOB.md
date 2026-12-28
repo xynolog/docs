@@ -1,8 +1,8 @@
 # Adding a kind of job
 
-A **job** is one of the protocol's [eight verbs](https://github.com/xynolog/protocol/blob/main/contract/README.md#the-eight-verbs) handed to an agent: asked for with parameters, and done by whoever claims it. A job description is its `jobType`, which is the verb, and the params that verb takes. Two verbs can be handed over today. A `mark` job annotates a resource for one motivation (`highlighting`, `commenting`, `assessing`, `linking` or `tagging`), and a `yield` job makes a resource.
+A **job** is one of the protocol's [eight verbs](https://github.com/xynolog/protocol/blob/main/contract/README.md#the-eight-verbs) handed to somebody: asked for with parameters, and done by whoever takes it, a person or a program. A job description is its `jobType`, which is the verb, and the params that verb takes. Two verbs can be handed over today. A `mark` job annotates a resource for one motivation (`highlighting`, `commenting`, `assessing`, `linking` or `tagging`), and a `yield` job makes a resource.
 
-So adding a kind of job adds something a verb can be asked to do. It adds no verb, no channel and no service. The `job:*` channels carry every job, the dispatcher queues every job, and a worker claims by a filter over the same description ([JOBS.md](https://github.com/xynolog/protocol/blob/main/contract/JOBS.md)). This page is the path of that change through the repositories: each step, the file it is made in, and what fails when it is left out.
+So adding a kind of job adds something a verb can be asked to do. It adds no verb, no channel and no service. The `job:*` channels carry every job, the dispatcher queues every job, and a worker says which it takes by a filter over the same description ([JOBS.md](https://github.com/xynolog/protocol/blob/main/contract/JOBS.md)). This page is the path of that change through the repositories: each step, the file it is made in, and what fails when it is left out.
 
 It is not how to write a worker. A worker of your own that serves a job the protocol already has changes nothing here. The [`xynolog-worker` skill](https://github.com/xynolog/sdk/blob/main/skills/xynolog-worker/SKILL.md) builds one in TypeScript, in Rust and in Python, and tests hold what it shows: its TypeScript is type-checked against the built packages, and its Rust and its Python are, word for word, programs that tests run.
 
@@ -39,7 +39,7 @@ What the job needs no schema of its own for:
 
 - **A result.** Every `mark` job completes with a [`MarkJobResult`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/components/schemas/mark_job_result.ml): its counts ([`MarkJobDone`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/components/schemas/mark_job_done.ml)) or a decline. A count only one job has is an optional member of the counts, as tagging's `byCategory` is.
 - **Progress.** Every job reports one shape, [`JobProgress`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/components/schemas/job_progress.ml), whose `message` is a code with its values and never a sentence ([`JobProgressMessage`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/components/schemas/job_progress_message.ml)). A job's last report, `complete-created`, states its motivation. A code of the job's own, as tagging's `analyzing-tags` and `creating-tag-annotations` are, is a member added to that union, and words for it in each client ([step 9](#9-word-it-in-each-client)).
-- **A filter.** A claim names `mark` jobs by motivation ([`MarkJobFilter`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/components/schemas/mark_job_filter.ml)), and the motivation there is `Motivation`.
+- **A filter.** A worker says which `mark` jobs it takes by motivation ([`MarkJobFilter`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/components/schemas/mark_job_filter.ml)), and the motivation there is `Motivation`.
 
 What the dispatcher adds to a job it hands over is stated in [`job_params.ml`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/components/schemas/job_params.ml): the job's `resourceId`, and for a tagging job `schema`, the tag schema its `schemaId` names. Something added for the new job is a property there.
 
@@ -61,7 +61,7 @@ In the TypeScript, the Rust, the Python and the Kotlin SDK, `mark.delegate` take
 
 `admit`, in [`images/packages/rust/dispatcher-handlers/src/admission.rs`](https://github.com/xynolog/images/blob/main/packages/rust/dispatcher-handlers/src/admission.rs), matches every member of `MarkJobParams`. A new member does not build until admission says what it checks for that job and what it adds. For a tagging job it reads the knowledge base's tag schemas, refuses a `schemaId` that names none of them, and adds the schema to the job it will hand over, so that a worker needs no registry. A job with nothing to check joins the members that add nothing.
 
-The retry budget is set there too, by the verb: one retry for a `mark` job, which reads the same text again and takes up where its checkpoint left it, and none for a `yield` job, of which a second run would be another document.
+The retry budget is Protocol's, in [`budgets.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/jobs/budgets.ml): one retry for a `mark` job, and one for each thing a `yield` job yields. A `mark` job that is tried again reads the same text and takes up where its checkpoint left it. A `yield` job asks its model again, but one whose resource is made is not tried again: a second run would be another document.
 
 [JOBS.md § `job:create`](https://github.com/xynolog/protocol/blob/main/contract/JOBS.md#jobcreate) states each check and its refusal, and the dispatcher's suite holds a dispatcher to them (`protocol/conformance/ocaml/dispatcher/create.ml`).
 
@@ -73,7 +73,7 @@ The Worker service is Rust, in [`images/worker`](https://github.com/xynolog/imag
 |---|---|
 | `src/agent.rs` | The service's agent at one knowledge base: signed in there, the knowledge base confirmed, and put to work over a stream of its own |
 | `src/engine.rs` | One engine at work at a knowledge base: it claims the jobs that engine names, and does each with its model, one at a time |
-| `src/held_job.rs` | One held job from its claim to its settle: it starts the job, has its work done, and completes, cancels or fails it |
+| `src/held_job.rs` | One held job from its claim to its settle: it has the work done, and says how that ended: completed, failed or released |
 | `jobs/src/work.rs` | What a job's work is done with, how it ends, and where it stands while it is done |
 | `jobs/src/source.rs` | The text a job reads, and how a span of it is built into an annotation |
 | `jobs/src/mark/` | What a `mark` job does: the job handed to its kind (`mod.rs`), one walk over the text asking for one thing (`unit.rs`), and each kind's units (`passages.rs`, `linking.rs`, `tagging.rs`) |
@@ -133,9 +133,9 @@ Three other documents say something of each kind of job: [JOBS.md § `job:create
 
 ## 8. Give it an engine
 
-A knowledge base's Inference document says which engine, a provider and a model, software does a job with, in its `engines`, keyed as a job is described ([Configuration § Inference](../operator/administration/CONFIGURATION.md#inference)): a `mark` job of a motivation is done with `jobs.mark.<motivation>`, and a `yield` job that makes a resource with `jobs.yield.resource`. A job with no engine there is done by no software worker, but for the `yield` job that reads a PDF for its text, which takes no model. Which principal does a job is not configured: whoever holds the worker role and claims it.
+A knowledge base's Inference document says which engine, a provider and a model, software does a job with, in its `engines`, keyed as a job is described ([Configuration § Inference](../operator/administration/CONFIGURATION.md#inference)): a `mark` job of a motivation is done with `jobs.mark.<motivation>`, and a `yield` job that makes a resource with `jobs.yield.resource`. A job with no engine there is done by no software worker, but for the `yield` job that reads a PDF for its text, which takes no model. Which principal does a job is not configured: whoever takes it, unless it was asked of somebody by name.
 
-A Worker service reads no document of a knowledge base. The launcher writes the engines, as the Inference document states them, into two documents: the Archivist's, which answers the knowledge base's engines, and the worker's ([`WorkerConfig`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/worker/worker_config.ml)), in which each engine's `jobs` are the filters of the jobs the worker does with it. The worker claims with those filters and no other.
+A Worker service reads no document of a knowledge base. The launcher writes the engines, as the Inference document states them, into two documents: the Archivist's, which answers the knowledge base's engines, and the worker's ([`WorkerConfig`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/worker/worker_config.ml)), in which each engine's `jobs` are the filters of the jobs the worker does with it. The worker takes jobs by those filters and no other.
 
 Nothing in the launcher is written for a new motivation. The filters it writes are derived from the generated engines ([`archivistdoc.go`](https://github.com/xynolog/cli/blob/main/internal/launcher/archivistdoc.go), [`workerdoc.go`](https://github.com/xynolog/cli/blob/main/internal/launcher/workerdoc.go)), so they follow step 1's engines and step 2's generated types. `TestEveryEngineJobHasAFilter` holds that every job the engines have is given a filter that names it.
 
@@ -155,10 +155,10 @@ A new progress code is words in both: the launcher's `progressText` ([`job.go`](
 A job of a verb that has none today is a new value of [`job_type.ml`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/components/schemas/job_type.ml), and more of the spec is told apart by that value. Protocol's compiler holds each of these to it:
 
 - [`JobCreateCommand`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/components/schemas/job_create_command.ml), the description a job is asked for with;
-- [`JobFilter`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/components/schemas/job_filter.ml), by which a claim names the verb's jobs;
+- [`JobFilter`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/components/schemas/job_filter.ml), by which a worker says that it takes the verb's jobs;
 - [`JobResult`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/components/schemas/job_result.ml), the results of every verb together, each closed, with no member that says which it is and no required member in common with another.
 
-The compiler holds the engines' job types to `JobType` too, so `ArchivistEngines` gains the verb under `jobs`. The dispatcher's admission says what resource the job is recorded under and what its retry budget is.
+The compiler holds the engines' job types to `JobType` too, so `ArchivistEngines` gains the verb under `jobs`. The dispatcher's admission says what resource the job is recorded under, and `budgets.ml` what its retry budget is.
 
 A verb's job is also written into each SDK, where a motivation's is not. The claiming of the TypeScript, the Rust, the Python and the Kotlin SDK hands a worker a held job of its verb, which completes with that verb's result (`claims.ts`, `claims.rs`, `claims.py`, `Claims.kt`), and the verb's namespace has the `delegate` that asks for the job and follows it. [`protocol/definitions/tables/client/surface.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/client/surface.ml) states the method. Protocol's compiler holds its cases to the methods' parameters, and sdk's [`surface_coverage.ml`](https://github.com/xynolog/sdk/blob/main/codegen/test/surface_coverage.ml) records what each SDK lacks of it, which sdk's `make test-codegen` holds to the pinned Protocol.
 

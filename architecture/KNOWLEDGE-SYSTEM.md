@@ -96,7 +96,7 @@ Five access actors mediate reads and writes — the record's three (Stower, Brow
 
 ### Stower (archivist)
 
-The single write gateway. Bus commands (`mark:create-request`, `mark:commit`, `yield:create`, `job:complete`, …) become domain events on the event log and content registrations; replies (`*-ok` / `*-failed`) confirm completion, and every appended event is published as a fact. Nothing else appends to the log or writes the content store. Each command, its refusals and what it records are in [the Archivist's protocol](https://github.com/xynolog/protocol/blob/main/contract/ARCHIVIST.md#commands).
+The single write gateway. Bus commands (`mark:create-request`, `mark:commit`, `yield:create`, `job:append`, …) become domain events on the event log and content registrations; replies (`*-ok` / `*-failed`) confirm completion, and every appended event is published as a fact. Nothing else appends to the log or writes the content store. Each command, its refusals and what it records are in [the Archivist's protocol](https://github.com/xynolog/protocol/blob/main/contract/ARCHIVIST.md#commands).
 
 ### Browser (archivist)
 
