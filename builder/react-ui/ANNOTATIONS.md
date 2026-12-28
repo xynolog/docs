@@ -222,8 +222,7 @@ the job goes on, the state unit keeps following it, and
 `delegatingMotivation$` stays set until the job ends. A frame on the job's
 channels that the follower refuses is not the job saying something: the
 silence goes on being counted past it. Saying the silence is all the unit does
-when it falls due: it does not ask for the job's status, which the follower
-already asks for once the job has said nothing for `jobSilenceMs`.
+when it falls due.
 
 To trigger detection, a panel asks the mark unit — there is no handler to wire
 up and no detection context object:
@@ -262,14 +261,12 @@ and streams progress on the **unified job channels**:
 - `job:report-progress` - progress updates while the job runs
 - `job:complete` - the job finished successfully
 - `job:fail` - the job failed
+- `job:conclude` - an end no worker says: the job was cancelled, and the delegation ends in a `JobCancelledError`, or its worker went silent, which counts as a failure
+- `job:announce` - the job as the queue has it after each change, so that its end is learned though the message that said it was lost
 
-A cancellation is announced on none of them. The job's follower learns of one
-from the job's status, which it asks for once the job has said nothing for
-`jobSilenceMs`, and the delegation ends in a `JobCancelledError`.
-
-The mark state unit subscribes to these (filtered by its own `jobId`) and drives
-`delegatingMotivation$` / `progress$` from them; the panel just reads those
-observables.
+The call reads them for the job it follows. The mark state unit drives
+`delegatingMotivation$` / `progress$` from what the call gives, and the panel
+just reads those observables.
 
 ### The progress display's one control
 

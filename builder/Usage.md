@@ -382,11 +382,11 @@ The schema-layer flow. Frame operates on the KB's conceptual vocabulary — what
 ### Entity types
 
 ```typescript
-// Add a single entity type
-await xynolog.frame.addEntityType('Person');
+// Add a single entity type: gives `true` if the knowledge base did not have it
+const isNew = await xynolog.frame.addEntityType('Person');
 
-// Add multiple in one call
-await xynolog.frame.addEntityTypes(['Location', 'Organization', 'Event']);
+// Add multiple in one call: gives the ones that were new, in this order
+const added = await xynolog.frame.addEntityTypes(['Location', 'Organization', 'Event']);
 
 // Live-read the current vocabulary (lives on Browse, not Frame)
 xynolog.browse.entityTypes().subscribe((types) => {
@@ -394,7 +394,7 @@ xynolog.browse.entityTypes().subscribe((types) => {
 });
 ```
 
-Adding a type the vocabulary already has changes nothing: no event is recorded or published. So a script can add its types each time it starts.
+Adding a type the vocabulary already has changes nothing: no event is recorded or published. So a script can add its types each time it starts, and goes by what the call gives rather than waiting for an event.
 
 ### Tag schemas
 
@@ -418,9 +418,10 @@ const LEGAL_IRAC_SCHEMA: TagSchema = {
 };
 
 // Register at startup. A schema equal to the registered one with its
-// id changes nothing, and no event is recorded. One that differs
-// replaces it.
-await xynolog.frame.addTagSchema(LEGAL_IRAC_SCHEMA);
+// id changes nothing, and no event is recorded: the call gives `false`.
+// It gives `true` for one that is new, and for one that differs, which
+// replaces the registered one.
+const changed = await xynolog.frame.addTagSchema(LEGAL_IRAC_SCHEMA);
 
 // Now a delegated tagging pass can use it.
 await xynolog.mark.delegate(rId, {
@@ -619,16 +620,20 @@ const context = await xynolog.gather.resource(resourceId, {
 });
 ```
 
-`gather.referencedBy` gives a page of what refers to a resource, newest first: one entry for each
-reference bound to it, with the resource the reference is on and the text it covers. `total` is how
-many there are in all. A page has 50 entries where no `limit` is stated, and 100 at most; `offset`
-passes over the entries before it, and `motivation` keeps to annotations of that kind. It is a live
-query, one for each resource and filters.
+`gather.referencedBy` gives a page of what refers to a resource, newest first. An entry's `kind` says
+which it is: an `annotation` elsewhere that is bound to the resource, with the resource it is on and
+the text it covers, or a `conversation` the resource is part of. `total` is how many there are in all.
+A page has 50 entries where no `limit` is stated, and 100 at most; `offset` passes over the entries
+before it, and `motivation` keeps to annotations of that kind. It is a live query, one for each
+resource and filters.
 
 ```typescript
 const { referencedBy, total } = await xynolog.gather.referencedBy(resourceId).fresh();
 console.log(`${referencedBy.length} of ${total}`);
-for (const ref of referencedBy) console.log(`${ref.resourceName ?? ref.target.source}: "${ref.target.selector.exact}"`);
+for (const ref of referencedBy) {
+  if (ref.kind === 'annotation') console.log(`${ref.resourceName ?? ref.target.source}: "${ref.target.selector.exact}"`);
+  else console.log(`the conversation ${ref.title ?? ref.conversationId}`);
+}
 
 // The page after it
 const next = await xynolog.gather.referencedBy(resourceId, { offset: referencedBy.length }).fresh();
@@ -666,8 +671,10 @@ Like `system`, the `auth` namespace lives on `IGatewayOperations` and is `undefi
 ```typescript
 const user = await xynolog.auth!.me();
 const metadata = await xynolog.auth!.protectedResourceMetadata();  // which issuers this KB trusts
-const { token } = await xynolog.auth!.mediaToken(resourceId);
+const { url, expiresInSeconds } = await xynolog.auth!.mediaUrl(resourceId, checksum);
 ```
+
+`mediaUrl` gives an address that opens one file of a resource by itself, for an image, a player or a download link, which can send no header. `checksum` is the one the resource's description gives for that file. Whoever has the address can read the file until it expires: see [Media tokens](https://github.com/xynolog/sdk/blob/main/typescript/http-transport/docs/MEDIA-TOKENS.md).
 
 Signing in is not an `auth` op: it happens at the issuer, through `XynologSession.signInDevice(...)` (then `XynologSession.fromKept(...)`) or `XynologBrowser.beginSignIn` / `completeSignIn`, which wire the tokens into `token$` AND own the refresh that keeps them alive past the issuer's access-token lifetime — minutes, and the issuer's number to choose.
 
@@ -686,20 +693,29 @@ There is no administration namespace. Accounts live at the knowledge base's iden
 
 ```typescript
 import { isReportedJobResult, isMarkJobResult } from '@xynolog/core';
+import { createJobsStateUnit } from '@xynolog/sdk';
 
 // The job as the queue holds it: its `status` says which state it is in, and
 // its id, type, requester and creation time are in its `metadata`.
 const job = await xynolog.job.status(jobId);
 console.log(job.metadata.type, job.status);
-// Options (`everyMs`, `withinMs`) and the callback each answer is told to are apart.
-const final = await xynolog.job.pollUntilComplete(jobId, { everyMs: 2_000 }, (j) => console.log(j.status));
 
-// It resolves when the job is over: `complete`, `failed` or `cancelled`. Only a
-// complete one has a result, which is the job's record's: a result of any verb,
-// or {} for a job that reported none. The guards narrow it to one verb's.
-if (final.status === 'complete' && isReportedJobResult(final.result) && isMarkJobResult(final.result)) {
-  console.log(final.result);   // a mark job's counts, or a decline
-}
+// To follow it, watch the queue: every job it has, each as it changes. Give a
+// resource's id after the client to watch that resource's jobs alone.
+const queue = createJobsStateUnit(xynolog);
+const watching = queue.state$.subscribe(({ jobs }) => {
+  const followed = jobs.find(({ metadata }) => metadata.id === jobId);
+  // A job is over when it is `complete`, `failed` or `cancelled`. Only a complete
+  // one has a result, which is the job's record's: a result of any verb, or {} for
+  // a job that reported none. The guards narrow it to one verb's.
+  if (followed?.status === 'complete' && isReportedJobResult(followed.result) && isMarkJobResult(followed.result)) {
+    console.log(followed.result);   // a mark job's counts, or a decline
+  }
+});
+
+// ... later
+watching.unsubscribe();
+queue.dispose();
 ```
 
 `isYieldJobResult` is the same for a `yield` job's. A delegation needs neither: its completion is typed by its verb.

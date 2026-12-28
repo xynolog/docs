@@ -27,13 +27,13 @@ How Xynolog's test suites are organized, configured and run, and what CI gates o
 | Weaver conformance | [`protocol/conformance/ocaml/weaver`](https://github.com/xynolog/protocol/blob/main/conformance/ocaml/weaver/README.md) | The Weaver as a running process, black-box, behind a real gateway and a real Archivist, writing a real neo4j that the suite reads back with a reader of its own, and exporting telemetry the suite receives, against [WEAVER.md](https://github.com/xynolog/protocol/blob/main/contract/WEAVER.md) | A manifest naming a gateway, an Archivist and a Weaver; `git`; `nats-server`; a Neo4j of its own, named in `NEO4J_HOST` and `NEO4J_PASSWORD` |
 | Smelter conformance | [`protocol/conformance/ocaml/smelter`](https://github.com/xynolog/protocol/blob/main/conformance/ocaml/smelter/README.md) | The Smelter as a running process, black-box, behind a real gateway and a real Archivist, with an embedding provider the suite plays, writing a real Qdrant that the suite reads back, and exporting telemetry the suite receives, against [SMELTER.md](https://github.com/xynolog/protocol/blob/main/contract/SMELTER.md) | A manifest naming a gateway, an Archivist and a Smelter; the `tesseract` program with its English data; `git`; `nats-server`; a Qdrant of its own, named in `QDRANT_HOST` and `QDRANT_API_KEY` |
 | Librarian conformance | [`protocol/conformance/ocaml/librarian`](https://github.com/xynolog/protocol/blob/main/conformance/ocaml/librarian/README.md) | The Librarian as a running process, black-box, behind a real gateway and a real Archivist, reading a neo4j a real Weaver writes and a Qdrant a real Smelter writes, with an embedding provider and two models the suite plays, and exporting telemetry the suite receives, against [LIBRARIAN.md](https://github.com/xynolog/protocol/blob/main/contract/LIBRARIAN.md) | Everything the Weaver's and the Smelter's suites need, since it starts both, and a Librarian in its manifest: a Neo4j and a Qdrant of its own, named in `NEO4J_HOST`, `NEO4J_PASSWORD`, `QDRANT_HOST` and `QDRANT_API_KEY` |
-| End-to-end | [`images/e2e`](https://github.com/xynolog/images/blob/main/e2e/README.md) | A running stack, driven through its gateway with the TypeScript SDK | A running stack and a user at its issuer |
+| End-to-end | [`images/e2e`](https://github.com/xynolog/images/blob/main/e2e/README.md) | A running stack, driven through its gateway with the Python SDK | A running stack and a user at its issuer |
 
 The conformance suites import nothing from what they check. A run names the implementations it tests in a file of its own ([the implementation manifest](https://github.com/xynolog/protocol/blob/main/conformance/README.md#implementation-manifest)), so the same cases judge any implementation of the same spec.
 
 Every conformance suite runs on one OCaml harness, [`protocol/conformance/ocaml`](https://github.com/xynolog/protocol/blob/main/conformance/ocaml/README.md), built with `dune build --root conformance/ocaml` from protocol's root.
 
-The tools: **Vitest** runs every TypeScript suite; **React Testing Library**, with the `jest-dom` and `jest-axe` matchers, tests components under jsdom; **Playwright** drives the end-to-end suite; the conformance suites run under **testo**, on their OCaml harness; Go's `testing` package, Cargo's test harness and **pytest** cover the rest.
+The tools: **Vitest** runs every TypeScript suite; **React Testing Library**, with the `jest-dom` and `jest-axe` matchers, tests components under jsdom; the conformance suites run under **testo**, on their OCaml harness; Go's `testing` package, Cargo's test harness and **pytest** cover the rest.
 
 ## How suites are configured
 
@@ -75,7 +75,7 @@ Workspace suites run with nothing listening. CI's package matrix starts no datab
 
 - **The SDK.** `@xynolog/sdk/testing` provides a real `XynologClient` (`createTestClient`) or `XynologSession` (`createTestSession`) over `FaultyTransport`, the scriptable in-memory transport from `@xynolog/core/testing`. An operation the test did not script throws `No response scripted for bus operation "<op>"` rather than answering with a fabricated reply. `stubGateway()` supplies gateway operations that each reject with their own name; `inMemoryContent()` stores content and throws on an unknown id. The other SDKs ship the same doubles for what is built on them: Rust's `xynolog::testing`, Python's `xynolog.testing`, Go's `xynologtest`, Kotlin's `xynolog.testing` (for Kotlin and Java tests alike), Swift's `XynologTesting`, C#'s `Xynolog.Testing`, OCaml's `Xynolog.Testing` and Haskell's `Xynolog.Testing`. Each double is given its global channels, as a wire transport is, and carries only what that transport's stream would: a frame on one of those channels, or on a resource-scoped channel while its resource is held. A helper that builds a full client gives the double the generated full-client set (`BRIDGED_CHANNELS`); a test that needs other channels, such as a worker's claim channels, passes its own list.
 - **React.** `@xynolog/react-ui/test-utils` assembles those doubles into providers: `renderWithProviders` renders inside a real `XynologBrowser` whose active session runs on them.
-- **Property axioms.** `@xynolog/core/testing/axioms` holds the StateUnit and liveness axiom harnesses. It needs `fast-check` in the importing package's devDependencies.
+- **Property axioms.** `@xynolog/core/testing/axioms` holds the StateUnit and liveness axiom harnesses. It needs `fast-check` 5.0.1 or later in the importing package's devDependencies.
 - **An identity provider.** `@xynolog/core/testing/issuer` is an in-process OIDC issuer: signing keys, signed tokens, and the discovery and JWKS documents. It serves nothing; the consumer answers the two URLs.
 - **A real broker where a mock would prove nothing.** The conformance harness's NATS plane spawns `nats-server` from `PATH`. A missing binary fails the run; it never skips.
 
@@ -168,46 +168,45 @@ This stays invisible until the mock is given a throwing implementation. Then the
 
 ## End-to-end tests
 
-The suite at [`images/e2e/`](https://github.com/xynolog/images/tree/main/e2e) drives a real stack through its gateway with the TypeScript SDK, as an app does; Playwright runs it. It exists for what no in-process test can see: timing on the event stream, round-trips through every service, and a job that reports success and stored nothing.
+The suite at [`images/e2e/`](https://github.com/xynolog/images/tree/main/e2e) drives a real stack through its gateway with the Python SDK, as an app does; pytest runs it. It exists for what no in-process test can see: timing on the event stream, round-trips through every service, and a job that reports success and stored nothing.
 
 It is deliberately small. A spec earns its place by guarding a path that has broken before and that a unit or integration test cannot catch.
 
 - **Not in CI.** No workflow runs it. Run it against a stack you brought up, usually one built from your tree ([Local Development](LOCAL-DEVELOPMENT.md)).
-- **The SDK the images are built with.** Its packages come from the SDK commit images pins, not from npm.
+- **The SDK the images are built with.** It is built from the SDK commit images pins, and doesn't come from PyPI.
 - **Own documents.** A test uploads its own copy of what it works on, so nothing an earlier run left changes what it finds.
-- **Real sign-in.** Each test signs in at the stack's Keycloak. Its login page, where Playwright types the credentials, is the one page a test opens.
-- **One worker, no retries.** A flake is diagnosed, not retried away.
-- **Slow specs opt in.** `npm test` leaves out specs tagged `@slow`; `npm run test:slow` runs only those.
+- **Real sign-in.** Each test signs in at the stack's Keycloak. The suite fills in the login page itself, with no web browser.
+- **One at a time, no retries.** A flake is diagnosed, not retried away.
+- **Slow specs opt in.** A spec marked `slow` runs only when you ask for it, with `-m slow`.
+- **Some specs need a capable model.** They are marked `model`. `make e2e` leaves them out unless you ask for them.
 - **Asserts on what was stored.** A job can complete and have stored nothing, so a spec reads back what it made, over a second session.
+- **Five tests are still to come.** They are of what is read and marked in a PDF or a scan (specs 20, 22, 23 and 24). They are there in TypeScript only, and nothing runs them.
 
-It reads three variables: `E2E_EMAIL` and `E2E_PASSWORD`, which are required and have no default, and `E2E_GATEWAY_URL`, which defaults to `http://localhost:4000`.
+It reads three variables, which have no defaults: `E2E_GATEWAY_URL`, `E2E_EMAIL` and `E2E_PASSWORD`. The specs write to the knowledge base at that address, and what they write stays in it.
 
 In a checkout of images, with one of sdk beside it at the commit images pins:
 
 ```bash
 export SDK_REPO=../sdk
-python3 e2e/scripts/stage-sdk.py "$(bash build-tools/prepare-sdk-artifacts.sh typescript)" e2e
-cd e2e
-npm ci
-npx playwright install chromium
-npm test                                   # typechecks the specs, then runs them
-npm test -- specs/02-open-resource.spec.ts # one spec
+export E2E_GATEWAY_URL=http://localhost:4000 E2E_EMAIL=admin@example.com E2E_PASSWORD=password
+e2e/run.sh                                  # every spec but the slow ones
+e2e/run.sh specs/test_02_open_resource.py   # one spec
 ```
 
-Use `npm test` rather than `npx playwright test`: its `pretest` typechecks the specs first, as `make check-e2e` does in CI.
+`run.sh` runs the specs in a container that has all they need. `make e2e` runs them against a new knowledge base of its own, beside a stack started with `make stack-up`. In CI, `make test-python` checks the suite's types and layout, and runs the tests of what the specs share.
 
 Everything else is in the suite's own docs:
 
 | Doc | What it covers |
 |---|---|
 | [README](https://github.com/xynolog/images/blob/main/e2e/README.md) | Running from a container, reaching the stack from inside one, and the full flow against a freshly built stack |
-| [running.md](https://github.com/xynolog/images/blob/main/e2e/docs/running.md) | Invocation: one spec, `--repeat-each`, from a container or from the host |
+| [running.md](https://github.com/xynolog/images/blob/main/e2e/docs/running.md) | Invocation: one spec, `--count`, an environment on the host |
 | [writing.md](https://github.com/xynolog/images/blob/main/e2e/docs/writing.md) | The spec template, the fixtures, and waiting without sleeping |
 | [bus-logging.md](https://github.com/xynolog/images/blob/main/e2e/docs/bus-logging.md) | The bus log: turning it on, and reading it |
 | [debugging.md](https://github.com/xynolog/images/blob/main/e2e/docs/debugging.md) | A failed test's report, diagnostic specs |
 | [containers.md](https://github.com/xynolog/images/blob/main/e2e/docs/containers.md) | Rebuilding the stack after a code change |
-| [jaeger.md](https://github.com/xynolog/images/blob/main/e2e/docs/jaeger.md) | The fixture that attaches a failed test's traces to its report |
-| [live-monitoring.md](https://github.com/xynolog/images/blob/main/e2e/docs/live-monitoring.md) | Hunting a bug on a running stack without Playwright |
+| [jaeger.md](https://github.com/xynolog/images/blob/main/e2e/docs/jaeger.md) | The traces that are kept of a failed test |
+| [live-monitoring.md](https://github.com/xynolog/images/blob/main/e2e/docs/live-monitoring.md) | Hunting a bug on a running stack, with no spec |
 | [gotchas.md](https://github.com/xynolog/images/blob/main/e2e/docs/gotchas.md) | The sharp edges |
 
 ## Coverage
