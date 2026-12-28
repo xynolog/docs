@@ -14,7 +14,7 @@ A stack the launcher runs has no scheduled chores. What needs attention:
 
 ## The event log is the thing to protect
 
-The event log under `.xynolog/` in the knowledge base's working tree ([its folders](../PROJECT-LAYOUT.md#the-event-log)), with the content beside it, is the system of record. The graph, the vector store and the views are derived from it, and none of them is worth backing up.
+The event log under `.xynolog/` in the knowledge base's working tree ([its folders](../PROJECT-LAYOUT.md#the-event-log)), with the content beside it and the texts of PDFs in `.xynolog/anchored-text/`, is the system of record. The graph, the vector store and the views are derived from it, and none of them is worth backing up.
 
 So most of maintenance is git discipline:
 

@@ -768,7 +768,10 @@ Worker-side adapters consume `BusPrimitive`, the transport-neutral bus interface
 
 ```typescript sketch
 const claims = client.job.claim({
-  accepts: [{ jobType: 'yield' }, { jobType: 'mark', params: { motivation: 'linking' } }],
+  accepts: [
+    { jobType: 'yield', params: { yields: 'resource' } },
+    { jobType: 'mark', params: { motivation: 'linking' } },
+  ],
 });
 claims.subscribe((job) => {
   // `job` is held until it is settled: job.complete(...), job.fail(...) or job.cancel(...).

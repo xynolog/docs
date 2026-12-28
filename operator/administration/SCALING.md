@@ -21,7 +21,7 @@ particularly `xynolog.job.queue.size` (worker fan-out trigger),
 | worker | N | Workers claim jobs from the dispatcher over the bus; a claim is granted once — atomic in the queue, held as stream leases on `jetstream` — so each job executes exactly once however many workers compete, and only a token carrying the worker role may claim. The worker is the one service built to run off-host: no mount, no broker credential, only network addresses — the gateway's bus, the Archivist's byte surface, an inference provider — so a pool can live on a GPU box the rest of the stack never shares, and a worker that is not yours joins by having its client granted the worker role at the issuer ([Admitting a worker someone else runs](./AUTHENTICATION.md#admitting-a-worker-someone-else-runs)). |
 | archivist | 1 | The single writer of the git-backed record, which is the system of record. This is a design invariant, not a capacity limit. |
 | weaver | 1 | Owns the graph projection: follows the record, a cursor for each resource's log and a sweep of the record at boot and on each reopened stream. Derived state — rebuildable, never authoritative. |
-| smelter | 1 | Owns the vector and anchored-text projections, same shape as the weaver. |
+| smelter | 1 | Owns the vector projection, same shape as the weaver. |
 | librarian | 1 | A reader over the indices the projectors maintain; it owns no store. |
 | dispatcher | 1 | Owns the job queue and answers `job:*`. It subscribes to the bus as a fan-out client, so a second would also receive every `job:create` and create a second job record; the launcher runs one. |
 

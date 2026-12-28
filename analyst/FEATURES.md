@@ -30,7 +30,7 @@ Any type of file can be added. What you can do with it afterwards depends on the
 |---|---|
 | Markdown, plain text, HTML, JSON | Read it, and annotate passages of its text |
 | PNG, JPEG | Look at it, and annotate regions |
-| PDF | Read it page by page, and annotate regions. A worker can read it once its text has been extracted |
+| PDF | Read it page by page. Once a worker has read its text, annotate regions, or have a worker annotate it |
 | Anything else | Keep it with the rest, and download it |
 
 The terminal annotates passages of text. To draw a region, use Xynolog Desktop.

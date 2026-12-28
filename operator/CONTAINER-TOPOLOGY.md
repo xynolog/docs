@@ -37,11 +37,11 @@ graph TB
 
     subgraph SERVICES ["services — each its own service account"]
         LIB["xynolog-&lt;kb&gt;-librarian<br/>Gatherer · Matcher"]
-        WORKER["xynolog-worker<br/>worker pool — Generator · detection workers"]
+        WORKER["xynolog-worker<br/>worker pool — Generator · detection workers · PDF reader"]
         SMELT["xynolog-&lt;kb&gt;-smelter<br/>Smelter — vector pipeline"]
         WEAVE["xynolog-&lt;kb&gt;-weaver<br/>Weaver — graph pipeline"]
         ARCH["xynolog-&lt;kb&gt;-archivist<br/>Stower · Browser · CloneTokenManager"]
-        DISP["xynolog-&lt;kb&gt;-dispatcher<br/>owns the job queue · answers job:*"]
+        DISP["xynolog-&lt;kb&gt;-dispatcher<br/>owns the job queue · answers job:* · Steward"]
     end
 
     USER <--> GW
@@ -82,8 +82,9 @@ Reading the diagram:
 - **Dotted edges are identity, and they come first.** Nobody reaches the gateway without visiting the issuer. People and SDK clients sign in there, and so does every service, as its own account: that account is the agent its work is attributed to. The gateway verifies each bearer against the issuer's published keys and keeps no account of its own.
 - **Bidirectional edges are the bus**: `POST /bus/emit`, and `POST /bus/subscribe` as Server-Sent Events. The gateway hosts no actors. Every service subscribes over those two endpoints like any other participant, and each rectangle names what runs inside it.
 - **The blue rectangles are the bus's clients**, each built on an SDK: an application a person works in, and the same client without a UI for ingestion, curation and agentic workflows. The `xynolog` launcher's verbs and its MCP server, `xynolog mcp`, are two of them.
-- **Edges pointing at the archivist are plain HTTP.** The gateway proxies content for its clients, the workers among them, and reads from the archivist the events a reconnecting stream missed. The smelter dials the archivist directly for bytes, for a resource's annotations and to keep the anchored-text store, and the librarian for bytes.
+- **Edges pointing at the archivist are plain HTTP.** The gateway proxies content for its clients, the workers among them, and reads from the archivist the events a reconnecting stream missed. The smelter dials the archivist directly for bytes and for a resource's annotations, and the librarian for bytes.
 - **The dispatcher has no edge to the archivist.** Job ids, types, parameters and status flow through it, and content never does. A worker claims a job there, then reads bytes on the gateway and writes annotations through the bus.
+- **The dispatcher's container also runs the Steward**, a participant of its own on the bus. It follows the record, and where a resource lacks what a rule says it must have, such as the text of a PDF, it asks the job queue for the job that gives it that ([STEWARD.md](https://github.com/xynolog/protocol/blob/main/contract/STEWARD.md)).
 
 Two mechanisms behind the gateway hub are not drawn as edges:
 
@@ -104,7 +105,7 @@ config:
 graph TB
     subgraph G1 ["control plane"]
         GW["xynolog-&lt;kb&gt;-gateway<br/>bus hub · token verifier · content proxy"]
-        DISP["xynolog-&lt;kb&gt;-dispatcher<br/>owns the job queue · answers job:*"]
+        DISP["xynolog-&lt;kb&gt;-dispatcher<br/>owns the job queue · answers job:* · Steward"]
         NATS["xynolog-&lt;kb&gt;-nats<br/>messaging — core subjects · JetStream"]
         JS[("job queue<br/>KV bucket jobs · stream JOBS")]
         SIG[("signal tables<br/>KV ledger_* · streams_held")]
@@ -117,9 +118,8 @@ graph TB
 
     subgraph G2 ["knowledge system"]
         ARCH["xynolog-&lt;kb&gt;-archivist<br/>Stower · Browser · CloneTokenManager"]
-        TREE[("KB working tree<br/>content · event log · git state")]
+        TREE[("KB working tree<br/>content · anchored texts · event log · git state")]
         VIEWS[("views<br/>resources/ · projections/")]
-        ANCH[("anchored-text store")]
         WEAVE["xynolog-&lt;kb&gt;-weaver<br/>Weaver — graph pipeline"]
         SMELT["xynolog-&lt;kb&gt;-smelter<br/>Smelter — vector pipeline"]
         NEO["xynolog-&lt;kb&gt;-neo4j<br/>Neo4j — graph projection"]
@@ -130,7 +130,7 @@ graph TB
     OL["xynolog-ollama<br/>Ollama — embeddings · local inference"]
 
     subgraph G3 ["worker — any host that reaches the gateway"]
-        WORKER["xynolog-worker<br/>worker pool — Generator · detection workers"]
+        WORKER["xynolog-worker<br/>worker pool — Generator · detection workers · PDF reader"]
     end
 
     subgraph G5 ["observability"]
@@ -141,7 +141,6 @@ graph TB
 
     ARCH -->|rw| TREE
     ARCH -->|rw| VIEWS
-    ARCH -->|rw| ANCH
     GW -->|signal plane| NATS
     DISP -->|JetStream| NATS
     NATS -->|rw — sole owner: dispatcher| JS
@@ -177,13 +176,13 @@ graph TB
     class LIB,WORKER,SMELT,WEAVE,ARCH,DISP svc
     class GW hub
     class NEO,QD,OL,PG,KC,COLL,TRACES,METRICS,NATS infra
-    class ANCH,VIEWS store
+    class VIEWS store
     class JS,SIG ctl
     class TREE record
 
     NEO ~~~ TREE
     NEO ~~~ VIEWS
-    QD ~~~ ANCH
+    QD ~~~ VIEWS
     NATS ~~~ JS
     GW ~~~ WORKER
     OL ~~~ COLL
@@ -201,7 +200,7 @@ Reading the diagram:
 
 - **Cylinders are files on the host**, and their edges are mounts. `rw` and `ro` are marked where it matters.
 - **The deep-blue cylinder is the knowledge base's working tree**: the git-tracked system of record, with exactly one writer, the archivist.
-- **Purple cylinders are derived state**, rebuildable from the record.
+- **The purple cylinder is derived state**, rebuildable from the record.
 - **Amber cylinders are neither.** They are operational state held in JetStream on the broker's `/data`, each with one owner. The job queue is the dispatcher's: a key-value bucket of jobs, where every transition is a compare-and-set, and a work-queue stream whose deliveries are the leases. Pending jobs live only there. The event log records that a job started, completed or failed, never that it was created, so the queue is durable. The signal tables are the gateway's, and every entry in them expires. They hold only what is in flight: who may see the reply to which request, replies kept for a client that reconnects, and each principal's open streams. Sharing them is what lets any gateway replica answer as the others would.
 - **Rectangle-to-rectangle edges** are each service's infrastructure. Dotted edges are telemetry: OTLP into the collector, traces forwarded to Jaeger, metrics scraped by Prometheus.
 - **The Qdrant edges carry tokens.** Qdrant answers only its API key or a token signed with it, and the launcher keeps the key. At each start it signs the smelter a token that may do anything, since only such a token makes a collection, and the librarian one that reads its own knowledge base's three collections and nothing else ([Secrets](services/SECRETS.md#values-the-launcher-keeps)).
@@ -217,14 +216,13 @@ The partition is why the gateway stays responsive: keeping the record, retrieval
 
 The second diagram draws the mounts; this table states the rule. Every store is mounted into one container, which a launcher test holds, and every other byte crosses HTTP or the bus: two containers sharing a directory can each see a file at a different length. When the image of a store's owner changes, the launcher clears a store that image stamps, and the owner rebuilds it.
 
-| Container | `/kb` (git tree) | anchored-text | state (views) |
-|---|---|---|---|
-| archivist | **rw — sole owner** | **rw — sole owner**: writes what the smelter stores on its HTTP surface | **rw — sole owner, stamp holder**: writes views |
-| gateway | — | — | — (its signal tables are JetStream on `xynolog-<kb>-nats`, not a mount) |
-| dispatcher | — | — | — (the job queue is JetStream on `xynolog-<kb>-nats`, not a mount) |
-| librarian | — | — | — (reads what the record holds on the bus) |
-| smelter | — | — (keeps its entries on the archivist's HTTP surface) | — |
-| worker · weaver | — | — | — |
+| Container | `/kb` (git tree) | state (views) |
+|---|---|---|
+| archivist | **rw — sole owner** | **rw — sole owner, stamp holder**: writes views |
+| gateway | — | — (its signal tables are JetStream on `xynolog-<kb>-nats`, not a mount) |
+| dispatcher | — | — (the job queue is JetStream on `xynolog-<kb>-nats`, not a mount) |
+| librarian | — | — (reads what the record holds on the bus) |
+| worker · smelter · weaver | — | — |
 
 The gateway and the librarian each mount one more store of their own, for their supervisor's events log.
 

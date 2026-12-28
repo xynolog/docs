@@ -1,7 +1,8 @@
 # Where a knowledge base lives on disk
 
-A knowledge base's record lives in its own working tree: the resources, and the event log under
-`.xynolog/`. Everything else is derived from that record and is kept outside the tree.
+A knowledge base's record lives in its own working tree: the resources, and, under `.xynolog/`, the
+event log and the texts read out of PDFs. Everything else is derived from that record and is kept
+outside the tree.
 
 Only the Archivist mounts the working tree. Every other service reaches content through it.
 
@@ -10,13 +11,15 @@ Only the Archivist mounts the working tree. Every other service reaches content 
 ```
 <KB root>/                               # the knowledge base: a git working tree
 ├── …                                    # resources, where they live
-└── .xynolog/                            # Immutable event log (system of record, committed)
+└── .xynolog/                            # The rest of the record (committed); the event log is immutable
     ├── events/{ab}/{cd}/{resourceId}/   # One stream per resource
     │   └── events-{seq}.jsonl
     ├── vocabulary/                      # One stream: the entity types and the tag schemas
     │   └── events-{seq}.jsonl
-    └── principals/{ab}/{cd}/{hash}/     # One stream per person or agent: what they are called
-        └── events-{seq}.jsonl
+    ├── principals/{ab}/{cd}/{hash}/     # One stream per person or agent: what they are called
+    │   └── events-{seq}.jsonl
+    └── anchored-text/{ab}/{cd}/{resourceId}/
+        └── {contentChecksum}.json       # The text of a PDF, by the bytes it was read from
 
 <state dir>/                             # derived from the log; safe to delete
 ├── resources/                           # Materialized current state, one view per resource
@@ -32,7 +35,7 @@ The launcher writes it as the mount it gives the Archivist, the one service that
 tree; every other service reads what it holds of the Archivist, on the bus or over its HTTP surface.
 
 On the machine that runs the stack, that mount and every other store (the database, the graph, the
-vectors, the job queue, the anchored text, and the supervisor's log of the gateway and of the
+vectors, the job queue, and the supervisor's log of the gateway and of the
 Librarian) are directories the launcher keeps for the knowledge base. Each is mounted into one
 container: two containers sharing a directory can each see a file at a different length. [The launcher's README](https://github.com/xynolog/cli/blob/main/README.md#where-the-launcher-keeps-its-files)
 says where, on each system, and `xynolog status --verbose` lists them with what each takes on disk.
@@ -47,7 +50,8 @@ copying them into a separate store.
 
 A resource can hold several files. Each is a representation, with a `rel` that says what it is for
 ([the roles](https://github.com/xynolog/protocol/blob/main/definitions/schemas/components/schemas/representation.ml)):
-a sketch's picture is its `display`, and the drawing the picture was made from is a `source`.
+a sketch's picture is its `display`, the drawing the picture was made from is a `source`, and the
+text read out of a PDF is its `anchored-text`.
 **A resource's content is its display**, the file it was created with: what a reader shows, and
 what annotations attach to. A resource has one, and where it is in the list says nothing.
 
@@ -118,7 +122,9 @@ Each derived store has one owner, and that owner recovers it from the record:
 | Views | Archivist | Rebuilds them from the event log every time it starts, before it serves a request |
 | Graph | Weaver | Follows the record from cursors on its container's own disk: at startup it sweeps the record and takes what it missed, then reconciles the graph against the views; `weave:rebuild` is the full rebuild |
 | Vectors | Smelter | Follows the record from cursors on its container's own disk; a resource it starts with no cursor (every one, in a new container) it starts by reconciling against the catalog: re-embeds what is missing or stale, purges orphans. An index made by another embedding model, or cut by other numbers, is cleared and filled again whole, and its cursors forgotten |
-| Anchored text | Smelter, in a store the Archivist keeps | Reconciles against the catalog where it starts with no cursor: derives again the text of each PDF whose bytes have no entry under the stamp it states, and stores it on the Archivist's surface. `smelt:rebuild-anchors` derives what is missing for one resource or for all |
+
+A PDF's [anchored text](ANCHORING.md#why-the-text-is-kept-in-the-record) is not one of them. It belongs
+to the record, as the PDF itself does, and nothing makes the same one again.
 
 The procedures are the operator's: [backing up and restoring](../operator/administration/BACKUP.md)
 and [rebuilding derived state](../operator/administration/MAINTENANCE.md#rebuilding-derived-state).
