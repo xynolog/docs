@@ -14,7 +14,7 @@ Each repository releases on its own, by its own workflow:
 
 Each service image passes these gates before it is pushed, in order. They fail one at a time, so fixing one can reveal the next:
 
-1. **The image is what it should be.** The Rust images are checked to carry no source and to start as documented ([`check-gateway-image.sh`](https://github.com/xynolog/images/blob/main/scripts/check-gateway-image.sh), [`check-document-image.sh`](https://github.com/xynolog/images/blob/main/scripts/check-document-image.sh) for the dispatcher's, the Archivist's, the weaver's, the smelter's, the librarian's and the worker's); the smelter's is checked to carry the `tesseract` program with its English data too.
+1. **The image is what it should be.** The Rust images are checked to carry no source and to start as documented ([`check-gateway-image.sh`](https://github.com/xynolog/images/blob/main/scripts/check-gateway-image.sh), [`check-document-image.sh`](https://github.com/xynolog/images/blob/main/scripts/check-document-image.sh) for the dispatcher's, the Archivist's, the weaver's, the smelter's, the librarian's and the worker's); the worker's is checked to carry `xynolog-pdfium`, the program that opens a PDF, and the `tesseract` program with its English data too.
 2. **Vulnerabilities and secrets.** Trivy scans for `HIGH` and `CRITICAL` findings and fails on any vulnerability that has a fix, and on any secret. No file is skipped and no vulnerability is passed by name.
 3. **Licences.** See [Dependencies](DEPENDENCIES.md#licences).
 

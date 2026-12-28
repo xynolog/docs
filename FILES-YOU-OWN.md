@@ -18,6 +18,8 @@ keep are rebuilt from them.
   `did:web` identifier, and when. An annotation is a
   [W3C Web Annotation](https://www.w3.org/TR/annotation-model/) in JSON-LD, anchored to the
   passage it is about by W3C selectors.
+- **The texts of your PDFs.** What a worker read out of a PDF is a JSON file under `.xynolog/`, with
+  the place of each word, or why it has no text. It is a file of the PDF's resource, so the log says who added it and when, and anyone who may add a file may correct it.
 - **The history.** The record is in the working tree, for you to commit with your sources, and a
   knowledge base that syncs git has the Archivist stage each file it writes. `git log`,
   `git diff`, `git blame`, branches and clones all work on it. A
@@ -25,7 +27,7 @@ keep are rebuilt from them.
 - **The identity.** A knowledge base's `did:web` domain is fixed when it is created and stamped
   into every event, so the record reads the same on every machine that serves it.
 
-The graph, the vector index, the per-resource views and the anchored text are derived. Each has
+The graph, the vector index and the per-resource views are derived. Each has
 one owner that rebuilds it from the record
 ([Rebuilding what is derived](architecture/FILESYSTEM.md#rebuilding-what-is-derived)), and none of
 them is in the repository. Backing up the repository backs up the knowledge base
