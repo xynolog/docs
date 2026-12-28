@@ -82,15 +82,14 @@ const done = await xynolog.mark.delegate(rId, {
   categories: LEGAL_IRAC_SCHEMA.tags.map((t) => t.name),
 });
 
-const { result } = done;
-if (result && 'found' in result) {
-  console.log(`Created ${result.persisted} of ${result.found} tags`, result.byCategory);
-}
+const { made, result } = done;
+if (made && 'annotations' in made) console.log(`Created ${made.annotations} tags`);
+if (result && 'found' in result) console.log(result.byCategory);
 
 opened.dispose();
 ```
 
-Awaiting `mark.delegate` resolves to the job's completion, the `job:complete` the job ended with. Its `result` is a `mark` job's, one of two: the counts of a job that did its work, or a decline, `{ declined: true, reason }`, for a resource whose text could not be read. The counts are the same for every motivation: `found` is what the model proposed, `persisted` is what was written, and `errors`, present only when there were some, is how many of the proposed could not be anchored in the text. A tagging job adds `byCategory`, the tags written for each category.
+Awaiting `mark.delegate` resolves to the job once it is complete. `made` is what the knowledge base has recorded for it: how many `annotations`. `result` is what whoever did the job says of it, one of two. Work that was done gives `found`, how many passages were proposed, and `errors`, present only when there were some, how many of those could not be anchored in the text. A tagging job adds `byCategory`, the tags written for each category. A resource whose text could not be read gives a decline, `{ declined: true, reason }`. A person who does a job may give no result.
 
 The worker reads the document once for each category, with that category's `description` and `examples` in its prompt, so the schema is the instruction. A category the schema does not have fails the job.
 
@@ -114,10 +113,8 @@ const done = await xynolog.mark.delegate(rId, {
   entityTypes: ROLES.map(entityType),
 });
 
-const { result } = done;
-if (result && 'found' in result) {
-  console.log(`Created ${result.persisted} of ${result.found} references`);
-}
+const { made } = done;
+if (made && 'annotations' in made) console.log(`Created ${made.annotations} references`);
 ```
 
 Each annotation has motivation `linking` and a body with one `TextualBody` whose `purpose` is `tagging` and whose value is the entity type. It gains a `SpecificResource` body when someone binds it to a resource.
@@ -213,11 +210,12 @@ async function tagIRAC(resourceIdStr: string): Promise<void> {
       categories: LEGAL_IRAC_SCHEMA.tags.map((t) => t.name),
     });
 
-    const { result } = done;
+    const { made, result } = done;
     if (result && 'declined' in result) {
       console.log(`The resource's text could not be read: ${result.reason}`);
-    } else if (result) {
-      console.log(`Created ${result.persisted} of ${result.found} tags`, result.byCategory);
+    } else if (made && 'annotations' in made) {
+      console.log(`Created ${made.annotations} tags`);
+      if (result && 'found' in result) console.log(result.byCategory);
     }
   } finally {
     opened.dispose();
