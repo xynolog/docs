@@ -89,7 +89,9 @@ Two of a knowledge base's own documents have another form in newer launchers. A 
 
 A start on a document in the old form is refused, and names the file, the line and the fields there are.
 
-**The worker you had is called `local` from then on.** The first start puts the container `xynolog-worker-local` in the place of `xynolog-worker`, with the same key and the same account at each knowledge base. The list of what it serves begins empty:
+**The worker you had is called `local` from then on,** with the same account at each knowledge base and a new key. So the first start of each knowledge base is refused, and prints the two commands that give the account its new key. Run them, and start again.
+
+The list of what `local` serves begins empty:
 
 - **Each knowledge base of this machine** is served again from its own next start.
 - **One that somebody else runs** has to be added again. See which there are while you still have the older launcher, with `xynolog worker kb list`. `local` can't serve them any more, so [add a worker](CONFIGURATION.md#adding-a-worker), have its key granted there under the name the old one had, which keeps the account, and [add the knowledge base to it](AUTHENTICATION.md#what-the-workers-owner-does-with-it).
@@ -156,7 +158,7 @@ What a person or an agent is called comes back by itself, the next time they wri
 
 **A service account's secret (`XYNOLOG_OIDC_CLIENT_SECRET_<SERVICE>`)** is that service's own credential at the issuer. Each service has its own, so rotating one means changing it at the issuer and in the knowledge base's secrets store, then restarting that one service.
 
-**A worker's key (`XYNOLOG_OIDC_CLIENT_KEY`)** is that worker's, not a knowledge base's. Rotating it means deleting it under the launcher's data directory: `shared/worker-key` for `local`, `shared/worker-key-<name>` for any other. The next start makes a new one and puts its public half on the worker's client in the realm of the knowledge base it starts; each other knowledge base's realm is given it by that one's next start, or by `xynolog identity sync` there, and refuses the worker until then. An issuer you run is given the new key by registering what `xynolog worker key --worker <name>` prints, and a knowledge base the launcher runs elsewhere by its operator granting it again under the same name (`xynolog identity grant`), which keeps the worker's account. The knowledge bases a worker serves (`shared/workers.json`, beside the keys) need nothing: each keeps its client id. Keep that file: it says which key this machine last gave each account, and without it a start that has a new key takes the account for someone else's.
+**A worker's key (`XYNOLOG_OIDC_CLIENT_KEY`)** is that worker's, not a knowledge base's. Rotating it means deleting it under the launcher's data directory: `shared/worker-key-<name>`. The next start makes a new one and puts its public half on the worker's client in the realm of the knowledge base it starts; each other knowledge base's realm is given it by that one's next start, or by `xynolog identity sync` there, and refuses the worker until then. An issuer you run is given the new key by registering what `xynolog worker key --worker <name>` prints, and a knowledge base the launcher runs elsewhere by its operator granting it again under the same name (`xynolog identity grant`), which keeps the worker's account. The knowledge bases a worker serves (`shared/workers.json`, beside the keys) need nothing: each keeps its client id. Keep that file: it says which key this machine last gave each account, and without it a start that has a new key takes the account for someone else's.
 
 **A daemon's password** (Neo4j, PostgreSQL, the broker) is tied to the data it initialized. Rotating one means deleting it from the secrets store and clearing that daemon's store: [Rotating a daemon's password](../services/SECRETS.md#values-the-launcher-keeps).
 

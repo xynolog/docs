@@ -20,7 +20,7 @@ command line.
 | Token-signing key | `JWT_SECRET` | `jwt-secret` | the gateway |
 | Keycloak's admin password | `KC_BOOTSTRAP_ADMIN_PASSWORD` | `keycloak-admin-password`, for the machine rather than a knowledge base | the shared Keycloak, `xynolog useradd`, and `xynolog clean` when it deletes a realm |
 | A service's account secret | `XYNOLOG_OIDC_CLIENT_SECRET_<SERVICE>` | `oidc-client-secret-<service>` | that service, and the realm a start creates |
-| A worker's key | `XYNOLOG_OIDC_CLIENT_KEY` | `worker-key` for `local`, `worker-key-<name>` for any other; for the machine rather than a knowledge base | that worker, which signs its sign-ins with it; the realm of each knowledge base it serves holds its public half |
+| A worker's key | `XYNOLOG_OIDC_CLIENT_KEY` | `worker-key-<name>`; for the machine rather than a knowledge base | that worker, which signs its sign-ins with it; the realm of each knowledge base it serves holds its public half |
 | Neo4j's password | `NEO4J_PASSWORD` | `neo4j-password` | Neo4j, the librarian and the weaver |
 | PostgreSQL's password | `POSTGRES_PASSWORD` | `postgres-password`, for the machine rather than a knowledge base | the shared issuer's PostgreSQL, and Keycloak's connection to it |
 | The broker's password | `NATS_PASSWORD` (user `NATS_USER`, always `xynolog`) | `nats-password` | the NATS broker, the dispatcher, and the gateway when its signal plane is the broker |
