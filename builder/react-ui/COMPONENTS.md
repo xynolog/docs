@@ -398,6 +398,22 @@ import { PermissionDeniedModal } from '@xynolog/react-ui';
 - Beneath it, the refusal's own message, unaltered and marked as the knowledge base's
 - Offers going back, going home, or switching account
 
+### KbIdentityConflictModal
+
+Displays when a different knowledge base answers at the address of one the person
+registered. Reads `kbIdentityConflict$` from the active session's `SessionSignals`.
+
+```tsx
+import { KbIdentityConflictModal } from '@xynolog/react-ui';
+
+<KbIdentityConflictModal />
+```
+
+**Features:**
+- Shows both identities in full, the one registered and the one that answered
+- Says what was cleared, the entry's open tabs and last position, and that the entry itself is unchanged, in the person's language (namespace `KbIdentityConflictModal`)
+- Offers the knowledge base panel, by emitting `panel:open`, or dismissing; either acknowledges the signal
+
 ### KeyboardShortcutsHelpModal
 
 Displays keyboard shortcuts help.
