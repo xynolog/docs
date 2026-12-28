@@ -65,7 +65,7 @@ const xynolog = opened.session.client;
 
 ## Step 1: detect entity references
 
-`mark.delegate` creates a job for the stack's worker and follows it to its end. Awaiting it resolves to the job's completion, which carries the result. It is a `mark` job's: its counts, where `found` is what the model proposed and `persisted` is what was written, or a decline for a resource whose text could not be read. A `linking` job's params must name at least one entity type; the worker runs one detection per type.
+`mark.delegate` asks for a job, which the stack's worker takes, and follows it to its end. Awaiting it resolves to the job once it is complete. `made` is what the knowledge base has recorded for it: how many `annotations`. `result` is what whoever did the job says of it: `found`, how many references were proposed, or a decline for a resource whose text could not be read. A `linking` job's params must name at least one entity type; the worker runs one detection per type.
 
 ```typescript
 import { entityType, resourceId } from '@xynolog/sdk';
@@ -77,10 +77,8 @@ const done = await xynolog.mark.delegate(rId, {
   entityTypes: [entityType('Location'), entityType('Person')],
 });
 
-const { result } = done;
-if (result && 'found' in result) {
-  console.log(`Created ${result.persisted} of ${result.found} references`);
-}
+const { made } = done;
+if (made && 'annotations' in made) console.log(`Created ${made.annotations} references`);
 ```
 
 Set `includeDescriptiveReferences: true` to detect a description that names nobody ("the property owner", "her eldest son") as well as names.
@@ -144,19 +142,20 @@ async function resolveReference(rId: ResourceId, ann: Annotation, name: string):
     return;
   }
   const generated = await xynolog.yield.delegate({
+    yields: 'resource',
     title: name,
     storageUri: `file://generated/${words.join('-')}.md`,
     context,
   });
-  const { result } = generated;
-  if (!result || !('resourceId' in result)) throw new Error(`Nothing was generated for "${name}"`);
-  console.log(`Generated "${name}" as ${result.resourceId}`);
+  const { made } = generated;
+  if (!made || !('resourceId' in made)) throw new Error(`Nothing was generated for "${name}"`);
+  console.log(`Generated "${name}" as ${made.resourceId}`);
 }
 ```
 
 `name` is the text the reference covers, as step 2 prints it: `getAnnotationExactText(ann)`. For a text resource that is the annotation's `TextQuoteSelector`.
 
-The page's file is named by the letters and digits in `name`, in any language, and a name with none is passed over. The page for ".NET" can't go to `generated/.net.md`: a path with a file or folder name that begins with `.` is refused, and only once the model has written the page. Names that differ only in other characters, such as C++ and C#, get the same file, and the later page replaces the earlier one: give those files of their own.
+The page's file is named by the letters and digits in `name`, in any language, and a name with none is passed over. The page for ".NET" can't go to `generated/.net.md`: a path with a file or folder name that begins with `.` is refused, and only once the model has written the page. Names that differ only in other characters, such as C++ and C#, get the same file, and a place that is taken refuses the later page: its job fails. Give those files of their own.
 
 ## Complete script
 
@@ -243,13 +242,14 @@ async function runWikiPipeline(resourceIdStr: string): Promise<void> {
         continue;
       }
       const generated = await xynolog.yield.delegate({
+        yields: 'resource',
         title: name,
         storageUri: `file://generated/${words.join('-')}.md`,
         context,
       });
-      const { result } = generated;
-      if (!result || !('resourceId' in result)) throw new Error(`Nothing was generated for "${name}"`);
-      console.log(`Generated "${name}" as ${result.resourceId}`);
+      const { made } = generated;
+      if (!made || !('resourceId' in made)) throw new Error(`Nothing was generated for "${name}"`);
+      console.log(`Generated "${name}" as ${made.resourceId}`);
     }
   } finally {
     opened.dispose();
@@ -274,10 +274,10 @@ runWikiPipeline(target).catch((e) => {
 - **Ask which entity types to detect** (Location, Person, Organization, Concept and so on). The worker runs one detection per type, so more types means a longer job.
 - **The threshold is in Matcher points, not a probability.** A candidate's score is a sum of points for the signals it matched: entity types in common, how well its name matches, how it is already connected to the source. 30 is selective and 15 is permissive. At 0 every reference binds to its top candidate, if it has one.
 - **`useSemanticScoring: true`** has a model score the top candidates against the passage, which improves precision and costs an inference call. Set it to `false` to rank on the structural signals alone.
-- **Review what was generated.** A generated resource is a first draft written by a model. Its result says `truncated: true` when the model ran out of tokens before it finished.
+- **Review what was generated.** A generated resource is a first draft written by a model. The job's `result` says `truncated: true` when the model ran out of tokens before it finished.
 - **Check results** with `await xynolog.browse.annotations(rId).fresh()`: the `linking` annotations that now have a `SpecificResource` body are bound.
 - **To run on many resources**, loop over `(await xynolog.browse.resources().fresh()).resources` and call the pipeline for each.
 - **If detection creates nothing**, the document may not mention the types you asked for. `mark.delegate` reads Markdown, plain text, HTML, JSON and PDF. A resource with no text at all, such as an image, fails the job, and a document whose text could not be read completes with a `declined` result.
-- **Waiting.** `mark.delegate` has no deadline: it follows its job to the end. `yield.delegate` gives up on a generation whose worker says nothing for the stall deadline (two minutes, longer when `maxTokens` is large), asks for it to be cancelled, and rejects with `GenerationStallError`. A generation that waits for a worker is not given up on. Pass a deadline in milliseconds as its second argument to wait longer.
-- **Progress.** To watch a job as it runs, call `.run(onEvent)` on the returned delegation instead of awaiting it. It subscribes once and resolves to the job's completion. Do not await a call and also subscribe to it: the delegation is cold, and that creates the job twice.
+- **Waiting.** `mark.delegate` and `yield.delegate` follow their job for as long as it takes. To have a job stopped, call `xynolog.job.cancel(jobId)` with the id in the job's `metadata`: a job nobody has is cancelled at once, and one that somebody has ends when they stop.
+- **Progress.** To watch a job, call `.run(onChange)` on the returned delegation, which is given the job each time it changes. It subscribes once and resolves to the complete job. Do not await a call and also subscribe to it: the delegation is cold, and that asks for the job twice.
 - **Errors.** Every SDK throw extends `XynologError`: catch it and route on its `code`. `BusRequestError` (a bus request, with a code such as `bus.timeout`) and `JobFailedError` narrow it. See [Error Handling](../../Usage.md#error-handling).

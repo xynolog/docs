@@ -16,4 +16,8 @@ See the [compiled builder example](https://github.com/xynolog/sdk/blob/main/ocam
 
 ## Delegate and follow a job
 
-Decode marking parameters with `Models.decode Models.mark_job_params`. Call `Client.Mark.delegate` with the resource, parameters, and report callbacks. To generate a resource, use `Models.generation_job_request` and `Client.Yield.delegate`. Use the Mark and Yield state units when a view needs to keep progress and terminal outcomes until dismissal.
+A job is work somebody asks for and somebody does, a person or a program. Call `Client.Mark.delegate` with the resource, a `Records.Mark_job_params.t`, and callbacks for the job, a failure and the close. To generate a resource, call `Client.Yield.delegate`. `?asked_of` names whom the job is asked of; without it, anybody may take it.
+
+`~on_report` is given the job as it stands at each change: that it waits, that somebody holds it, how far it is, and how it ended. A complete job says in `made` what the record has of it. One that failed or was cancelled is reported, and then `~on_failure` says so. The function `delegate` returns stops following, and leaves the job as it is. Use the Mark and Yield state units when a view needs to keep the last job until it is dismissed, and `State_units.Jobs` for every job of a knowledge base or of one resource.
+
+To do a job by hand, take it with `Client.Job.take`, and end it with `Client.Job.complete`, or give it back with `Client.Job.release`. Each answers with whether it was `accepted` and with the job, so somebody who comes too late is told who has it. For a program that takes jobs all day, see [Run a worker](https://github.com/xynolog/sdk/blob/main/ocaml/sdk/README.md#run-a-worker).
