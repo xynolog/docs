@@ -110,6 +110,7 @@ declare global {
   const ourSubs: Subscription[];
   const error: Error;
   const file: File;
+  const scan: _ByteSource;
   /** The files of one resource: its display, the drawing that was made from, and a small copy. */
   const picture: _ByteSource;
   const drawing: _ByteSource;

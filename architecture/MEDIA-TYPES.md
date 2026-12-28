@@ -229,7 +229,8 @@ exists because of one of those three declarations.
    asked for, the newest first.
 4. **A worker claims it and reads the PDF**, whose bytes it has from the
    gateway. A page with a text layer gives its text and the place of each word.
-   A page that is a picture is read with OCR. No model is asked. PDFium and
+   A page that is a picture is read with OCR, in the language that the resource
+   states ([how](ANCHORING.md#the-pipeline)). No model is asked. PDFium and
    `tesseract` each run in a process of their own, since the PDF is somebody
    else's file.
 5. **What it read is a
@@ -244,7 +245,8 @@ exists because of one of those three declarations.
    files it in the working tree, at
    `.xynolog/anchored-text/{ab}/{cd}/{resourceId}/{contentChecksum}.json`, and
    records **`yield:representation-added`**, with who added it and with which
-   programs it was read.
+   programs it was read. Of a scan, the version of `tesseract` there names the
+   language data too, so it shows which language the text was read in.
 
 ### Smelting
 

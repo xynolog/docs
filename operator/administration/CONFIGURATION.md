@@ -119,7 +119,7 @@ Each job and each actor has its engine stated by itself, keyed as a job is descr
 
 The document a stack starts on gives the knowledge base's own worker, `local`, its jobs and their engines. Each other document in `inference/` that gives a job an engine defines a worker of its name, which does that document's jobs beside `local` once it is switched on ([The workers](#the-workers)).
 
-The job that reads a PDF for its text takes no model, so no document states an engine for it. `local` does it at every knowledge base, and with no job's engine stated that is all it does there.
+The job that reads a PDF for its text takes no model, so no document states an engine for it. `local` does it at every knowledge base, and with no job's engine stated that is all it does there. No document states a language for it either: a scan is read in [the language its resource states](../../analyst/FEATURES.md#scans-and-the-language-they-are-in).
 
 An engine's `provider` is one of seven, and each one an engine names needs its entry in `spec.providers`, which says how it is reached ([`Provider`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/stack/provider.ml)):
 

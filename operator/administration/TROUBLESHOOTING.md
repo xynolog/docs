@@ -125,6 +125,19 @@ A worker that takes no job, and logs `what the agent is called could not be said
 
 A worker restarted with `xynolog start --worker <name>` is handed its key again and the same document, so it rejoins with nothing to recover. One started by hand must be given that key as `XYNOLOG_OIDC_CLIENT_KEY`; its document names the client it signs in as at each knowledge base.
 
+### A scan has the wrong letters, or no text
+
+A scanned PDF is read in the language its resource states, and in English where it states none. Which one it was read in is in the resource's description, in the entry whose `rel` is `anchored-text`: the version of `tesseract` there ends in the language data, such as `+deu-19d219bb` for German.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" -H 'Accept: application/ld+json' "$GATEWAY/resources/$RESOURCE_ID"
+```
+
+- **The wrong letters.** The resource states another language than the scan is in. That can't be changed: add a copy of the file, under another name, [with the right language](../../analyst/FEATURES.md#scans-and-the-language-they-are-in).
+- **The right language, and still the wrong letters.** A worker's image from before scans were read by their language read it as English. A text that is there stays when the image is upgraded, so this too takes a copy. If the data named there is the right one, the scan itself is hard to read.
+- **No text, and `language-not-taken`.** The worker has no data for that language, and doesn't read it as another. No setting changes that.
+- **No text yet.** No worker has read it. [`local` reads the PDFs](CONFIGURATION.md#the-workers), so see whether it is on and running.
+
 ### Commands fail, or real-time updates stop
 
 Suspect the broker. If it is down, the gateway keeps serving and **`/api/health` stays 200**, because it does not check the broker. But every emit is refused with 503, and open streams carry no frames.

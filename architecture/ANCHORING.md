@@ -123,8 +123,11 @@ dispatcher's container, follows the record. Where a resource's text has to be
 read out of its bytes and nobody has done it, the Steward asks the queue for a
 job, for whoever made the resource. The worker asks no model for it. It opens
 the PDF with PDFium and reads a scanned page with `tesseract`, each in a
-process of its own, since the PDF is somebody else's file. It adds what it
-read, or a decline that says why there is no text. A PDF that a worker
+process of its own, since the PDF is somebody else's file. A scanned page is
+read in the language the resource states, and in English where it states none.
+It adds what it read, or a decline that says why there is no text. One is
+`language-not-taken`: the PDF is nothing but scans, in a language the worker has
+no data for, and it is not read as another. A PDF that a worker
 generates gets its text from the job that makes it.
 
 **Anyone who may add a file may add a text, or correct one.** A correction
