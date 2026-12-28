@@ -180,8 +180,8 @@ It is deliberately small. A spec earns its place by guarding a path that has bro
 - **One at a time, no retries.** A flake is diagnosed, not retried away.
 - **Slow specs opt in.** A spec marked `slow` runs only when you ask for it, with `-m slow`.
 - **Some specs need a capable model.** They are marked `model`. `make e2e` leaves them out unless you ask for them.
+- **A few specs need two workers.** They are marked `workers`. `make e2e-workers` runs each one after the step it needs, such as killing the second worker.
 - **Asserts on what was stored.** A job can complete and have stored nothing, so a spec reads back what it made, over a second session.
-- **Five tests are still to come.** They are of what is read and marked in a PDF or a scan (specs 20, 22, 23 and 24). They are there in TypeScript only, and nothing runs them.
 
 It reads three variables, which have no defaults: `E2E_GATEWAY_URL`, `E2E_EMAIL` and `E2E_PASSWORD`. The specs write to the knowledge base at that address, and what they write stays in it.
 
@@ -190,7 +190,7 @@ In a checkout of images, with one of sdk beside it at the commit images pins:
 ```bash
 export SDK_REPO=../sdk
 export E2E_GATEWAY_URL=http://localhost:4000 E2E_EMAIL=admin@example.com E2E_PASSWORD=password
-e2e/run.sh                                  # every spec but the slow ones
+e2e/run.sh                                  # every spec but the slow ones and those for two workers
 e2e/run.sh specs/test_02_open_resource.py   # one spec
 ```
 
