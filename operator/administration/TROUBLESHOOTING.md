@@ -249,13 +249,13 @@ The usual causes of a 401, and what each looks like, are in [Authentication](AUT
 
 ### "Missing documents" after a restart
 
-Check the event log before concluding data was lost. It is under `.xynolog/` in the KB's git repo, and it is the system of record; the graph, the vector store, and the materialized views are all projections of it. Untracked event files are not disposable, and deleted ones are recoverable:
+Check the event log before concluding data was lost. It is [in the KB's git repo](../PROJECT-LAYOUT.md#the-event-log), and it is the system of record; the graph, the vector store, and the materialized views are all projections of it. Untracked event files are not disposable, and deleted ones are recoverable:
 
 ```bash
 cd /path/to/kb
-git status .xynolog
-git log --all -- .xynolog
-git restore --source=<commit> .xynolog/<file>
+git status .xyno
+git log --all -- .xyno
+git restore --source=<commit> .xyno/<file>
 ```
 
 A projection that disagrees with the event log is a bug in the projection, not missing data. The archivist rebuilds the views from the log every time it starts.
@@ -265,16 +265,16 @@ A projection that disagrees with the event log is a bug in the projection, not m
 The archivist exits as it starts, and `xynolog logs --service archivist` says why:
 
 ```
-[fatal] The knowledge base at /kb holds events where no log is kept, in .xynolog/events/__system__/events-000001.jsonl. Nothing was changed. Move that log to its place, or delete it, and start again.
+[fatal] The knowledge base at /kb holds events where no log is kept, in .xyno/events/__system__/events-000001.jsonl. Nothing was changed. Move that log to its place, or delete it, and start again.
 ```
 
-It starts only when every event file under `.xynolog/` is in [a stream's folder](../PROJECT-LAYOUT.md#the-event-log). Events anywhere else would be in no view and no answer, and nothing would say so. What to do depends on the file it names:
+It starts only when every event file of the knowledge base is in [a stream's folder](../PROJECT-LAYOUT.md#the-event-log). Events anywhere else would be in no view and no answer, and nothing would say so. What to do depends on the file it names:
 
 | The file is | What to do |
 |---|---|
-| In `.xynolog/events/__system__/` | Images 26.12.1 or older last ran this knowledge base. Follow [the steps for its record](MAINTENANCE.md#from-images-26121-or-older) from the first one. They save the vocabulary before they delete the folder |
-| In a stream's folder that was moved or renamed | Put the folder back. `git status .xynolog` shows where it was |
-| A copy of a stream | Move the copy out of `.xynolog/` |
+| In `events/__system__/` | Images 26.12.1 or older last ran this knowledge base. Follow [the steps for its record](MAINTENANCE.md#from-images-26121-or-older) from the first one. They save the vocabulary before they delete the folder |
+| In a stream's folder that was moved or renamed | Put the folder back. `git status .xyno` shows where it was |
+| A copy of a stream | Move the copy out of the knowledge base's folder |
 | In a folder that the layout does not list | Newer images have run this knowledge base. Name their release in the stack's documents ([Upgrading a stack](MAINTENANCE.md#upgrading-a-stack)) |
 
 ### An image-version mismatch on start

@@ -22,7 +22,7 @@ When nothing matches by name, a search answers with resources that discuss the s
 xynolog yield --upload letters/1891-10-02.md --name "Letter of 2 October 1891"
 ```
 
-The file has to be in the knowledge base's directory, because its content belongs to the repository. Commit it, together with the events the upload adds under `.xynolog`.
+The file has to be in the knowledge base's directory, because its content belongs to the repository. Commit it, together with the events the upload adds to [the knowledge base's own folder](../operator/PROJECT-LAYOUT.md#the-event-log).
 
 Any type of file can be added. What you can do with it afterwards depends on the type:
 

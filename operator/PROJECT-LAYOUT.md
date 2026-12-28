@@ -1,6 +1,6 @@
 # What is in a knowledge base
 
-A knowledge base is a directory managed by both `git` and Xynolog. Your resource files live directly in its root, beside `.xynolog/`, which holds the knowledge base's identity, the documents describing its stack, its event log, the messages of its conversations, and the texts read out of its PDFs. All of it is meant to be committed.
+A knowledge base is a directory managed by both `git` and Xynolog. Your resource files live directly in its root, beside `.xyno/`, which holds the knowledge base's identity, the documents describing its stack, its event log, the messages of its conversations, and the texts read out of its PDFs. All of it is meant to be committed.
 
 This page is what an operator needs to recognize and commit. How Xynolog reads and writes these files, and where everything derived from them is kept, is in [where a knowledge base lives on disk](../architecture/FILESYSTEM.md).
 
@@ -8,7 +8,7 @@ This page is what an operator needs to recognize and commit. How Xynolog reads a
 
 ```
 my-kb/
-├── .xynolog/
+├── .xyno/
 │   ├── config.yaml                   # Name and permanent identity (commit)
 │   ├── events/                       # Event log: a stream for each resource (commit)
 │   │   └── {ab}/{cd}/{resourceId}/
@@ -37,15 +37,15 @@ my-kb/
 └── <your content>                    # Resource files — any structure you choose
 ```
 
-### `.xynolog/config.yaml`
+### The project file
 
-The project file: the knowledge base's name, whether git stages its changes, and its permanent `did:web` domain, which is stamped into every event. Commit it: it is who the knowledge base is. See [Configuration](./administration/CONFIGURATION.md#xynologconfigyaml).
+The project file: the knowledge base's name, whether git stages its changes, and its permanent `did:web` domain, which is stamped into every event. Commit it: it is who the knowledge base is. See [Configuration](./administration/CONFIGURATION.md#the-project-file).
 
 ### The event log
 
 An append-only record of everything that has happened in the knowledge base. It is a set of streams, each the events of one thing, in files named `events-NNNNNN.jsonl`:
 
-| Folder in `.xynolog/` | What its streams record |
+| Folder in `.xyno/` | What its streams record |
 |---|---|
 | `events/{ab}/{cd}/{resourceId}/` | One for each resource: its creation, annotations, tag changes, moves, and job lifecycle |
 | `vocabulary/` | One for the knowledge base: each entity type and tag schema added to its vocabulary |
@@ -62,9 +62,9 @@ Each line is one JSON event, and each annotation in it a W3C Web Annotation, so 
 
 A worker reads the text out of each PDF once, and adds it to the PDF's resource as one more file: JSON, with each word and its place on its page, or the reason why there is no text. The file is named by the checksum of the PDF it was read from. Annotations quote it, and the search index is made from it. Nothing makes the same one again, so commit it. See [Anchoring](../architecture/ANCHORING.md#the-pipeline).
 
-### `.xynolog/stack/`
+### The stack's documents
 
-The stack's documents, each a YAML document held to its schema in [`protocol/definitions/schemas/stack/`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/stack/README.md): the knowledge base's own services and the issuer it trusts (`knowledge-base.yaml`), its indexes (`index.yaml`), and under `inference/` one document per way of serving its models, usually one per provider. The workers that do its jobs are shared, and so is their document (`xynolog settings worker`). So is the Keycloak the launcher runs for every knowledge base that names `shared` as its issuer, each in a realm of its own (`xynolog settings issuer`). `xynolog init` writes them; `xynolog start --config <name>` picks the Inference document a start runs. A document states no machine address and no secret, so it is safe to commit and works on any machine. See [Configuration](./administration/CONFIGURATION.md#xynologstack).
+The stack's documents, each a YAML document held to its schema in [`protocol/definitions/schemas/stack/`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/stack/README.md): the knowledge base's own services and the issuer it trusts (`knowledge-base.yaml`), its indexes (`index.yaml`), and under `inference/` one document per way of serving its models, usually one per provider. The workers that do its jobs are shared, and so is their document (`xynolog settings worker`). So is the Keycloak the launcher runs for every knowledge base that names `shared` as its issuer, each in a realm of its own (`xynolog settings issuer`). `xynolog init` writes them; `xynolog start --config <name>` picks the Inference document a start runs. A document states no machine address and no secret, so it is safe to commit and works on any machine. See [Configuration](./administration/CONFIGURATION.md#the-stacks-documents).
 
 ### Resource files
 
@@ -101,18 +101,18 @@ A knowledge base after two resources have been added:
 
 ```
 % ls -A
-.xynolog  authors  data  README.md
+.xyno  authors  data  README.md
 
-% find .xynolog -type f | sort
-.xynolog/config.yaml
-.xynolog/events/50/fa/47488f8a27471bf16f33aba56af90d12/events-000001.jsonl
-.xynolog/events/66/71/1ed8b4936cfad473c2a7b14c22a945c0/events-000001.jsonl
-.xynolog/principals/52/15/54f82a7d21f577abcfcae0b700ed9f749b02abfc1cfd0c8e3a2762267602e43b/events-000001.jsonl
-.xynolog/stack/index.yaml
-.xynolog/stack/inference/anthropic.yaml
-.xynolog/stack/inference/ollama-gemma.yaml
-.xynolog/stack/knowledge-base.yaml
-.xynolog/vocabulary/events-000001.jsonl
+% find .xyno -type f | sort
+.xyno/config.yaml
+.xyno/events/50/fa/47488f8a27471bf16f33aba56af90d12/events-000001.jsonl
+.xyno/events/66/71/1ed8b4936cfad473c2a7b14c22a945c0/events-000001.jsonl
+.xyno/principals/52/15/54f82a7d21f577abcfcae0b700ed9f749b02abfc1cfd0c8e3a2762267602e43b/events-000001.jsonl
+.xyno/stack/index.yaml
+.xyno/stack/inference/anthropic.yaml
+.xyno/stack/inference/ollama-gemma.yaml
+.xyno/stack/knowledge-base.yaml
+.xyno/vocabulary/events-000001.jsonl
 
 % git log --oneline
 9f12ab3 Add Aeschylus resources + initial annotations

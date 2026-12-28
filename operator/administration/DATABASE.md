@@ -3,8 +3,8 @@
 How the PostgreSQL in a Xynolog stack is provisioned and operated.
 
 **Xynolog itself stores nothing in it.** The gateway holds no database: it reads every caller's
-identity off their token and keeps no row. Resource and annotation data lives in the event log
-(`.xynolog/events/`), not here. The PostgreSQL in a Xynolog stack exists for **Keycloak**, the
+identity off their token and keeps no row. Resource and annotation data lives in [the event
+log](../PROJECT-LAYOUT.md#the-event-log), not here. The PostgreSQL in a Xynolog stack exists for **Keycloak**, the
 identity provider, which owns and manages the only schema in it.
 
 That is the whole shape of this document. If you came here looking for Xynolog's tables, there are

@@ -88,7 +88,7 @@ This is the knowledge-system cut of [CONTAINER-TOPOLOGY.md](../operator/CONTAINE
 | **Content Store** | Working-tree files addressed by `storageUri` (documents, images, PDFs); the Archivist's container is the only one that mounts the tree | Stower registers; all other byte reads ride the Archivist's HTTP surface (the gateway proxies for external clients) |
 | **Graph** | Eventually consistent relationship projection for traversal queries (backlinks, entity networks) | Weaver projects; Gatherer/Matcher traverse and search |
 | **Vectors** | Embedding vectors in Qdrant for semantic similarity search; eventually consistent | Smelter projects; Gatherer/Matcher search |
-| **Anchored text** | The text of a resource whose bytes are not their own text, such as a PDF, with the place of each word (see [ANCHORING.md](ANCHORING.md)). It is one of the resource's files, in the working tree under `.xynolog/`, and part of the record | A worker adds it for a job, or a person does, with `POST /resources/:id/representations`; the Archivist files and records it. A reader finds it in the resource's description, and reads its bytes as it reads any file's |
+| **Anchored text** | The text of a resource whose bytes are not their own text, such as a PDF, with the place of each word (see [ANCHORING.md](ANCHORING.md)). It is one of the resource's files, in the working tree, and part of the record | A worker adds it for a job, or a person does, with `POST /resources/:id/representations`; the Archivist files and records it. A reader finds it in the resource's description, and reads its bytes as it reads any file's |
 
 ## The seven KB actors
 

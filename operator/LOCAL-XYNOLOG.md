@@ -46,7 +46,7 @@ The workers' image, memory and log level belong to no knowledge base, so they ar
 
 ## Choose a config
 
-A knowledge base can ship several Inference documents under `.xynolog/stack/inference/`, usually one per inference provider, and `--config` names the one a start runs:
+A knowledge base can ship several Inference documents, usually one per inference provider, and `--config` names the one a start runs:
 
 ```bash
 xynolog start --list-configs        # the Inference documents this knowledge base has
@@ -129,13 +129,13 @@ A stack's containers reach each other through your machine's own address, so the
 
 ## Where things are kept
 
-- **The knowledge base** is its own directory: content, `.xynolog/config.yaml`, the stack's documents in `.xynolog/stack/`, and the event log. See [Project Layout](PROJECT-LAYOUT.md).
+- **The knowledge base** is its own directory: content, the project file, the stack's documents, and the event log. [What is in a knowledge base](PROJECT-LAYOUT.md) shows where each is.
 - **Everything a stack derives or needs to run** is outside it, in a directory the launcher keeps per knowledge base: the databases, the graph, the vectors, the job queue, the views, and the secrets the launcher generated. [Where the launcher keeps its files](https://github.com/xynolog/cli/blob/main/README.md#where-the-launcher-keeps-its-files) says where on each system, and `xynolog status --verbose` prints the paths and what each store takes on disk.
 - **Logs** go to each container's output. `xynolog logs` reads them; there are no log files to find.
 
 ## Images built from source
 
-The documents in `.xynolog/stack/` name the image each service runs, and the launcher pulls none tagged `:local`. To run images built from a checkout of [xynolog/images](https://github.com/xynolog/images) instead of the published ones, build them with [`make build`](https://github.com/xynolog/images/blob/main/LOCAL-BUILD.md), name the `:local` images in the documents, and the workers' in their own document (`xynolog settings worker --path` says where it is). See [Local Development](../contributor/LOCAL-DEVELOPMENT.md).
+[The stack's documents](PROJECT-LAYOUT.md#the-stacks-documents) name the image each service runs, and the launcher pulls none tagged `:local`. To run images built from a checkout of [xynolog/images](https://github.com/xynolog/images) instead of the published ones, build them with [`make build`](https://github.com/xynolog/images/blob/main/LOCAL-BUILD.md), name the `:local` images in the documents, and the workers' in their own document (`xynolog settings worker --path` says where it is). See [Local Development](../contributor/LOCAL-DEVELOPMENT.md).
 
 ## Related
 

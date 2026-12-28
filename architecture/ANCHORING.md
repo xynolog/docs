@@ -87,7 +87,7 @@ ask       the Steward follows the record: a PDF has no text of the bytes it has
           └─ job:ask → a yield job for its anchored text, in the dispatcher's queue
 read      a worker claims it, and reads the PDF: its text layer, or OCR where a page is a picture
           └─ POST /resources/{id}/representations   rel: anchored-text, contentChecksum: the PDF's
-record    the Archivist files it under .xynolog/anchored-text/ and records yield:representation-added
+record    the Archivist files it in the working tree and records yield:representation-added
 follow    the Smelter indexes it, and a viewer that has the PDF open reads it
 browser   browse.resourceAnchoredText()   every PDF and every image; pdf.js only draws
           └─ no annotating until the text is held; not-yet → read when the record says one was added
@@ -97,11 +97,11 @@ drag      textUnder(map, rect) → [FragmentSelector, TextQuoteSelector]
 **The text is one of the resource's files.** A resource's anchored text is a
 representation of it, whose `rel` is `anchored-text` and whose
 `contentChecksum` says which bytes it was read from. It belongs to the record:
-the Archivist files it in the working tree, at
-`.xynolog/anchored-text/{ab}/{cd}/{resourceId}/{contentChecksum}.json`, and the
-log says who added it, when, and with which programs it was read. A resource
-shows the text of the bytes it has now, and no other. New bytes take the old
-text out of its description, and bytes that come back bring theirs with them.
+the Archivist files it in the working tree, [under the resource's id and that
+checksum](../operator/PROJECT-LAYOUT.md#directory-structure), and the log says
+who added it, when, and with which programs it was read. A resource shows the
+text of the bytes it has now, and no other. New bytes take the old text out of
+its description, and bytes that come back bring theirs with them.
 
 **A reader asks for it by its type.** The resource's own address gives the text
 to a reader whose `Accept` names it:

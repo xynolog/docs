@@ -1,31 +1,20 @@
 # Where a knowledge base lives on disk
 
-A knowledge base's record lives in its own working tree: the resources, and, under `.xynolog/`, the
-event log, the messages of conversations and the texts read out of PDFs. Everything else is derived
+A knowledge base's record lives in its own working tree: the resources, the event log, the
+messages of conversations and the texts read out of PDFs. Everything else is derived
 from that record and is kept outside the tree.
 
 Only the Archivist mounts the working tree. Every other service reaches content through it.
 
 ## Layout
 
-```
-<KB root>/                               # the knowledge base: a git working tree
-├── …                                    # resources, where they live
-└── .xynolog/                            # The rest of the record (committed); the event log is immutable
-    ├── events/{ab}/{cd}/{resourceId}/   # One stream per resource
-    │   └── events-{seq}.jsonl
-    ├── vocabulary/                      # One stream: the entity types and the tag schemas
-    │   └── events-{seq}.jsonl
-    ├── principals/{ab}/{cd}/{hash}/     # One stream per person or agent: what they are called
-    │   └── events-{seq}.jsonl
-    ├── conversations/
-    │   ├── {ab}/{cd}/{conversationId}/  # One stream per conversation, beside its messages
-    │   │   ├── events-{seq}.jsonl
-    │   │   └── {resourceId}             # A message
-    │   └── given/{contentChecksum}      # Instructions or tool definitions a model was given
-    └── anchored-text/{ab}/{cd}/{resourceId}/
-        └── {contentChecksum}.json       # The text of a PDF, by the bytes it was read from
+In the working tree, resources are where you put them. The rest of the record is in the knowledge
+base's own folder, all of it committed: [what is in a knowledge base](../operator/PROJECT-LAYOUT.md#directory-structure)
+shows it.
 
+What is derived has a directory of its own:
+
+```
 <state dir>/                             # derived from the log; safe to delete
 ├── resources/                           # Materialized current state, one view per resource
 │   └── {ab}/{cd}/{resourceId}.json

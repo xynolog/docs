@@ -1,23 +1,23 @@
 # Configuration
 
-A knowledge base carries what it needs to run in its own repository, as YAML committed under `.xynolog/`:
+A knowledge base carries what it needs to run in its own repository, as YAML committed in [a folder of its own](../PROJECT-LAYOUT.md):
 
 | File | What it holds | Schema |
 |---|---|---|
-| `.xynolog/config.yaml` | The project file: the knowledge base's name, whether git stages its changes, and its permanent `did:web` identity | [`ProjectConfig`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/kb_identity/project_config.ml) |
-| `.xynolog/stack/knowledge-base.yaml` | The gateway, the dispatcher, the archivist, the broker between them, and the issuer the knowledge base trusts | [`KnowledgeBase`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/components/schemas/knowledge_base.ml) |
-| `.xynolog/stack/index.yaml` | The graph, the vector store, the embedding model, and the librarian, the smelter and the weaver | [`KnowledgeIndex`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/stack/knowledge_index.ml) |
-| `.xynolog/stack/inference/<name>.yaml` | The inference providers, and which provider and model serve each role | [`Inference`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/stack/inference.ml) |
+| `config.yaml` | The project file: the knowledge base's name, whether git stages its changes, and its permanent `did:web` identity | [`ProjectConfig`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/kb_identity/project_config.ml) |
+| `stack/knowledge-base.yaml` | The gateway, the dispatcher, the archivist, the broker between them, and the issuer the knowledge base trusts | [`KnowledgeBase`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/components/schemas/knowledge_base.ml) |
+| `stack/index.yaml` | The graph, the vector store, the embedding model, and the librarian, the smelter and the weaver | [`KnowledgeIndex`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/stack/knowledge_index.ml) |
+| `stack/inference/<name>.yaml` | The inference providers, and which provider and model serve each role | [`Inference`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/stack/inference.ml) |
 
-The launcher reads them and writes each service a JSON document ([What each service is given](#what-each-service-is-given)). No service reads a stack document; the Archivist, which mounts the repository, reads `.xynolog/config.yaml` from it.
+The launcher reads them and writes each service a JSON document ([What each service is given](#what-each-service-is-given)). No service reads a stack document; the Archivist, which mounts the repository, reads the project file from it.
 
-`xynolog init` writes all of them for a new knowledge base. The launcher's fixture, [cli's `internal/launcher/testdata/kb/.xynolog/`](https://github.com/xynolog/cli/tree/main/internal/launcher/testdata/kb/.xynolog), is a complete set in which every document holds to its schema.
+`xynolog init` writes all of them for a new knowledge base. The launcher's fixture, [cli's `internal/launcher/testdata/kb/`](https://github.com/xynolog/cli/tree/main/internal/launcher/testdata/kb), is a complete set in which every document holds to its schema.
 
 Secrets are in none of them. A document names a secret by the environment variable that holds it ([Secrets in a document](#secrets-in-a-document)).
 
 **A document says what a knowledge base needs, not where things are.** Where each daemon listens is decided by whatever starts the stack, so the same documents work on every machine. The one exception is a daemon somebody else runs, which a document states at `external`.
 
-## `.xynolog/config.yaml`
+## The project file
 
 Written by `xynolog init`:
 
@@ -41,7 +41,7 @@ Its schema is [`ProjectConfig`](https://github.com/xynolog/protocol/blob/main/de
 
 A knowledge base with no `config.yaml` is named by its directory and has no identity, so no stack runs on it: `xynolog start` cannot write the gateway's document without a `site.domain`, and the Archivist refuses to start without one.
 
-## `.xynolog/stack/`
+## The stack's documents
 
 Each file is one document in Kubernetes' resource format: `apiVersion` (always `xynolog.org/v1alpha1`), `kind`, `metadata.name` and `spec`. This is the fixture's `knowledge-base.yaml`:
 
@@ -109,7 +109,7 @@ An Inference document says which engines a knowledge base uses: in `spec.provide
 
 ```bash
 xynolog start --list-configs        # the Inference documents this knowledge base holds
-xynolog start --config anthropic    # start on .xynolog/stack/inference/anthropic.yaml
+xynolog start --config anthropic    # start on the one in inference/anthropic.yaml
 xynolog settings config anthropic   # make it this knowledge base's choice on this machine
 ```
 
@@ -241,7 +241,7 @@ A worker does the jobs of the knowledge bases it serves, with the models it has.
 | Worker | Where its jobs and engines are stated | Where it is on |
 |---|---|---|
 | `local`, every knowledge base's own | The Inference document the stack starts on | On until you switch it off |
-| One named for another of a knowledge base's Inference documents | That document, `.xynolog/stack/inference/<name>.yaml` | At that knowledge base, once you switch it on |
+| One named for another of a knowledge base's Inference documents | That document, `inference/<name>.yaml` | At that knowledge base, once you switch it on |
 | One this machine provides, by the name you give it | `spec.workers` in this machine's `workers.yaml` | Where you switch it on. A knowledge base that starts for the first time switches it on when the document it starts on names every provider the worker uses |
 
 `local` also reads the knowledge base's PDFs for their text, which takes no model. No other worker does. With `local` switched off nobody on this machine reads them, and a start says so.
@@ -321,7 +321,7 @@ It resolves every provider key the engines of those workers name, at every knowl
 
 A knowledge base's documents describe the stack the launcher runs on one machine. An organization deploying the knowledge base on infrastructure of its own starts from a copy of them, and changes what it runs itself:
 
-1. **Copy `.xynolog/stack/`.** The project file stays as it is: the knowledge base's identity does not change with where it runs.
+1. **Copy the stack's documents.** The project file stays as it is: the knowledge base's identity does not change with where it runs.
 2. **Trust its own issuer.** In `knowledge-base.yaml`, replace `spec.issuer.shared` with `spec.issuer.external`, giving its `type` and `url`. Each Xynolog service then needs its own client at that issuer ([What the issuer must provide](AUTHENTICATION.md#at-the-issuer)).
 3. **Use its own stores.** In `index.yaml`, give the graph and the vector store `external` in place of `image` and `resources`. What `external` holds for each is in [`knowledge_index.ml`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/stack/knowledge_index.ml); the broker is its own the same way, at `spec.messaging.external` in [`knowledge_base.ml`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/components/schemas/knowledge_base.ml).
 4. **Keep the images the documents name, or name its own.**
@@ -350,14 +350,14 @@ The launcher reads its own:
 
 No service reads a stack document:
 
-- **The gateway, the dispatcher, the archivist, the worker, the weaver, the smelter and the librarian** each read a JSON document, at `/etc/xynolog/gateway.json`, `/etc/xynolog/dispatcher.json`, `/etc/xynolog/archivist.json`, `/etc/xynolog/worker.json`, `/etc/xynolog/weaver.json`, `/etc/xynolog/smelter.json` and `/etc/xynolog/librarian.json`, that the launcher writes from the stack's documents and from `.xynolog/config.yaml`. Their schemas are [`GatewayConfig`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/gateway/gateway_config.ml), [`DispatcherConfig`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/dispatcher/dispatcher_config.ml), [`ArchivistConfig`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/archivist/archivist_config.ml), [`WorkerConfig`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/worker/worker_config.ml), [`WeaverConfig`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/weaver/weaver_config.ml), [`SmelterConfig`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/smelter/smelter_config.ml) and [`LibrarianConfig`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/librarian/librarian_config.ml). A document names a credential by the variable that holds it, never by value. The worker's document lists the engines it runs, each with the jobs it does with that engine, so a worker started some other way is given the same document and reads nothing of the knowledge base.
+- **The gateway, the dispatcher, the archivist, the worker, the weaver, the smelter and the librarian** each read a JSON document, at `/etc/xynolog/gateway.json`, `/etc/xynolog/dispatcher.json`, `/etc/xynolog/archivist.json`, `/etc/xynolog/worker.json`, `/etc/xynolog/weaver.json`, `/etc/xynolog/smelter.json` and `/etc/xynolog/librarian.json`, that the launcher writes from the stack's documents and from the project file. Their schemas are [`GatewayConfig`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/gateway/gateway_config.ml), [`DispatcherConfig`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/dispatcher/dispatcher_config.ml), [`ArchivistConfig`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/archivist/archivist_config.ml), [`WorkerConfig`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/worker/worker_config.ml), [`WeaverConfig`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/weaver/weaver_config.ml), [`SmelterConfig`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/smelter/smelter_config.ml) and [`LibrarianConfig`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/librarian/librarian_config.ml). A document names a credential by the variable that holds it, never by value. The worker's document lists the engines it runs, each with the jobs it does with that engine, so a worker started some other way is given the same document and reads nothing of the knowledge base.
 - **The librarian's document** names the engine each of its two actors asks, from the Inference document's `spec.engines.actors`, with the address of that engine's provider and the variable that holds its key. It states two bounds, from the KnowledgeIndex's `spec.librarian`: `gather.settleTimeoutMs`, how long a gather waits for the smelter, and `search.semanticFloor`, the least similarity a hit by meaning must have. `xynolog init` writes 15000 milliseconds and 0.6. The librarian defaults neither.
 
 On your own platform, these files are what you deliver ([Deployment](DEPLOYMENT.md#what-your-platform-provides)).
 
 ## Finding the knowledge base
 
-The launcher walks up from the current directory looking for `.xynolog/`, as `git` finds `.git/`. `XYNOLOG_ROOT` overrides that, and so does `--root` on the commands that take it.
+The launcher walks up from the current directory looking for [a knowledge base's own folder](../PROJECT-LAYOUT.md), as `git` finds `.git/`. `XYNOLOG_ROOT` overrides that, and so does `--root` on the commands that take it.
 
 ## When a document is refused
 
@@ -368,7 +368,7 @@ The launcher walks up from the current directory looking for `.xynolog/`, as `gi
 | A document does not hold to its schema, naming each place by its line | Fix each place. The schema the refusal names says what may be there |
 | A document is missing | Write it. The fixture has one of each kind |
 | `spec.knowledgeBase` names a document that is not there | Make the name agree with that document's `metadata.name` |
-| `.xynolog/stack/issuer.yaml`: the issuer the launcher runs is the machine's | Delete it, and name `spec.issuer.shared` in `knowledge-base.yaml`; the launcher keeps the issuer's document in its state home ([The issuer's document](#the-issuers-document)) |
+| `issuer.yaml`, among the stack's documents: the issuer the launcher runs is the machine's | Delete it, and name `spec.issuer.shared` in `knowledge-base.yaml`; the launcher keeps the issuer's document in its state home ([The issuer's document](#the-issuers-document)) |
 | `<state home>/stack/issuer.yaml` does not hold to the Issuer schema, naming each place by its line | Fix each place, or delete the file: the next start writes the launcher's ([The issuer's document](#the-issuers-document)) |
 | An Inference document's `metadata.name` is not its file's name | Make them the same |
 | An engine's provider is one `spec.providers` says nothing of | Add `spec.providers.<provider>` |

@@ -18,7 +18,7 @@ make build
 make
 
 # 3. In the knowledge base: run the stack on what you built. Name the :local
-#    images in .xynolog/stack/*.yaml (ghcr.io/xynolog/xynolog-gateway:local,
+#    images in the stack's documents (ghcr.io/xynolog/xynolog-gateway:local,
 #    and so on for each service), and the workers' in their own document
 cd /path/to/your-kb
 perl -pi -e 's#(xynolog-worker):\S+#$1:local#' "$(/path/to/cli/dist/xynolog settings worker --path)"
@@ -33,7 +33,7 @@ perl -pi -e 's#(xynolog-worker):\S+#$1:local#' "$(/path/to/cli/dist/xynolog sett
 
 Two things make the stack use your build:
 
-- **The `:local` images, named.** A knowledge base's documents in `.xynolog/stack/` name the image each service runs, and the launcher pulls none tagged `:local`. Write `ghcr.io/xynolog/xynolog-<service>:local` for each `image` of a Xynolog service there, and the workers', which are shared, as the image in their own document, the file `xynolog settings worker --path` prints; `:latest` there returns it to the published one. A document still naming `:latest` runs the published image, and your change is not in it.
+- **The `:local` images, named.** [The documents of a knowledge base's stack](../operator/PROJECT-LAYOUT.md#the-stacks-documents) name the image each service runs, and the launcher pulls none tagged `:local`. Write `ghcr.io/xynolog/xynolog-<service>:local` for each `image` of a Xynolog service there, and the workers', which are shared, as the image in their own document, the file `xynolog settings worker --path` prints; `:latest` there returns it to the published one. A document still naming `:latest` runs the published image, and your change is not in it.
 - **The launcher you just built**, not one installed with Homebrew. A launcher from an earlier release may not match images built from your tree.
 
 `make help` in each checkout lists its targets, and images' [LOCAL-BUILD.md](https://github.com/xynolog/images/blob/main/LOCAL-BUILD.md) covers the image builds, one image at a time among them.
