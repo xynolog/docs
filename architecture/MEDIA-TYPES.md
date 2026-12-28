@@ -139,7 +139,8 @@ work:
 So they are separate surfaces, and a call site cannot mistake one for the other:
 decoding is every SDK's (`decodeRepresentation` in `@xynolog/core`); deriving is
 the Worker's ([images/worker](https://github.com/xynolog/images/tree/main/worker), over `packages/rust/pdf-text`), and
-every SDK reads what a worker added (`browse.resourceAnchoredText`).
+every SDK reads what a worker added (`browse.resourceAnchoredText`), in one
+request: the resource's own address, with the text's media type in `Accept`.
 
 **Whether a type's text comes with places on a page follows from two of these
 fields**, and is not stored beside them: a `derived` text of a `spatial` type

@@ -103,6 +103,21 @@ log says who added it, when, and with which programs it was read. A resource
 shows the text of the bytes it has now, and no other. New bytes take the old
 text out of its description, and bytes that come back bring theirs with them.
 
+**A reader asks for it by its type.** The resource's own address gives the text
+to a reader whose `Accept` names it:
+
+```sh
+curl -H "Authorization: Bearer $TOKEN" \
+     -H 'Accept: application/vnd.xynolog.anchored-text+json' \
+     "$GATEWAY/resources/$RESOURCE_ID"
+```
+
+The Archivist chooses the text that was read from the bytes the resource has
+now. Where there is none, the answer is a `406` whose `code` says why. With
+`not-yet`, a worker may still add one. With `no-such-type`, none comes while the
+resource is of this type. `Accept: application/ld+json` at the same address
+gives the resource's description.
+
 **A rule asks for it, and a worker reads it.** The Steward, which runs in the
 dispatcher's container, follows the record. Where a resource's text has to be
 read out of its bytes and nobody has done it, the Steward asks the queue for a
