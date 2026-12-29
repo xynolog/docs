@@ -67,21 +67,21 @@ The retry budget is Protocol's, in [`budgets.ml`](https://github.com/xynolog/pro
 
 ## 4. Do it: the worker
 
-The Worker service is Rust, in [`images/worker`](https://github.com/xynolog/images/tree/main/worker): the binary in `src`, and what it does of a job in the crate `xynolog-worker-jobs`, in [`images/packages/rust/worker-jobs`](https://github.com/xynolog/images/tree/main/packages/rust/worker-jobs/src). Each module says at its head what it is. The ones a kind of job passes through:
+The Worker service is Rust. The program that starts it is in [`images/worker`](https://github.com/xynolog/images/tree/main/worker). What it does around a job is the crate `xynolog-worker-agent`, in [`images/packages/rust/worker-agent`](https://github.com/xynolog/images/tree/main/packages/rust/worker-agent/src), and what it does of one the crate `xynolog-worker-jobs`, in [`images/packages/rust/worker-jobs`](https://github.com/xynolog/images/tree/main/packages/rust/worker-jobs/src). Each module says at its head what it is. The ones a kind of job passes through, in `images/packages/rust`:
 
 | Module | What it is |
 |---|---|
-| `src/agent.rs` | The service's agent at one knowledge base: signed in there, the knowledge base confirmed, and put to work over a stream of its own |
-| `src/engine.rs` | One engine at work at a knowledge base: it claims the jobs that engine names, and does each with its model, one at a time |
-| `src/held_job.rs` | One held job from its claim to its settle: it has the work done, and says how that ended: completed, failed or released |
-| `jobs/src/work.rs` | What a job's work is done with, how it ends, and where it stands while it is done |
-| `jobs/src/source.rs` | The text a job reads, and how a span of it is built into an annotation |
-| `jobs/src/mark/` | What a `mark` job does: the job handed to its kind (`mod.rs`), one walk over the text asking for one thing (`unit.rs`), and each kind's units (`passages.rs`, `linking.rs`, `tagging.rs`) |
-| `jobs/src/prompts.rs`, `jobs/src/answer_formats.rs`, `jobs/src/parsers.rs` | What a `mark` job says to its model, the element it asks a reply to be an array of, and what it reads of the reply |
-| `jobs/src/chunk_plan.rs` | The pieces of a text a unit asks its model about |
-| `jobs/src/generation/` | What a `yield` job does |
-| `jobs/src/failure.rs` | How a job's work fails, and the class a failure is reported in |
-| `jobs/src/telemetry.rs` | The worker's rows of the telemetry table for the calls a job makes |
+| `worker-agent/src/agent.rs` | The service's agent at one knowledge base: signed in there, the knowledge base confirmed, and put to work over a stream of its own |
+| `worker-agent/src/engine.rs` | One engine at work at a knowledge base: it claims the jobs that engine names, and does each with its model, one at a time |
+| `worker-agent/src/held_job.rs` | One held job from its claim to its settle: it has the work done, and says how that ended: completed, failed or released |
+| `worker-jobs/src/work.rs` | What a job's work is done with, how it ends, and where it stands while it is done |
+| `worker-jobs/src/source.rs` | The text a job reads, and how a span of it is built into an annotation |
+| `worker-jobs/src/mark/` | What a `mark` job does: the job handed to its kind (`mod.rs`), one walk over the text asking for one thing (`unit.rs`), and each kind's units (`passages.rs`, `linking.rs`, `tagging.rs`) |
+| `worker-jobs/src/prompts.rs`, `worker-jobs/src/answer_formats.rs`, `worker-jobs/src/parsers.rs` | What a `mark` job says to its model, the element it asks a reply to be an array of, and what it reads of the reply |
+| `worker-jobs/src/chunk_plan.rs` | The pieces of a text a unit asks its model about |
+| `worker-jobs/src/generation/` | What a `yield` job does |
+| `worker-jobs/src/failure.rs` | How a job's work fails, and the class a failure is reported in |
+| `worker-jobs/src/telemetry.rs` | The worker's rows of the telemetry table for the calls a job makes |
 
 There is no type for a kind of job, and nothing to register. A new `mark` job is these, each as tagging has it:
 
