@@ -36,17 +36,17 @@ For a new one, `xynolog init` creates a knowledge base in the current directory 
 | `record` | `gateway`, `archivist`, `dispatcher` and `messaging` (NATS) | each knowledge base's own |
 | `index` | `librarian`, `smelter`, `weaver`, `graph` (Neo4j) and `vectors` (Qdrant) | each knowledge base's own |
 | `issuer` | `identity` (Keycloak) and `identity-store` (its PostgreSQL), where people sign in, each knowledge base in a realm of its own | shared |
-| `knowledge-workers` | `worker`, which runs agents' jobs | shared |
+| `knowledge-workers` | `worker`, the workers, which run agents' jobs | shared |
 | `providers` | `inference` and `embedding`: Ollama, or a hosted provider's API | shared |
 | `telemetry` | `collector` (OpenTelemetry), `traces` (Jaeger) and `metrics` (Prometheus) | shared |
 
 A knowledge base is everything behind its gateway: its record and its index, which it runs for itself, and its realm at the issuer. Its vector store may be the machine's: an index that names `shared`, as `xynolog init` writes, keeps its vectors in the one Qdrant the launcher runs for every knowledge base here, in collections of its own ([The vector store's document](administration/CONFIGURATION.md#the-vector-stores-document)). `xynolog stop --service vectors` stops that Qdrant alone, and `xynolog stop --group index` stops it only with the last knowledge base. `status` shows each knowledge base with its record, its index and its realm, then each shared group once. A shared service serves every knowledge base here, whichever start ran it: a start keeps a running one that is current, and `xynolog stop` stops the shared services with the last knowledge base. Where a service runs (a container runtime, a codespace, a host process, somebody else's address) is a column of its row, not a section.
 
-The worker's image, memory and log level belong to no knowledge base, so they are in a document in the launcher's state home, `stack/workers.yaml` ([The worker](administration/CONFIGURATION.md#the-worker)).
+The workers' image, memory and log level belong to no knowledge base, so they are in a document in the launcher's state home, `stack/workers.yaml` ([The workers](administration/CONFIGURATION.md#the-workers)).
 
 ## Choose a config
 
-A knowledge base can ship several Inference documents under `.xynolog/stack/inference/`, usually one per inference provider, and `--config` names the one a start runs:
+A knowledge base can ship several Inference documents, usually one per inference provider, and `--config` names the one a start runs:
 
 ```bash
 xynolog start --list-configs        # the Inference documents this knowledge base has
@@ -95,7 +95,7 @@ The services' own ports and the infrastructure's are in [the service catalog](se
 Each knowledge base on this Mac has a port block of its own. Its first start takes the lowest block no other knowledge base keeps, and it keeps that block until `xynolog forget` drops it. Block 0 is the ports above and in the catalog. Block 1 places each of them 10 higher, block 2 20 higher, and so on: on block 1, Neo4j is at 7484 and 7697, NATS at 4232, a Qdrant of the knowledge base's own at 6343, and the services behind the gateway at 24111–24115. Each container still listens on its own port inside; only where it is published moves. Two kinds of port are not in the block:
 
 - **The gateway's** is the one the knowledge base commits. `xynolog init` writes one no other knowledge base this Mac knows commits: 4000, else 4010, 4020, and so on.
-- **The shared services** keep their own ports whichever knowledge base runs: the worker, Ollama, the telemetry, the issuer and the shared Qdrant. Keycloak and its PostgreSQL are where the issuer's document places them, 8080 and 5432 unless it says otherwise; `xynolog settings keycloak-port` moves Keycloak ([The issuer's document](administration/CONFIGURATION.md#the-issuers-document)). The shared Qdrant is where its document places it, 6330 unless it says otherwise ([The vector store's document](administration/CONFIGURATION.md#the-vector-stores-document)).
+- **The shared services** keep their own ports whichever knowledge base runs: the workers, Ollama, the telemetry, the issuer and the shared Qdrant. Keycloak and its PostgreSQL are where the issuer's document places them, 8080 and 5432 unless it says otherwise; `xynolog settings keycloak-port` moves Keycloak ([The issuer's document](administration/CONFIGURATION.md#the-issuers-document)). The shared Qdrant is where its document places it, 6330 unless it says otherwise ([The vector store's document](administration/CONFIGURATION.md#the-vector-stores-document)).
 
 Each start says where it publishes each service as it comes up.
 
@@ -129,13 +129,13 @@ A stack's containers reach each other through your machine's own address, so the
 
 ## Where things are kept
 
-- **The knowledge base** is its own directory: content, `.xynolog/config.yaml`, the stack's documents in `.xynolog/stack/`, and the event log. See [Project Layout](PROJECT-LAYOUT.md).
+- **The knowledge base** is its own directory: content, the project file, the stack's documents, and the event log. [What is in a knowledge base](PROJECT-LAYOUT.md) shows where each is.
 - **Everything a stack derives or needs to run** is outside it, in a directory the launcher keeps per knowledge base: the databases, the graph, the vectors, the job queue, the views, and the secrets the launcher generated. [Where the launcher keeps its files](https://github.com/xynolog/cli/blob/main/README.md#where-the-launcher-keeps-its-files) says where on each system, and `xynolog status --verbose` prints the paths and what each store takes on disk.
 - **Logs** go to each container's output. `xynolog logs` reads them; there are no log files to find.
 
 ## Images built from source
 
-The documents in `.xynolog/stack/` name the image each service runs, and the launcher pulls none tagged `:local`. To run images built from a checkout of [xynolog/images](https://github.com/xynolog/images) instead of the published ones, build them with [`make build`](https://github.com/xynolog/images/blob/main/LOCAL-BUILD.md), name the `:local` images in the documents, and the worker's in its own document (`xynolog settings worker --path` says where it is). See [Local Development](../contributor/LOCAL-DEVELOPMENT.md).
+[The stack's documents](PROJECT-LAYOUT.md#the-stacks-documents) name the image each service runs, and the launcher pulls none tagged `:local`. To run images built from a checkout of [xynolog/images](https://github.com/xynolog/images) instead of the published ones, build them with [`make build`](https://github.com/xynolog/images/blob/main/LOCAL-BUILD.md), name the `:local` images in the documents, and the workers' in their own document (`xynolog settings worker --path` says where it is). See [Local Development](../contributor/LOCAL-DEVELOPMENT.md).
 
 ## Related
 

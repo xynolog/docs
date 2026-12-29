@@ -87,7 +87,7 @@ ask       the Steward follows the record: a PDF has no text of the bytes it has
           └─ job:ask → a yield job for its anchored text, in the dispatcher's queue
 read      a worker claims it, and reads the PDF: its text layer, or OCR where a page is a picture
           └─ POST /resources/{id}/representations   rel: anchored-text, contentChecksum: the PDF's
-record    the Archivist files it under .xynolog/anchored-text/ and records yield:representation-added
+record    the Archivist files it in the working tree and records yield:representation-added
 follow    the Smelter indexes it, and a viewer that has the PDF open reads it
 browser   browse.resourceAnchoredText()   every PDF and every image; pdf.js only draws
           └─ no annotating until the text is held; not-yet → read when the record says one was added
@@ -97,19 +97,38 @@ drag      textUnder(map, rect) → [FragmentSelector, TextQuoteSelector]
 **The text is one of the resource's files.** A resource's anchored text is a
 representation of it, whose `rel` is `anchored-text` and whose
 `contentChecksum` says which bytes it was read from. It belongs to the record:
-the Archivist files it in the working tree, at
-`.xynolog/anchored-text/{ab}/{cd}/{resourceId}/{contentChecksum}.json`, and the
-log says who added it, when, and with which programs it was read. A resource
-shows the text of the bytes it has now, and no other. New bytes take the old
-text out of its description, and bytes that come back bring theirs with them.
+the Archivist files it in the working tree, [beside the resource's events and
+named by that checksum](../operator/PROJECT-LAYOUT.md#directory-structure), and
+the log says who added it, when, and with which programs it was read. A
+resource shows the text of the bytes it has now, and no other. New bytes take
+the old text out of its description, and bytes that come back bring theirs with
+them.
+
+**A reader asks for it by its type.** The resource's own address gives the text
+to a reader whose `Accept` names it:
+
+```sh
+curl -H "Authorization: Bearer $TOKEN" \
+     -H 'Accept: application/vnd.xynolog.anchored-text+json' \
+     "$GATEWAY/resources/$RESOURCE_ID"
+```
+
+The Archivist chooses the text that was read from the bytes the resource has
+now. Where there is none, the answer is a `406` whose `code` says why. With
+`not-yet`, a worker may still add one. With `no-such-type`, none comes while the
+resource is of this type. `Accept: application/ld+json` at the same address
+gives the resource's description.
 
 **A rule asks for it, and a worker reads it.** The Steward, which runs in the
 dispatcher's container, follows the record. Where a resource's text has to be
 read out of its bytes and nobody has done it, the Steward asks the queue for a
 job, for whoever made the resource. The worker asks no model for it. It opens
 the PDF with PDFium and reads a scanned page with `tesseract`, each in a
-process of its own, since the PDF is somebody else's file. It adds what it
-read, or a decline that says why there is no text. A PDF that a worker
+process of its own, since the PDF is somebody else's file. A scanned page is
+read in the language the resource states, and in English where it states none.
+It adds what it read, or a decline that says why there is no text. One is
+`language-not-taken`: the PDF is nothing but scans, in a language the worker has
+no data for, and it is not read as another. A PDF that a worker
 generates gets its text from the job that makes it.
 
 **Anyone who may add a file may add a text, or correct one.** A correction

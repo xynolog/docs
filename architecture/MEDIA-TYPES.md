@@ -139,7 +139,8 @@ work:
 So they are separate surfaces, and a call site cannot mistake one for the other:
 decoding is every SDK's (`decodeRepresentation` in `@xynolog/core`); deriving is
 the Worker's ([images/worker](https://github.com/xynolog/images/tree/main/worker), over `packages/rust/pdf-text`), and
-every SDK reads what a worker added (`browse.resourceAnchoredText`).
+every SDK reads what a worker added (`browse.resourceAnchoredText`), in one
+request: the resource's own address, with the text's media type in `Accept`.
 
 **Whether a type's text comes with places on a page follows from two of these
 fields**, and is not stored beside them: a `derived` text of a `spatial` type
@@ -228,7 +229,8 @@ exists because of one of those three declarations.
    asked for, the newest first.
 4. **A worker claims it and reads the PDF**, whose bytes it has from the
    gateway. A page with a text layer gives its text and the place of each word.
-   A page that is a picture is read with OCR. No model is asked. PDFium and
+   A page that is a picture is read with OCR, in the language that the resource
+   states ([how](ANCHORING.md#the-pipeline)). No model is asked. PDFium and
    `tesseract` each run in a process of their own, since the PDF is somebody
    else's file.
 5. **What it read is a
@@ -240,10 +242,11 @@ exists because of one of those three declarations.
 6. **The worker adds it to the resource**, with `POST
    /resources/{id}/representations`: its `rel` is `anchored-text`, and its
    `contentChecksum` is the SHA-256 of the bytes that were read. The Archivist
-   files it in the working tree, at
-   `.xynolog/anchored-text/{ab}/{cd}/{resourceId}/{contentChecksum}.json`, and
-   records **`yield:representation-added`**, with who added it and with which
-   programs it was read.
+   files it in the working tree, [beside the resource's events and named by
+   that checksum](../operator/PROJECT-LAYOUT.md#directory-structure), and records
+   **`yield:representation-added`**, with who added it and with which programs
+   it was read. Of a scan, the version of `tesseract` there names the
+   language data too, so it shows which language the text was read in.
 
 ### Smelting
 

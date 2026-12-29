@@ -40,7 +40,7 @@ reads it makes.
 | `bus.emit:{channel}`   | producer | `bus.channel`, and `bus.scope` on a frame in a resource scope, optional `thread.id` | A frame the client sent, in the trace of the work that sent it |
 | `bus.recv:{channel}`   | consumer | `bus.channel`, and `bus.scope` on a frame in a resource scope, optional `thread.id` | A frame the client received, and the work done for it, in the trace the frame was sent under |
 | `content.put`          | client   | `content.format`, `content.size_bytes`, optional `thread.id` | An upload: of a resource, or of one more file of one, such as its anchored text |
-| `content.get`          | client   | `resource.id`, and `content.stream` (`true`) on a read taken as a stream, optional `thread.id` | A read of a resource's bytes |
+| `content.get`          | client   | `resource.id`, and `content.stream` (`true`) on a read taken as a stream, optional `thread.id` | A read of a resource's bytes, or of its anchored text, which is one of its files |
 | `content.get_graph`    | client   | `resource.id`, optional `thread.id` | A read of a resource's description |
 | `content.get_annotations` | client | `resource.id`, optional `thread.id` | A read of a resource's annotations |
 
@@ -53,13 +53,13 @@ The gateway:
 |------------------------|----------|---------------------------------------------------------|---------|-----------------------------------------------|
 | `bus.dispatch:{channel}` | server | `bus.channel`                                           | traffic | An emit the gateway accepted, in the caller's trace when the request carried one |
 | `sse.deliver:{channel}` | producer | `bus.channel`, `bus.cid`, and `bus.scope` on a reply in a resource scope | traffic | A correlated reply written to the stream of the client whose request it answers |
-| `content.get.server`   | server   | `resource.id`                                           | traffic | A read of a resource's bytes |
+| `content.get.server`   | server   | `resource.id`                                           | traffic | A read of a resource's bytes, or of its description |
 | `content.put.server`   | server   | (none)                                                  | traffic | An upload |
 | `archivist.resources.record` | client | `peer.service` (`archivist`)                      | traffic | An upload forwarded to the Archivist |
-| `archivist.resources.describe` | client | `peer.service` (`archivist`)                    | traffic | A JSON-LD description asked of the Archivist |
 | `archivist.resources.annotations` | client | `peer.service` (`archivist`)                 | traffic | A resource's annotations asked of the Archivist |
-| `archivist.content.get` | client  | `peer.service` (`archivist`)                            | traffic | Bytes read from the Archivist |
-| `archivist.events.replay` | client | `peer.service` (`archivist`)                           | traffic | A scope's persisted events read from the Archivist for a replay |
+| `archivist.conversations.get` | client | `peer.service` (`archivist`)                     | traffic | A conversation, or a run of one, asked of the Archivist |
+| `archivist.content.get` | client  | `peer.service` (`archivist`)                            | traffic | A resource's bytes, or its description, read from the Archivist |
+| `archivist.events.replay` | client | `peer.service` (`archivist`)                           | traffic | A scope's persisted events read from the Archivist: those a replay sends, or none and the number of the last, which is where the scope begins |
 
 The Worker service:
 
@@ -106,7 +106,7 @@ and configure their SDK from them. The Worker service reads the ones
 | Variable                          | Default                                | Purpose                            |
 |-----------------------------------|----------------------------------------|------------------------------------|
 | `OTEL_EXPORTER_OTLP_ENDPOINT`     | (none — nothing is exported)           | OTLP HTTP collector URL            |
-| `OTEL_SERVICE_NAME`               | `xynolog-<service>`, such as `xynolog-gateway` | Service identity            |
+| `OTEL_SERVICE_NAME`               | `xynolog-<service>`, such as `xynolog-gateway`; a worker's is `xynolog-worker-<name>` | Service identity            |
 | `OTEL_CONSOLE_EXPORTER`           | `false`                                | Set `true` to print to the service's output (dev only) |
 | `OTEL_SDK_DISABLED`               | `false`                                | Set `true` to export nothing, whatever else is set |
 
@@ -206,7 +206,7 @@ variables as above.
 ### Which knowledge base
 
 Every service that serves one knowledge base exports under a resource naming it:
-`xynolog.kb`, the knowledge base's DID (`did:web:<site.domain>`). The worker serves
+`xynolog.kb`, the knowledge base's DID (`did:web:<site.domain>`). A worker serves
 several, so its resource names none. It carries `xynolog.kb` instead on each span and
 data point of its own rows, naming the knowledge base whose job the work was. What it
 shares with other services names none: the process's own metrics, and what a
@@ -226,7 +226,7 @@ curl -sG http://localhost:9090/api/v1/label/xynolog_kb/values | jq -r '.data[]'
 ```
 
 `xynolog status` reads only its own knowledge base's metrics out of the collector,
-the jobs the worker concluded there among them.
+the jobs its workers concluded there among them, summed over every worker.
 
 ## Two invariants
 
@@ -294,10 +294,10 @@ The gateway:
 |------------------------------|------------------|---------------------------------------------------------|---------|-----------------------------------------------|
 | `xynolog.bus.emit`           | counter          | `bus.channel`, and `bus.scope` on an emit in a resource scope | traffic | Emits the gateway accepted |
 | `xynolog.bus.reply.suppressed` | counter        | `bus.channel`                                           | traffic | Correlated replies withheld from a subscriber that did not ask for them |
-| `xynolog.bus.resume_gap`     | counter          | `bus.resume_gap.reason`                                 | traffic | Resumes answered with a gap, by the gap's reason |
+| `xynolog.bus.resume_gap`     | counter          | `bus.resume_gap.reason`                                 | traffic | Gaps the streams' scopes were sent, by the gap's reason |
 | `xynolog.bus.unanswerable`   | counter          | `bus.channel`                                           | traffic | Requests no participant could answer. Only a plane that can count subscribers counts them: the `in-process` signal plane |
 | `xynolog.sse.subscribers`    | up-down counter  | (none)                                                  | traffic | Open bus streams |
-| `xynolog.gateway.refused`    | counter          | `refused.reason` (`streams`/`emit-rate`/`unanswered-requests`/`capacity`/`connections`) | traffic | Requests a limit refused — a principal's streams or emit bucket, a client's unanswered requests, the process's queued bytes — and connections closed at its connection cap |
+| `xynolog.gateway.refused`    | counter          | `refused.reason` (`streams`/`emit-rate`/`unanswered-requests`/`capacity`/`refusal-rate`/`connections`) | traffic | Requests a limit refused — a principal's streams or emit bucket, a client's unanswered requests, the process's queued bytes, the requests a holder has had refused — and connections closed at its connection cap |
 | `xynolog.gateway.unauthenticated` | counter     | `unauthenticated.reason` (`missing_token`/`invalid_token`/`invalid_media_token`) | traffic | Requests answered 401, by why: no bearer token, a bearer token refused, a media token refused |
 | `xynolog.bus.correlation.size` | gauge          | `correlation.kind` (`claims`/`claims_max`)              | export  | Outstanding request claims, and the cap on them |
 

@@ -26,7 +26,7 @@ Containers run without `--rm`, deliberately: a crashed container stays inspectab
 
 ## Reaching into a container
 
-The launcher has no `exec` verb. Use your container engine. A knowledge base's containers are named `xynolog-<kb>-<product>`, where `<kb>` is its did:web domain made safe for a name; the shared ones, such as the worker, are `xynolog-<name>` ([the launcher's names](../services/OVERVIEW.md#the-launchers-names)):
+The launcher has no `exec` verb. Use your container engine. A knowledge base's containers are named `xynolog-<kb>-<product>`, where `<kb>` is its did:web domain made safe for a name; the shared ones, such as Keycloak, are `xynolog-<name>`, and a worker is `xynolog-worker-<name>` ([the launcher's names](../services/OVERVIEW.md#the-launchers-names)):
 
 ```bash
 container exec -it xynolog-<kb>-gateway sh   # or docker exec / podman exec
@@ -75,7 +75,7 @@ A start proves every account and every sign-in client at the issuer before it st
 |---|---|
 | It could not bring the accounts up to date, or did not look | Keycloak's admin refused the launcher: see [the next section](#xynolog-start-xynolog-useradd-or-xynolog-identity-sync-is-refused-at-the-admin-login) |
 | Keycloak holds a service's client with another secret, or disabled | Delete the client in the admin console, and start again: the start creates it |
-| Keycloak holds `xynolog-worker-local` with another key than this machine's | The account is another machine's worker's, or this machine's key was made again. `xynolog identity sync` gives it to this machine, and takes it from the worker that has it |
+| `xynolog-worker-<name>` holds a key this machine did not give it | Two machines that run one knowledge base each call its own worker `local`. If somebody else runs that worker, switch this machine's off here (`xynolog worker kb remove --worker <name>`) and add one with a name of its own ([Adding a worker](CONFIGURATION.md#adding-a-worker)). If it was this machine's, from before its key was made again, give the account the present key: `xynolog worker key --worker <name> > worker-key.json`, then `xynolog identity grant <name> --key worker-key.json` |
 | A token does not say what this start has just set | Something else at the realm changes it: look for a client scope that does |
 | The realm allows the implicit flow | `xynolog identity sync` |
 | A warning, with which the start goes on: the realm will not redirect to a loopback address | `xynolog identity sync`. Until then no application can sign a person in. `xynolog login` can: it needs no redirect |
@@ -115,13 +115,28 @@ xynolog logs --service worker | grep -iE "token|auth|oidc|client"
 
 A worker needs no role to take a job. Its account must not carry `xynolog-service`: a start takes that off in a realm the launcher runs, and refuses it at an issuer you run.
 
-A job stays `running` with a worker that was killed, and no other worker gets it. Start that worker again: it ends what it held, and the job is tried again if it may be. If the worker is gone for good, ask for the job anew. The old one stays with the worker that is gone, and `xynolog status` goes on counting it.
+A job stays `running` with a worker that was killed, and no other worker gets it. Start that worker again: it ends what it held, and the job is tried again if it may be. If you don't want that worker back, and it is this machine's, switch it off here while the stack runs (`xynolog worker kb remove --worker <name>`): the launcher gives back what it held, and another worker can take it. If somebody else's worker is gone for good, ask for the job anew. The old one stays with that worker, and `xynolog status` goes on counting it.
 
-A worker that takes no job, and logs `what the agent is called could not be said there`, is older than its account: a knowledge base's issuer says what a worker is called, and this one still tries to say it. Name the launcher's images release in the worker's document ([Upgrading a stack](MAINTENANCE.md#upgrading-a-stack)).
+A worker that takes no job, and logs `what the agent is called could not be said there`, is older than its account: a knowledge base's issuer says what a worker is called, and this one still tries to say it. Name the launcher's images release in the workers' document ([Upgrading a stack](MAINTENANCE.md#upgrading-a-stack)).
 
 `xynolog start` runs an identity preflight that proves every service account against the realm before starting anything, so a fresh start names the failing client — and [the repair](#xynolog-start-refuses-at-the-identity-preflight) — up front.
 
-A worker restarted with `xynolog start --service worker` is handed its key again and the same document, so it rejoins with nothing to recover. One started by hand must be given that key as `XYNOLOG_OIDC_CLIENT_KEY`; its document names the client it signs in as at each knowledge base.
+`xynolog worker list` says where each worker is on: one that is off for a knowledge base takes no job there, and its account is locked. `xynolog logs --worker <name>` follows one worker, and `--service worker` every one.
+
+A worker restarted with `xynolog start --worker <name>` is handed its key again and the same document, so it rejoins with nothing to recover. One started by hand must be given that key as `XYNOLOG_OIDC_CLIENT_KEY`; its document names the client it signs in as at each knowledge base.
+
+### A scan has the wrong letters, or no text
+
+A scanned PDF is read in the language its resource states, and in English where it states none. Which one it was read in is in the resource's description, in the entry whose `rel` is `anchored-text`: the version of `tesseract` there ends in the language data, such as `+deu-19d219bb` for German.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" -H 'Accept: application/ld+json' "$GATEWAY/resources/$RESOURCE_ID"
+```
+
+- **The wrong letters.** The resource states another language than the scan is in. That can't be changed: add a copy of the file, under another name, [with the right language](../../analyst/FEATURES.md#scans-and-the-language-they-are-in).
+- **The right language, and still the wrong letters.** A worker's image from before scans were read by their language read it as English. A text that is there stays when the image is upgraded, so this too takes a copy. If the data named there is the right one, the scan itself is hard to read.
+- **No text, and `language-not-taken`.** The worker has no data for that language, and doesn't read it as another. No setting changes that.
+- **No text yet.** No worker has read it. [`local` reads the PDFs](CONFIGURATION.md#the-workers), so see whether it is on and running.
 
 ### Commands fail, or real-time updates stop
 
@@ -234,13 +249,13 @@ The usual causes of a 401, and what each looks like, are in [Authentication](AUT
 
 ### "Missing documents" after a restart
 
-Check the event log before concluding data was lost. It is under `.xynolog/` in the KB's git repo, and it is the system of record; the graph, the vector store, and the materialized views are all projections of it. Untracked event files are not disposable, and deleted ones are recoverable:
+Check the event log before concluding data was lost. It is [in the KB's git repo](../PROJECT-LAYOUT.md#the-event-log), and it is the system of record; the graph, the vector store, and the materialized views are all projections of it. Untracked event files are not disposable, and deleted ones are recoverable:
 
 ```bash
 cd /path/to/kb
-git status .xynolog
-git log --all -- .xynolog
-git restore --source=<commit> .xynolog/<file>
+git status .xyno
+git log --all -- .xyno
+git restore --source=<commit> .xyno/<file>
 ```
 
 A projection that disagrees with the event log is a bug in the projection, not missing data. The archivist rebuilds the views from the log every time it starts.
@@ -250,16 +265,16 @@ A projection that disagrees with the event log is a bug in the projection, not m
 The archivist exits as it starts, and `xynolog logs --service archivist` says why:
 
 ```
-[fatal] The knowledge base at /kb holds events where no log is kept, in .xynolog/events/__system__/events-000001.jsonl. Nothing was changed. Move that log to its place, or delete it, and start again.
+[fatal] The knowledge base at /kb holds events where no log is kept, in .xyno/resources/__system__/events-000001.jsonl. Nothing was changed. Move that log to its place, or delete it, and start again.
 ```
 
-It starts only when every event file under `.xynolog/` is in [a stream's folder](../PROJECT-LAYOUT.md#the-event-log). Events anywhere else would be in no view and no answer, and nothing would say so. What to do depends on the file it names:
+It starts only when every event file of the knowledge base is in [a stream's folder](../PROJECT-LAYOUT.md#the-event-log). Events anywhere else would be in no view and no answer, and nothing would say so. What to do depends on the file it names:
 
 | The file is | What to do |
 |---|---|
-| In `.xynolog/events/__system__/` | Images 26.12.1 or older last ran this knowledge base. Follow [the steps for its record](MAINTENANCE.md#from-images-26121-or-older) from the first one. They save the vocabulary before they delete the folder |
-| In a stream's folder that was moved or renamed | Put the folder back. `git status .xynolog` shows where it was |
-| A copy of a stream | Move the copy out of `.xynolog/` |
+| In `events/`, or in `resources/__system__/` | Images 26.12.1 or older last ran this knowledge base. Follow [the steps for its record](MAINTENANCE.md#from-images-26121-or-older) from the first one. They save the vocabulary before they delete the folder |
+| In a stream's folder that was moved or renamed | Put the folder back. `git status .xyno` shows where it was |
+| A copy of a stream | Move the copy out of the knowledge base's folder |
 | In a folder that the layout does not list | Newer images have run this knowledge base. Name their release in the stack's documents ([Upgrading a stack](MAINTENANCE.md#upgrading-a-stack)) |
 
 ### An image-version mismatch on start

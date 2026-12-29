@@ -60,12 +60,12 @@ A stack the launcher has running is a worked example of the whole contract. `xyn
 
 | What | Why it matters |
 |---|---|
-| The knowledge base's working tree, including the event log and the texts of PDFs under `.xynolog/` | The system of record. Everything else can be rebuilt from it |
+| The knowledge base's working tree, including the event log and the texts of PDFs in [its own folder](../PROJECT-LAYOUT.md) | The system of record. Everything else can be rebuilt from it |
 | The broker's `/data` | The job queue, and the gateway's record of pending replies |
 | The issuer's database | The accounts people sign in with |
 | The graph, the vectors and the views | Derived from the record. Keeping them saves a rebuild; losing them loses nothing |
 
-**The working tree.** The archivist mounts the knowledge base's git clone at `/kb`, read-write, and no other container mounts it. On Kubernetes or OpenShift that is a `ReadWriteOnce` volume claimed by the one archivist pod; on a virtual machine it is a directory. Committing what is under `.xynolog/` and pushing it is how the record leaves the machine ([Maintenance](MAINTENANCE.md#the-event-log-is-the-thing-to-protect)).
+**The working tree.** The archivist mounts the knowledge base's git clone at `/kb`, read-write, and no other container mounts it. On Kubernetes or OpenShift that is a `ReadWriteOnce` volume claimed by the one archivist pod; on a virtual machine it is a directory. Committing what is in that folder and pushing it is how the record leaves the machine ([Maintenance](MAINTENANCE.md#the-event-log-is-the-thing-to-protect)).
 
 **Ingress and TLS.** Clients reach the gateway on 4000. Terminating TLS and routing to it is the platform's. The gateway serves long-lived Server-Sent Events streams, so the route must pass responses unbuffered, with an idle timeout above the gateway's 15-second heartbeat. The gateway's `publicUrl` is the address clients reach it at.
 

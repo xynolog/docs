@@ -190,6 +190,18 @@ const { resourceId } = await xynolog.yield.resource({
   storageUri: 'file://docs/doc.md',
 });
 
+// `language` says which language the content is in, as a tag such as 'de'. The
+// SDK fills in none. State it for a scanned PDF above all: a worker reads its
+// letters in that language, in English where none is stated, and it can't be
+// changed afterwards.
+const { resourceId: scanId } = await xynolog.yield.resource({
+  name: 'Brief, 1891',
+  file: scan,
+  format: 'application/pdf',
+  language: 'de',
+  storageUri: 'file://letters/brief-1891.pdf',
+});
+
 // A resource can hold several files. `file` is its display, the resource's
 // content; `representations` are the others, sent in the same upload. The
 // `rel` of each says what it is for: 'source', 'thumbnail', 'preview',

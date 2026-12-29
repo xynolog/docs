@@ -6,9 +6,9 @@ platform's source: [sdk](https://github.com/xynolog/sdk), which builds the SDK
 packages, and [images](https://github.com/xynolog/images), which publishes the
 container images.
 
-Every KB repo shares the same shape under `.xynolog/`: its project file
-(`config.yaml`), the documents describing its stack (`stack/`, one Inference
-document per way of serving its models), and the event log. The stack is run
+Every KB repo has [a folder of the same shape](operator/PROJECT-LAYOUT.md): its
+project file, the documents describing its stack (one Inference document per way
+of serving its models), and the event log. The stack is run
 by the host-installed [`xynolog` launcher](https://github.com/xynolog/cli)
 (a single static binary), which *pulls* the published, attested
 `ghcr.io/xynolog/xynolog-*` images the documents name and mounts into
@@ -80,9 +80,9 @@ it listed here.
 ## Starting from scratch
 
 **`xynolog init`** births a new KB in place — no clone required. It writes
-the permanent did:web identity into `.xynolog/config.yaml` at birth (from
-`--domain` or your git origin), writes the stack's documents into
-`.xynolog/stack/` from `--inference` / `--model` / `--embedding` choices (or
+the permanent did:web identity into the project file at birth (from
+`--domain` or your git origin), writes the stack's documents
+from `--inference` / `--model` / `--embedding` choices (or
 copies the template's with `--from-template`), and refuses rather than
 writing documents that cannot start:
 
@@ -96,7 +96,7 @@ Or clone the empty template:
 |---|---|---|
 | **[kb-template](https://github.com/xynolog/kb-template)** | Empty template — start here for a new project | `git clone https://github.com/xynolog/kb-template.git` |
 
-The template holds the `.xynolog/` folder `xynolog init` writes, and a
+The template holds the folder `xynolog init` writes, and a
 `.devcontainer/` that runs its stack in a codespace.
 
 ## In a GitHub Codespace

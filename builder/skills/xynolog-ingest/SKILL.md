@@ -92,7 +92,7 @@ const { resourceId } = await xynolog.yield.resource({
 console.log(`+ ${file.path} is ${resourceId}`);
 ```
 
-`storageUri` is `file://` followed by the file's path in the knowledge base's working tree. The upload puts the bytes there, so a corpus that is already in the repository keeps its paths. A path with a file or folder name that begins with `.`, such as `.github/page.md` or `notes/.draft.md`, is refused: a resource's file can't be in a hidden place. The event an upload appends under `.xynolog/events/` is the record of the resource, and the types step 1 declares are recorded in `.xynolog/vocabulary/`: commit both with the files.
+`storageUri` is `file://` followed by the file's path in the knowledge base's working tree. The upload puts the bytes there, so a corpus that is already in the repository keeps its paths. A path with a file or folder name that begins with `.`, such as `.github/page.md` or `notes/.draft.md`, is refused: a resource's file can't be in a hidden place. The event an upload appends to [the event log](../../../operator/PROJECT-LAYOUT.md#the-event-log) is the record of the resource, and the types step 1 declares are recorded there too: commit both with the files.
 
 `format` decides what later skills can do with the resource. `mark.delegate` reads Markdown, plain text, HTML, JSON and PDF, and an image can be annotated by hand. [Media Types](../../../architecture/MEDIA-TYPES.md) has the whole table.
 
@@ -195,6 +195,6 @@ ingest().catch((e) => {
 - **Skip what is already a resource.** An upload does not check. `browse.files(dir)` says which files are tracked.
 - **Classify precisely.** A contract is `['Contract']`, not `['Document']`. A judicial opinion is `['Case', 'JudicialOpinion', 'StateCourt']`, not `['Case']`. Later skills select documents by these types, and a vague type at ingest is a vague query later.
 - **Keep the corpus in the knowledge base's repository.** `storageUri` is a path in its working tree, and the resource's content is the file at that path.
-- **PDFs are first-class.** Once a PDF is in, a worker reads its text by itself, and `mark.delegate` over it waits for that. A scanned page takes some seconds, so a long scan takes a while. An encrypted or damaged PDF is still a resource, and a job over it completes with a `declined` result.
+- **PDFs are first-class.** Once a PDF is in, a worker reads its text by itself, and `mark.delegate` over it waits for that. A scanned page takes some seconds, so a long scan takes a while. State a scan's `language` in the upload, such as `language: 'de'`: its letters are read in that language, in English where none is stated, and it can't be changed afterwards. An encrypted or damaged PDF is still a resource, and a job over it completes with a `declined` result.
 - **From the command line.** `xynolog yield --upload <file>` makes one file under the knowledge base's root a resource, and `xynolog frame --entity-type <name>` declares a type. Use them for a handful of files; write the script for a corpus.
 - **Errors.** Every SDK throw extends `XynologError`: catch it and route on its `code`. See [Error Handling](../../Usage.md#error-handling).

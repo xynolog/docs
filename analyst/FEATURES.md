@@ -22,7 +22,7 @@ When nothing matches by name, a search answers with resources that discuss the s
 xynolog yield --upload letters/1891-10-02.md --name "Letter of 2 October 1891"
 ```
 
-The file has to be in the knowledge base's directory, because its content belongs to the repository. Commit it, together with the events the upload adds under `.xynolog`.
+The file has to be in the knowledge base's directory, because its content belongs to the repository. Commit it, together with the events the upload adds to [the knowledge base's own folder](../operator/PROJECT-LAYOUT.md#the-event-log).
 
 Any type of file can be added. What you can do with it afterwards depends on the type:
 
@@ -34,6 +34,29 @@ Any type of file can be added. What you can do with it afterwards depends on the
 | Anything else | Keep it with the rest, and download it |
 
 The terminal annotates passages of text. To draw a region, use Xynolog Desktop.
+
+### Scans, and the language they are in
+
+A scanned PDF is pictures of pages, with no text of its own. A worker reads the letters off each picture, in the language the resource states. Read in another language, letters come out wrong: a German scan read as English loses its ä, ö, ü and ß. So state the right language when you add one:
+
+```bash
+xynolog yield --upload letters/brief-1891.pdf --language de
+```
+
+| Where you add it | The language it gets |
+|---|---|
+| The terminal | The one `--language` names. Without it, the one your computer is set to, and the command says which |
+| Xynolog Desktop | The one in the **Language** field of the window you add it in. The field may start at English whatever the scan is in, so look at it first |
+| An AI application, through `xynolog mcp` | The one it states. Without it, the one your computer is set to |
+| A script | The one it states. A scan that states none is read as English |
+
+**It can't be changed afterwards.** If it was wrong, add a copy of the file, under another name, with the right one.
+
+- **Which languages can be read:** every one that the Language field offers. A tag that says more, such as `de-AT`, is read as its language.
+- **Chinese** is read in simplified characters. For traditional ones, state `zh-Hant` in the terminal: the field has one entry for both.
+- **A scan in any other language is not read,** because letters guessed from another language would be wrong. You can still open it, but nobody can search its text or draw on its pages. A worker asked to annotate it makes nothing, and says that it is a scan in a language whose text can't be recognized.
+- **A page that has text of its own** is read as it is, whatever the language. In a PDF with both kinds of page, only the scanned ones go by the language, and where they can't be read, the rest still is.
+- **A scan that already has a text keeps it.** Nothing is read again because a language can be read now.
 
 ## Read and annotate
 

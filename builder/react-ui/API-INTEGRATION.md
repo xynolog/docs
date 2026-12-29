@@ -260,6 +260,10 @@ by the transport that met it, and a session that cannot be renewed ends itself
 (see the README quick start) — read those signals and render, in the person's
 language. Mount the modals and session-ending/permission handling is done.
 
+Mount `<KbIdentityConflictModal />` with them. Its signal, `kbIdentityConflict$`,
+follows no failed request: the SDK raises it when a different knowledge base
+answers at an address the person registered.
+
 Handle the remaining cases (404, validation, etc.) where you read or write —
 inspect the value/error from the `browse.*` observable, or branch on the
 `await`ed result / thrown `APIError` from a write call.
