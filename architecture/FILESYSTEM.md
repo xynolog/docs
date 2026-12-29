@@ -63,7 +63,7 @@ Events are append-only JSONL files, one line per event:
 ```
 
 The log is the history; a resource's current state is its stream replayed by the rules in
-[How each event changes the views](https://github.com/xynolog/protocol/blob/main/contract/ARCHIVIST.md#how-each-event-changes-the-views).
+[What each event changes](https://github.com/xynolog/protocol/blob/main/contract/ARCHIVIST.md#what-each-event-changes).
 Any program can apply them, with no Xynolog running.
 
 Each resource's stream sits in one of 65,536 shards, chosen by a hash of the resource id and laid

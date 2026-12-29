@@ -121,7 +121,7 @@ find .xyno -name '*.jsonl' -exec cat {} + | jq -r .userId | sort | uniq -c | sor
 ```
 
 The log is the history. A resource's current state is its stream replayed by the rules in
-[How each event changes the views](https://github.com/xynolog/protocol/blob/main/contract/ARCHIVIST.md#how-each-event-changes-the-views),
+[What each event changes](https://github.com/xynolog/protocol/blob/main/contract/ARCHIVIST.md#what-each-event-changes),
 which any program can apply. The Archivist applies them as it starts, and keeps the result as one
 JSON view per resource in its state directory.
 

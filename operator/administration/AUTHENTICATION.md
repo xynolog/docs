@@ -69,7 +69,7 @@ row against the literal, not against another document:
 | Token | Minted at | Literal |
 |---|---|---|
 | Access | the realm the launcher creates, [cli's `internal/launcher/identity.go`](https://github.com/xynolog/cli/blob/main/internal/launcher/identity.go) | `keycloakAccessTokenLifespan`, which `xynolog init` writes into the KnowledgeBase document as `spec.issuer.shared.accessTokenLifespan`, and the launcher into the knowledge base's realm as `accessTokenLifespan`. A knowledge base changes it there. **Applied only when the realm is created** — a start leaves a realm Keycloak already holds as it is, which keeps what it was created with, and `xynolog start` warns when the realm's actual lifespan disagrees with the document. |
-| Media | [`images/gateway/src/tokens.rs`](https://github.com/xynolog/images/blob/main/gateway/src/tokens.rs) | `lifetime_seconds` (3600) in [`protocol/definitions/tables/gateway/media_token.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/gateway/media_token.ml), which the gateway signs each one with |
+| Media | [`images/packages/rust/gateway-routes/src/tokens.rs`](https://github.com/xynolog/images/blob/main/packages/rust/gateway-routes/src/tokens.rs) | `lifetime_seconds` (3600) in [`protocol/definitions/tables/gateway/media_token.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/gateway/media_token.ml), which the gateway signs each one with |
 
 ### Revocation
 
@@ -161,11 +161,11 @@ A token the gateway signed itself is never a bearer: the one token it signs is a
 
 ## Implementation Details
 
-### Bearer validation (`images/gateway/src/http.rs`)
+### Bearer validation (`images/packages/rust/gateway-routes/src/http.rs`)
 
-A protected route takes the `Authenticated` extractor, which runs before its body is read: it takes the token from an `Authorization: Bearer` header — a missing one returns the actionable 401 above — and resolves the principal (`principal_from_token` in `images/gateway/src/principal.rs`). `GET /api/resources/{id}` takes `MediaOrBearer` instead: the file's media token where the request has a `?token=`, and the header where it has none.
+A protected route takes the `Authenticated` extractor, which runs before its body is read: it takes the token from an `Authorization: Bearer` header — a missing one returns the actionable 401 above — and resolves the principal (`principal_from_token` in `images/packages/rust/gateway-routes/src/principal.rs`). `GET /api/resources/{id}` takes `MediaOrBearer` instead: the file's media token where the request has a `?token=`, and the header where it has none.
 
-### Route protection (`images/gateway/src/routes/mod.rs`)
+### Route protection (`images/packages/rust/gateway-routes/src/routes/mod.rs`)
 
 Every route is one row of the route table, and its handler names the credential it needs: `Authenticated`, or `MediaOrBearer`. A request on `/bus/*`, `/resources/*`, `/api/resources/*` or `/api/status` that matches no declared operation is authenticated before it is answered 404.
 
