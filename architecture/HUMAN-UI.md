@@ -37,7 +37,7 @@ graph TB
     class BUS1,BUS2,BUSN bus
 ```
 
-An application connects to one or more knowledge bases, each a separate gateway. What a person does in it becomes bus commands, through the same `/bus/emit` and `/bus/subscribe` endpoints every other Xynolog actor uses. None of Xynolog's services serves a user interface, so an application is no part of a stack: Xynolog's own desktop app and one you build stand on the same ground.
+An application connects to one or more knowledge bases, each a separate gateway. What a person does in it becomes bus commands, through the same `/bus/emit` and `/bus/subscribe` endpoints every other Xynolog actor uses. The user interface runs in the application. The stack exposes the bus and serves the resources the application displays.
 
 For working in a knowledge base, see **[../analyst/](../analyst/)**. For building an application, see **[../builder/](../builder/)**.
 
@@ -59,6 +59,6 @@ Storage adapters thread the same `XynologSession` through every host environment
 
 - **`WebBrowserStorage`** (`@xynolog/react-ui`) — localStorage in a web page, with cross-tab sync.
 - **`InMemorySessionStorage`** (`@xynolog/sdk`) — for scripts and tests.
-- **One of your own** — a desktop application keeps its sign-ins in a file, for example.
+- **One of your own** — implement the storage interface to use your host platform's credential store.
 
 `XynologClient` exposes namespace methods (e.g. `client.browse.resource(...)`, `client.mark.annotation(...)`) over the bus; the namespaces are the consumer surface, and `client.bus` and `client.transport` are the advanced one beneath it ([REACTIVE-MODEL § Two paths to the bus](../builder/REACTIVE-MODEL.md#two-paths-to-the-bus)). The full session lifecycle — sign-in, refresh, expiry, cross-tab sync — is documented in [XynologSession's source](https://github.com/xynolog/sdk/blob/main/typescript/sdk/src/session/xynolog-session.ts) and the [long-running session skill](../builder/skills/xynolog-session/SKILL.md).

@@ -8,7 +8,7 @@ Each repository's `.github/dependabot.yml` names the ecosystems Dependabot updat
 
 ## Advisories
 
-sdk, images, cli and desktop check every lockfile they track, and each one CI resolves where they commit none, against the OSV database with [`advisories.py`](https://github.com/xynolog/build-tools/blob/main/advisories.py) from build-tools. A finding fails the run unless the repository's `advisories.toml` ignores it with the reason it cannot reach what the repository ships, and an ignore that matches no finding fails it too, so none outlives what it was about.
+sdk, images and cli check every lockfile they track, and each one CI resolves where they commit none, against the OSV database with [`advisories.py`](https://github.com/xynolog/build-tools/blob/main/advisories.py) from build-tools. A finding fails the run unless the repository's `advisories.toml` ignores it with the reason it cannot reach what the repository ships, and an ignore that matches no finding fails it too, so none outlives what it was about.
 
 ## Reviewing a dependency pull request
 

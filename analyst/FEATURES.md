@@ -1,6 +1,6 @@
 # What an analyst does
 
-This page takes the work in the order it usually goes: find or add a resource, read it, annotate it, link it, and generate from it. The commands are the terminal's. Most of the same work can be done in Xynolog Desktop's windows, and by an AI application with the tools of `xynolog mcp`. [README.md](README.md) introduces the three, and signing in.
+Use the terminal to find or add a resource, read it, annotate it, link it and generate from it. An AI application can do much of the same work through `xynolog mcp`. See [Working in a knowledge base](README.md) for how to sign in.
 
 A **resource** is anything a knowledge base holds: a document, an image, a PDF, any file. Every resource and every annotation has an id, which the listings print and the other commands take.
 
@@ -33,7 +33,7 @@ Any type of file can be added. What you can do with it afterwards depends on the
 | PDF | Read it page by page. Once a worker has read its text, annotate regions, or have a worker annotate it |
 | Anything else | Keep it with the rest, and download it |
 
-The terminal annotates passages of text. To draw a region, use Xynolog Desktop.
+The terminal can mark passages of text. For regions on images and PDF pages, see [how selectors work](../architecture/ANCHORING.md).
 
 ### Scans, and the language they are in
 
@@ -46,14 +46,13 @@ xynolog yield --upload letters/brief-1891.pdf --language de
 | Where you add it | The language it gets |
 |---|---|
 | The terminal | The one `--language` names. Without it, the one your computer is set to, and the command says which |
-| Xynolog Desktop | The one in the **Language** field of the window you add it in. The field may start at English whatever the scan is in, so look at it first |
 | An AI application, through `xynolog mcp` | The one it states. Without it, the one your computer is set to |
 | A script | The one it states. A scan that states none is read as English |
 
 **It can't be changed afterwards.** If it was wrong, add a copy of the file, under another name, with the right one.
 
-- **Which languages can be read:** every one that the Language field offers. A tag that says more, such as `de-AT`, is read as its language.
-- **Chinese** is read in simplified characters. For traditional ones, state `zh-Hant` in the terminal: the field has one entry for both.
+- **Supported languages** are listed in the [worker's language data](https://github.com/xynolog/images/blob/main/packages/rust/tesseract/languages.json). A regional tag such as `de-AT` uses the data for its language, in this case German.
+- **Chinese** defaults to simplified characters. For traditional characters, use `--language zh-Hant`.
 - **A scan in any other language is not read,** because letters guessed from another language would be wrong. You can still open it, but nobody can search its text or draw on its pages. A worker asked to annotate it makes nothing, and says that it is a scan in a language whose text can't be recognized.
 - **A page that has text of its own** is read as it is, whatever the language. In a PDF with both kinds of page, only the scanned ones go by the language, and where they can't be read, the rest still is.
 - **A scan that already has a text keeps it.** Nothing is read again because a language can be read now.

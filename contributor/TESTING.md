@@ -96,7 +96,6 @@ Each repository runs its own suites, in containers, from its `Makefile`; `make h
 | [images](https://github.com/xynolog/images) | The Rust workspace's and its Python tooling's |
 | [protocol](https://github.com/xynolog/protocol/blob/main/conformance/README.md) | The conformance suites, against the implementations a run names |
 | [cli](https://github.com/xynolog/cli/blob/main/README.md#development) | The launcher's, which takes minutes |
-| desktop | Desktop's, its control client's among them |
 
 react-ui's own guide is [TESTING.md](https://github.com/xynolog/sdk/blob/main/typescript/react-ui/docs/TESTING.md), and the gateway's is [TESTING.md](https://github.com/xynolog/images/blob/main/gateway/docs/TESTING.md).
 
