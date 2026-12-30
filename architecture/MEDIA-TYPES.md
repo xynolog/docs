@@ -16,8 +16,7 @@ holds one row per supported type. Every SDK generates its table from it:
 TypeScript's is `MEDIA_TYPES` in sdk's `typescript/core/src/media-types.ts`, Rust's is
 `xynolog::media_types`, Python's is `MEDIA_TYPES` in
 `xynolog.media_types_table`, and Go's is `mediatypes.Rows` in
-sdk's `go/mediatypes`, which the launcher reads to name an upload's
-format from its file extension. TypeScript's and Rust's tables carry every
+sdk's `go/mediatypes`. TypeScript's and Rust's tables carry every
 column. Python's carries a type's extension, its `textSource`, and whether it
 is `authorable` and `generatable`; Go's carries the extension alone. A row, as
 TypeScript reads it:
@@ -138,7 +137,7 @@ work:
 
 So they are separate surfaces, and a call site cannot mistake one for the other:
 decoding is every SDK's (`decodeRepresentation` in `@xynolog/core`); deriving is
-the Worker's ([images/worker](https://github.com/xynolog/images/tree/main/worker), over `packages/rust/pdf-text`), and
+a worker's ([WORKER-SERVICE.md](https://github.com/xynolog/protocol/blob/main/contract/WORKER-SERVICE.md#giving-a-resource-its-text)), and
 every SDK reads what a worker added (`browse.resourceAnchoredText`), in one
 request: the resource's own address, with the text's media type in `Accept`.
 
@@ -230,9 +229,9 @@ exists because of one of those three declarations.
 4. **A worker claims it and reads the PDF**, whose bytes it has from the
    gateway. A page with a text layer gives its text and the place of each word.
    A page that is a picture is read with OCR, in the language that the resource
-   states ([how](ANCHORING.md#the-pipeline)). No model is asked. PDFium and
-   `tesseract` each run in a process of their own, since the PDF is somebody
-   else's file.
+   states ([how](ANCHORING.md#the-pipeline)). No model is asked. The PDF is
+   somebody else's file, so what opens it and what reads its pictures each run in
+   [a process of their own](https://github.com/xynolog/protocol/blob/main/contract/WORKER-SERVICE.md#a-process-for-each-document).
 5. **What it read is a
    [`PageAnchoredText`](https://github.com/xynolog/protocol/blob/main/definitions/schemas/components/schemas/page_anchored_text.ml)**:
    the text, its lines with each word's place, `method`, `pdfClass`,
@@ -243,7 +242,7 @@ exists because of one of those three declarations.
    /resources/{id}/representations`: its `rel` is `anchored-text`, and its
    `contentChecksum` is the SHA-256 of the bytes that were read. The Archivist
    files it in the working tree, [beside the resource's events and named by
-   that checksum](../operator/PROJECT-LAYOUT.md#directory-structure), and records
+   that checksum](https://github.com/xynolog/protocol/blob/main/contract/ARCHIVIST.md#the-working-tree), and records
    **`yield:representation-added`**, with who added it and with which programs
    it was read. Of a scan, the version of `tesseract` there names the
    language data too, so it shows which language the text was read in.
@@ -298,7 +297,7 @@ A PDF's text is the one that was added to it, for every PDF, born-digital or
 scanned. pdf.js draws the pages in the browser and is never asked for their
 text: a second reading would be a second answer to what a rectangle quotes,
 kept in step with the first forever. A reader goes by the resource's
-description: take the checksum of its [display](FILESYSTEM.md#content) → a
+description: take the checksum of its [display](https://github.com/xynolog/protocol/blob/main/contract/ARCHIVIST.md#what-each-event-changes) → a
 media type whose text is not derived is answered `no-map` → take the text whose
 `contentChecksum` is that checksum → read its bytes, by their own checksum, and
 unpack them. It never waits. The answer is the map, a decline, or a named
@@ -332,9 +331,8 @@ and has nothing under the shape.
 11. **The canvas emits `mark:create-request`** with a `FragmentSelector`, plus a
     `TextQuoteSelector` when `textUnder` found anything. The archivist appends
     **`mark:added`** and replies `mark:create-ok`.
-12. **Or AI detection.** `job:create` → the Worker's `source::read`
-    (`images/packages/rust/worker-jobs/src/source.rs`) reads the anchored text through
-    `browse.resource_anchored_text`, as the canvas does. A `mark` job never works
+12. **Or AI detection.** `job:create` → a worker
+    [reads the anchored text](https://github.com/xynolog/protocol/blob/main/contract/WORKER-SERVICE.md#what-a-job-reads), as the canvas does. A `mark` job never works
     a text out: the queue keeps it back while the job for its resource's text is
     open, and gives that one its place. The model returns a verbatim quote; the
     SDK's `reconcile` finds it in the text, and `annotation_of_span` builds the

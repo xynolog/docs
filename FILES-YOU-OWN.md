@@ -2,7 +2,7 @@
 
 A knowledge base is a git repository. Your sources sit in it at the paths you choose, in their
 own formats. Every change that anyone, person or agent, makes to it is a line of JSON in
-[a folder of its own](operator/PROJECT-LAYOUT.md), in the same repository: every resource added,
+[a folder of its own](https://github.com/xynolog/protocol/blob/main/contract/ARCHIVIST.md#the-record-on-disk), in the same repository: every resource added,
 every annotation, link and tag, every entity type, every generated document, and who did each and
 when.
 
@@ -15,7 +15,7 @@ keep are rebuilt from them.
   reads it in place. Nothing is copied into a store of Xynolog's own.
 - **The record.** The event log is append-only JSON lines in that folder: a stream for each
   resource, one for the knowledge base's vocabulary, one for each person and agent, which says
-  what they are called, and one for each conversation, with its messages as files beside it ([where each is](operator/PROJECT-LAYOUT.md#the-event-log)). Each event names who sent it, by a
+  what they are called, and one for each conversation, with its messages as files beside it ([where each is](https://github.com/xynolog/protocol/blob/main/contract/ARCHIVIST.md#the-event-log)). Each event names who sent it, by a
   `did:web` identifier, and when. An annotation is a
   [W3C Web Annotation](https://www.w3.org/TR/annotation-model/) in JSON-LD, anchored to the
   passage it is about by W3C selectors.
@@ -26,13 +26,13 @@ keep are rebuilt from them.
   `git diff`, `git blame`, branches and clones all work on it. A
   clone of the repository is the whole knowledge base, with everything that ever happened in it.
 - **The identity.** A knowledge base's `did:web` domain is fixed when it is created and stamped
-  into every event, so the record reads the same on every machine that serves it.
+  into every event, so a copy of the record names the same knowledge base.
 
 The graph, the vector index and the per-resource views are derived. Each has
-one owner that rebuilds it from the record
-([Rebuilding what is derived](architecture/FILESYSTEM.md#rebuilding-what-is-derived)), and none of
-them is in the repository. Backing up the repository backs up the knowledge base
-([Backup and Restore](operator/administration/BACKUP.md)).
+one owner that rebuilds it from the record: [the Archivist](https://github.com/xynolog/protocol/blob/main/contract/ARCHIVIST.md) the views,
+[the Weaver](https://github.com/xynolog/protocol/blob/main/contract/WEAVER.md) the graph, and
+[the Smelter](https://github.com/xynolog/protocol/blob/main/contract/SMELTER.md) the vector index. None of
+them is in the repository. Backing up the repository backs up the knowledge base.
 
 ## What a line of the record says
 
@@ -127,14 +127,6 @@ JSON view per resource in its state directory.
 
 ## Writing to it
 
-The launcher's commands and the tools it serves to AI applications write through the SDK.
+An application writes through [the SDK](builder/README.md).
 The knowledge base's Archivist checks each write against the record before appending it.
 Every derived store follows what the Archivist appends.
-
-## The same files, from one laptop to an organization
-
-The knowledge base you start on your own machine with `xynolog start` is the repository a hosted
-stack or your organization's platform serves, and its record moves with the repository. The stack
-that serves it is the same images wherever it runs, and each derived store rebuilds from the record on
-the new host. [Deploying Xynolog](operator/administration/DEPLOYMENT.md) covers the three ways to
-run a stack.

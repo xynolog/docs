@@ -89,8 +89,8 @@ believe them at first:
    ([`xynolog`](https://github.com/xynolog/sdk/blob/main/python/sdk/README.md)) has the same client,
    cache, state units and sessions on asyncio, typed for `mypy` and `pyright`,
    and is held to the same tables and the same suite. The Go SDK
-   ([`github.com/xynolog/sdk/go`](https://github.com/xynolog/sdk/blob/main/go/README.md)), the module the `xynolog`
-   launcher is built on, has the same client, cache, state units and
+   ([`github.com/xynolog/sdk/go`](https://github.com/xynolog/sdk/blob/main/go/README.md))
+   has the same client, cache, state units and
    sessions, with a context on every call that waits and an iterator for
    every sequence, and is held to the same tables and the same suite. The
    concepts in these docs transfer across SDKs; the syntax doesn't. If
@@ -260,8 +260,7 @@ can produce quickly is a demo that *gestures* at the shape — a documents
 table, a comments field, a websocket. Xynolog's actual shape is another
 matter. The protocol registry alone defines some two hundred bus channels and
 more than forty correlated request/reply operations; the wire carries more than
-two hundred and fifty schemas. The launcher runs the fleet in containers and
-codespaces. The SDK works independently of the react-ui binding above it.
+two hundred and fifty schemas. The SDK works independently of the react-ui binding above it.
 Any one app exercises a fraction of that surface — but *which*
 fraction is something you learn by building, and the expensive parts run
 through every fraction. An agent can generate any one of those decisions
@@ -315,7 +314,7 @@ vibe-code your app on Xynolog; don't vibe-code your own Xynolog.
 
 ## What you need, and where to go next
 
-You need a running knowledge base to point at (the [Quick Start](./QUICK-START.md) gets you one), and Node for the TypeScript in these docs.
+You need a knowledge base to point at, which means its gateway's address and a way to sign in to it ([Signing in](./SIGN-IN.md) has each way), and Node for the TypeScript in these docs.
 
 Where to go by goal:
 

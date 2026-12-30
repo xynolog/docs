@@ -32,7 +32,7 @@ Adding a type that is already there changes nothing, so the call is safe to repe
 
 ## Sign in
 
-`XynologSession.signInDevice(...)` signs a person in at the knowledge base's issuer with the device authorization grant (RFC 8628): the issuer mints a code, `onCode` shows the person where to approve it, and no password passes through the script. The sign-in is kept in `kept`, a `MemorySignIn` here, so the script signs in again each time it starts; `XynologSession.fromKept(...)` then opens the session over it, which keeps the token fresh. An access token is short-lived (five minutes from the Keycloak a launcher stack runs) and a wiki build runs longer than that, so use a session, not a bare client. `fromKept` gives the session with the client it was built with, which end together. Sign in once, use `opened.session.client` for every call, and `opened.dispose()` when done: that closes its client, then ends the session. Both take the timing they wait: the grant waits `transportTiming`, and the session's client and stream wait `clientTiming` and `transportTiming`. `DEFAULT_CLIENT_TIMING` and `DEFAULT_TRANSPORT_TIMING`, from `@xynolog/core`, are the bounds Protocol gives (`client/timing.json`); a script that means other bounds builds its own record.
+`XynologSession.signInDevice(...)` signs a person in at the knowledge base's issuer with the device authorization grant (RFC 8628): the issuer mints a code, `onCode` shows the person where to approve it, and no password passes through the script. The sign-in is kept in `kept`, a `MemorySignIn` here, so the script signs in again each time it starts; `XynologSession.fromKept(...)` then opens the session over it, which keeps the token fresh. An access token is short-lived and a wiki build runs longer than that, so use a session, not a bare client. `fromKept` gives the session with the client it was built with, which end together. Sign in once, use `opened.session.client` for every call, and `opened.dispose()` when done: that closes its client, then ends the session. Both take the timing they wait: the grant waits `transportTiming`, and the session's client and stream wait `clientTiming` and `transportTiming`. `DEFAULT_CLIENT_TIMING` and `DEFAULT_TRANSPORT_TIMING`, from `@xynolog/core`, are the bounds Protocol gives (`client/timing.json`); a script that means other bounds builds its own record.
 
 ```typescript
 import { XynologSession, MemorySignIn, httpKb } from '@xynolog/sdk';
@@ -65,7 +65,7 @@ const xynolog = opened.session.client;
 
 ## Step 1: detect entity references
 
-`mark.delegate` asks for a job, which the stack's worker takes, and follows it to its end. Awaiting it resolves to the job once it is complete. `made` is what the knowledge base has recorded for it: how many `annotations`. `result` is what whoever did the job says of it: `found`, how many references were proposed, or a decline for a resource whose text could not be read. A `linking` job's params must name at least one entity type; the worker runs one detection per type.
+`mark.delegate` asks for a job, which a worker takes, and follows it to its end. Awaiting it resolves to the job once it is complete. `made` is what the knowledge base has recorded for it: how many `annotations`. `result` is what whoever did the job says of it: `found`, how many references were proposed, or a decline for a resource whose text could not be read. A `linking` job's params must name at least one entity type; the worker runs one detection per type.
 
 ```typescript
 import { entityType, resourceId } from '@xynolog/sdk';

@@ -53,7 +53,7 @@ There are three idiomatic construction shapes, by audience:
 
 A script signs in at the knowledge base's identity provider with the device grant: `signInDevice` discovers the issuer from the gateway (RFC 9728), asks it for a code, hands the verification URL to `onCode`, and resolves once the person has approved in any browser, with the sign-in kept in the `SignInKept` it was given. `fromKept` then opens a session over that sign-in. `XynologClient` has no signIn factory: a bare token lives for minutes, as long as the issuer says, with nothing to renew it, so any script outliving that window would start failing in ways nothing surfaced. The session machinery is what makes tokens safe to hold: proactive refresh at the issuer, each renewal kept where the sign-in is, validation, lifecycle observables.
 
-Where the sign-in is kept decides what a restart does: a `MemorySignIn` lives as long as the process; `keptIn(storage, kb.id)` keeps it in a `SessionStorage` under the knowledge base's `id`, so distinct scripts sharing one storage must use distinct `id`s; an entry of the `SignInStore` is the sign-in `xynolog login` keeps, renewed there for the launcher's verbs too. `signOut(kept)` revokes it at the issuer and forgets it.
+Where the sign-in is kept decides what a restart does: a `MemorySignIn` lives as long as the process; `keptIn(storage, kb.id)` keeps it in a `SessionStorage` under the knowledge base's `id`, so distinct scripts sharing one storage must use distinct `id`s; an entry of the `SignInStore` is a sign-in in the [file a person's programs share](./SIGN-IN.md#the-sign-in-store), renewed there for all of them. `signOut(kept)` revokes it at the issuer and forgets it.
 
 Every request waits the timing its caller gives: a `ClientTiming` for the client's bus requests, and a `TransportTiming` for its HTTP transport and the issuer. `@xynolog/core`'s `DEFAULT_CLIENT_TIMING` and `DEFAULT_TRANSPORT_TIMING` are Protocol's table (`client/timing.json`); a caller that wants other bounds builds its own from them (`{ ...DEFAULT_TRANSPORT_TIMING, httpRequestTimeoutMs: 5_000 }`). The SDK reads neither itself. The snippets below call the two records `clientTiming` and `transportTiming`.
 
@@ -328,7 +328,7 @@ await xynolog.yield.createFromToken({
 });
 ```
 
-What the files of a resource are, and which one is its content, is in [FILESYSTEM.md § Content](../architecture/FILESYSTEM.md#content).
+What the files of a resource are, and which one is its content, is in Protocol's [ARCHIVIST.md § What each event changes](https://github.com/xynolog/protocol/blob/main/contract/ARCHIVIST.md#what-each-event-changes).
 
 ## Mark
 
@@ -711,7 +711,7 @@ const status = await xynolog.system!.status();   // identity, branch, features
 const health = await xynolog.system!.healthCheck();
 ```
 
-There is no administration namespace. Accounts live at the knowledge base's identity provider and are administered there — `xynolog useradd` for a launcher-run Keycloak, the issuer's own console otherwise.
+There is no administration namespace. Accounts live at the knowledge base's identity provider and are administered there.
 
 ## Job
 
@@ -832,11 +832,11 @@ A line shows the payload, and never a credential in it: the value of a member wh
 Toggle:
 
 ```bash
-XYNOLOG_BUS_LOG=1 <command>          # A process (the services, a worker, the CLI, scripts)
+XYNOLOG_BUS_LOG=1 <command>          # A process (a service, a worker, a script)
 window.__XYNOLOG_BUS_LOG__ = true;   # A page (in its console)
 ```
 
-Cost when disabled: a single truthy check, zero allocations. Five op codes — `EMIT`, `RECV`, `SSE`, `PUT`, `GET` — cover every transport-level write and read. Failure modes are diagnosable from a missing line: gateway `EMIT` missing → request never reached the server; gateway `SSE` missing → handler emitted no result; client `RECV` missing → server wrote but bytes never parsed client-side. The full guide, with the timeline format, is at [`images/e2e/docs/bus-logging.md`](https://github.com/xynolog/images/blob/main/e2e/docs/bus-logging.md).
+Cost when disabled: a single truthy check, zero allocations. Five op codes — `EMIT`, `RECV`, `SSE`, `PUT`, `GET` — cover every transport-level write and read. Failure modes are diagnosable from a missing line: gateway `EMIT` missing → request never reached the server; gateway `SSE` missing → handler emitted no result; client `RECV` missing → server wrote but bytes never parsed client-side. What each part of a line is, is in Protocol's [EVENT-BUS.md § Wire format: the bus log](https://github.com/xynolog/protocol/blob/main/contract/EVENT-BUS.md#wire-format-the-bus-log).
 
 When OpenTelemetry is initialized, every bus-log line gets a `trace=<8hex>` suffix that correlates the grep timeline with the trace UI.
 

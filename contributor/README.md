@@ -6,14 +6,12 @@ The [architecture](../architecture/README.md) explains the system; the
 
 ## Where the code lives
 
-Each part of Xynolog is a repository of its own, with its own CI ending in `CI Gate`. Those that build have a `Makefile` whose `make help` lists its targets; their language toolchains run in containers.
+Each part of Xynolog is a repository of its own, with its own CI ending in `CI Gate`. protocol and sdk have a `Makefile` whose `make help` lists its targets; their language toolchains run in containers.
 
 | Repository | What it holds |
 |---|---|
-| [protocol](https://github.com/xynolog/protocol) | The specs, the contract every implementation honours, and the conformance suites |
-| [sdk](https://github.com/xynolog/sdk) | The SDKs in nine languages, and the artifact bundle that images and cli build against |
-| [images](https://github.com/xynolog/images) | The seven service images |
-| [cli](https://github.com/xynolog/cli) | The `xynolog` launcher |
+| [protocol](https://github.com/xynolog/protocol) | The definitions, the contract every implementation honours, and the conformance suites |
+| [sdk](https://github.com/xynolog/sdk) | The SDK in nine languages, and the generator that writes each one's types from Protocol |
 | [build-tools](https://github.com/xynolog/build-tools) | The scripts the other repositories share |
 | [docs](https://github.com/xynolog/docs) | These docs |
 
@@ -21,10 +19,9 @@ Each part of Xynolog is a repository of its own, with its own CI ending in `CI G
 
 | Guide | What it covers |
 |---|---|
-| [Local Development](LOCAL-DEVELOPMENT.md) | Building images and the launcher from your trees, and running a stack on them |
-| [Local build commands](https://github.com/xynolog/images/blob/main/LOCAL-BUILD.md) | The images repository's build targets |
-| [Testing](TESTING.md) | Suites, test doubles and CI gates |
-| [Adding a job](ADDING-A-JOB.md) | Spec, SDK, service and test changes for a new job kind |
+| [Testing](TESTING.md) | The SDKs' suites and the conformance suites, test doubles and CI gates |
+| [Kinds of job](KINDS-OF-JOB.md) | What can be handed to a worker, what is required of one, and what adding a kind changes in Protocol and the SDK |
 | [Dependencies](DEPENDENCIES.md) | Dependency updates, advisories and vulnerability fixes |
 | [Documentation](DOCUMENTATION.md) | Editing builder docs and SDK examples |
-| [Release](RELEASE.md) | What each repository publishes, and the gates an image passes |
+| [Running a conformance suite](../README.md#run-a-conformance-suite) | Holding an implementation to Protocol |
+| [Releasing the SDK](https://github.com/xynolog/sdk/blob/main/CONTRIBUTING.md#releasing) | What each registry is given, and when |

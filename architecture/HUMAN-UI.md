@@ -2,7 +2,7 @@
 
 How people reach the event bus. A person works in an application, which is a client of the bus like any other. This page covers where an application sits, and what one is built from in TypeScript: the state-unit split of `@xynolog/sdk` and `@xynolog/react-ui`, and the session model for several knowledge bases.
 
-For the actors a person can be (Reader, Analyst, Author), see [ACTOR-MODEL.md](ACTOR-MODEL.md). For the bus contract an application shares with the services, see [CONTAINER-TOPOLOGY.md](../operator/CONTAINER-TOPOLOGY.md). For the reactive KB actors an application's events drive, see [KNOWLEDGE-SYSTEM.md](KNOWLEDGE-SYSTEM.md).
+For the actors a person can be (Reader, Analyst, Author), see [ACTOR-MODEL.md](ACTOR-MODEL.md). It also names the knowledge base's own actors, which an application's events drive. For the bus contract an application shares with the services, see Protocol's [EVENT-BUS.md](https://github.com/xynolog/protocol/blob/main/contract/EVENT-BUS.md).
 
 ## An application on the bus
 
@@ -37,9 +37,9 @@ graph TB
     class BUS1,BUS2,BUSN bus
 ```
 
-An application connects to one or more knowledge bases, each a separate gateway. What a person does in it becomes bus commands, through the same `/bus/emit` and `/bus/subscribe` endpoints every other Xynolog actor uses. The user interface runs in the application. The stack exposes the bus and serves the resources the application displays.
+An application connects to one or more knowledge bases, each a separate gateway. What a person does in it becomes bus commands, through the same `/bus/emit` and `/bus/subscribe` endpoints every other Xynolog actor uses. The user interface runs in the application. The gateway exposes the bus and serves the resources the application displays.
 
-For working in a knowledge base, see **[../analyst/](../analyst/)**. For building an application, see **[../builder/](../builder/)**.
+For building an application, see **[../builder/](../builder/)**.
 
 ## State-unit split
 

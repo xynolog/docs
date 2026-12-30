@@ -59,7 +59,7 @@ function Settings({ version, onOpenKeyboardHelp }: { version: string; onOpenKeyb
       locale={locale}
       hoverDelayMs={hoverDelayMs}
       version={version}
-      sourceCodeUrl="https://github.com/xynolog/images"
+      sourceCodeUrl="https://example.com/source"
       onOpenKeyboardHelp={onOpenKeyboardHelp}
     />
   );

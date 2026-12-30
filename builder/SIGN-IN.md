@@ -11,7 +11,7 @@ For OCaml installation, sign-in, and live queries, see the [OCaml builder guide]
 | Who is signing in | The way | TypeScript | Python | Rust | Go | Kotlin | .NET | Swift | Haskell | OCaml |
 |---|---|---|---|---|---|---|---|---|---|---|
 | A person, at a script | [The device grant](#the-device-grant): the script shows an address, the person approves in any browser | `XynologSession.signInDevice`, then `XynologSession.fromKept` | `sign_in_device` | `sign_in_device`, then `session_from_kept` | `SignInWithDevice` | `signInDevice` | `Issuer.SignInDeviceAsync`, then `XynologSession.FromKeptAsync` | `signInDevice`, then `sessionFromKept` | `Session.signInDevice` | `OAuth.begin_device` and `OAuth.await_device` |
-| A person who has run `xynolog login` | [The sign-in the launcher keeps](#the-sign-in-xynolog-login-keeps): nothing to approve | `SignInStore.entry` and `XynologSession.fromKept` | `session_from_kept` | `SignInStore::entry` and `session_from_kept` | `SessionFromKept` | `sessionFromKept` | `SignInStore.Entry` and `XynologSession.FromKeptAsync` | `SignInStore` and `sessionFromKept` | `SignInStore.entry` and `Session.fromKeptSession` | `Sign_in_store.make` and `Sign_in_store.session` |
+| A person whose sign-in is kept already | [The sign-in store](#the-sign-in-store): nothing to approve | `SignInStore.entry` and `XynologSession.fromKept` | `session_from_kept` | `SignInStore::entry` and `session_from_kept` | `SessionFromKept` | `sessionFromKept` | `SignInStore.Entry` and `XynologSession.FromKeptAsync` | `SignInStore` and `sessionFromKept` | `SignInStore.entry` and `Session.fromKeptSession` | `Sign_in_store.make` and `Sign_in_store.session` |
 | A service or a worker | [A service account](#a-service-or-a-worker): the program signs in as its own account, an agent | `ServiceToken` and `startAgentSession` | `AgentToken` | `AgentToken::sign_in` | `SignInAgent` | `AgentToken` | `ServiceToken` and `AgentToken.SignInAsync` | `ServiceToken` and `AgentToken` | `ServiceToken` and `Session.signInAgent` | `Agent.sign_in` or `Service_token` |
 | A person, in an application | [A page redirect](#an-application) to the identity provider and back | `XynologBrowser.beginSignIn`, `completeSignIn` | `begin_sign_in`, `complete_sign_in` | `begin_sign_in`, `complete_sign_in` | `BeginSignIn`, `CompleteSignIn` | `beginSignIn`, `completeSignIn` | `BrowserSignIn.BeginSignInAsync` and `CompleteSignInAsync` | `XynologBrowser.beginSignIn` and `completeSignIn` | `Registry.beginSignIn` and `completeSignIn` | `Registry.begin_sign_in` and `Registry.complete_sign_in` |
 | A program that already holds tokens | [The tokens themselves](#tokens-you-already-hold) | `MemorySignIn` and `XynologSession.fromKept`, or `XynologSession.fromHttp` | its README | `MemorySignIn` and `session_from_kept` | its README | its README | `XynologSession.FromKeptAsync` or `XynologClient` | `XynologClient.fromHttp` or `sessionFromKept` | `Session.fromIssuedSession` or `Client.fromHttp` | `Session.start`, then `Client.connect` |
@@ -21,7 +21,7 @@ See the SDK guides for [TypeScript](https://github.com/xynolog/sdk/blob/main/typ
 
 ## What every way has in common
 
-- **An access token is short-lived**: five minutes from the Keycloak a launcher stack runs. A session renews it before it expires and stores what it holds. A bare client with a bare token stops working when the token does.
+- **An access token is short-lived**, and the identity provider says for how long. A session renews it before it expires and stores what it holds. A bare client with a bare token stops working when the token does.
 - **A person's session ends once, and says why**: `expired` when the identity provider will not renew it, `refused` when the gateway will not accept a token the provider has just issued. Neither is a prompt to retry.
 - **A stored sign-in outlives the network**: it is forgotten only when the identity provider refuses to renew it, whenever the session renews it: at its start, on its schedule, or when the gateway refuses its token. When the provider cannot be reached, the sign-in is kept, the session holds no token and says so (`session.auth-failed` at its start, `session.refresh-exhausted` after), and it renews the token on the reconnect backoff, or when a request is refused, once the provider answers again.
 - **What a program writes is attributed to who signed in**: a person's work to the person, an agent's to the agent.
@@ -91,15 +91,15 @@ was built with. The
 
 [Usage](./Usage.md#setup) has the TypeScript options, and [`xynolog-session`](./skills/xynolog-session/SKILL.md) a long-running script built on it.
 
-## The sign-in `xynolog login` keeps
+## The sign-in store
 
-[`xynolog login`](https://github.com/xynolog/cli/blob/main/README.md#login-and-upload) signs a person in to a running stack's knowledge base and keeps the sign-in, one for each stack, in the launcher's state directory. The [sign-in store](https://github.com/xynolog/protocol/blob/main/definitions/schemas/sign_in_store/README.md) is the contract for that file: where it is on each system, what an entry holds, the lock every writer takes, and what a renewal keeps.
+A person's programs can share one sign-in for each knowledge base, kept in one file. Protocol's [sign-in store](https://github.com/xynolog/protocol/blob/main/definitions/schemas/sign_in_store/README.md) is the contract for that file: where it is on each system, the key each sign-in is under, what an entry holds, the lock every writer takes, and what a renewal keeps.
 
-A program on any of the SDKs builds its session over that entry, so a person who has run `xynolog login` approves nothing more, and one sign-in serves the launcher and the program. Each reads the entry, renews it, and writes it back under the lock. A renewal another program made meanwhile stands, and a stack signed out meanwhile stays signed out.
+A program on any of the SDKs builds its session over an entry, so a person whose sign-in is there approves nothing more. Each program reads the entry, renews it, and writes it back under the lock. A renewal another program made meanwhile stands, and an entry signed out meanwhile stays signed out.
 
-The TypeScript SDK reaches no file itself: a TypeScript program gives its `SignInStore` the files it reads, writes and locks (`SignInFiles`), and the store tells them which file and mode to use. The [TypeScript SDK guide](https://github.com/xynolog/sdk/blob/main/typescript/sdk/README.md#the-sign-in-xynolog-login-keeps) says what those files must do to share the store with the launcher.
+The TypeScript SDK reaches no file itself: a TypeScript program gives its `SignInStore` the files it reads, writes and locks (`SignInFiles`), and the store tells them which file and mode to use. The [TypeScript SDK guide](https://github.com/xynolog/sdk/blob/main/typescript/sdk/README.md#the-sign-in-xynolog-login-keeps) says what those files must do to share the store with other programs.
 
-A program in a container sees the launcher's state directory only if it is mounted into the container.
+A program in a container sees the store only if the directory it is in is mounted into the container.
 
 ## A service or a worker
 
@@ -109,7 +109,7 @@ An agent renews its token by a new grant when the token is due, and at once when
 
 ## An application
 
-A web or a desktop application sends the person to the identity provider and finishes the sign-in when the provider sends them back (the authorization code grant, with PKCE). The identity provider sends people back only to an address it has been told of: a loopback address, as a desktop application uses, works in every knowledge base the launcher runs, and a web application's own address is [added there](../operator/administration/AUTHENTICATION.md#at-the-issuer). The registry keeps the knowledge bases a person has registered and which one
+A web or a desktop application sends the person to the identity provider and finishes the sign-in when the provider sends them back (the authorization code grant, with PKCE). The identity provider sends people back only to an address that its registration of [Protocol's `browser` client](https://github.com/xynolog/protocol/blob/main/definitions/tables/session/oauth.ml) lists, so whoever runs the knowledge base adds your application's address there. The registry keeps the knowledge bases a person has registered and which one
 is active. In .NET, `BrowserSignIn` starts and completes the redirect using
 the application's `XynologBrowser`.
 
