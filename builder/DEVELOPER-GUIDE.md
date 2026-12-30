@@ -32,7 +32,7 @@ For anything longer than a one-shot script, use **`XynologSession`**: it refresh
 bearer token in the background, so long-running work doesn't die at the token TTL (a raw
 `XynologClient` does). A script keeps its sign-in in a `SignInKept` — a `MemorySignIn` for
 the life of the process, `keptIn(storage, kb.id)` over a `SessionStorage`, or an entry of the
-`SignInStore` that `xynolog login` keeps; a browser app's is kept in the `XynologBrowser`'s
+[`SignInStore`](./SIGN-IN.md#the-sign-in-store), the file a person's programs share; a browser app's is kept in the `XynologBrowser`'s
 storage. A script's session over its kept sign-in comes with the client it was built with
 (an `OpenedSession`), and `dispose()` on it ends both when done.
 
@@ -260,7 +260,7 @@ their own account. The knowledge base names them as the `generator` of what they
 make, and a worker says which engine it used, as the
 [`instrument`](./Usage.md#instrument) of each act. A person who takes a job uses no engine. It's a
 KB-wide live query like `entityTypes()`: cached for the client's lifetime and refreshed after
-a connection gap (changing the engines means restarting the stack, which always presents as
+a connection gap (a knowledge base restarted with other engines always presents as
 one).
 
 ```typescript

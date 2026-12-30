@@ -4,37 +4,46 @@ The commands below run inside the appropriate tooling container or a provisioned
 they are not instructions to install language SDKs on the host. Each repository's `Makefile`
 runs its suites that way: `make help` lists its targets.
 
-How Xynolog's test suites are organized, configured and run, and what CI gates on.
+How the test suites of the SDKs and the conformance suites are organized, configured and run, and what CI gates on.
 
-## The suites
+## The SDKs' suites
+
+Each is in [sdk](https://github.com/xynolog/sdk), and `make test-<language>` runs one language's, with its type checks, lints and format checks. Each of Protocol's shared case tables is run by a test of every SDK, or its absence there has a stated reason, which `make test-codegen` holds.
 
 | Suite | Where | What it exercises | Needs |
 |---|---|---|---|
-| Workspace suites | every npm workspace of sdk's `typescript/` with a `test` script | Units and in-process integration: components, hooks, SDK namespaces, services composed over test doubles | Nothing running |
-| Rust | the Cargo workspaces of sdk's `rust/` and of images (`cargo test --workspace`) | The Rust SDK (its session, cache, bus and live queries, and the shared case tables), its transport, and the crates of images' Rust services. Among them are how a follower of the record takes each log against its case table; the Weaver's fold against the case table of what each event does to the graph, the Weaver over a transport that can fail and a graph in the process (its order, a store that fails, a start, reconcile, rebuild), and its binary as it starts, refuses to start and stops; the Librarian's answers, over doubles of the graph, the vector index, the record and a model, and its binary as it starts, refuses to start and stops; the Worker's jobs, over the SDK's doubles and a model the test scripts, its PDFs, compiled by the `typst` program, its reader of PDFs with PDFium and its engine with the `tesseract` program, each against the real engine on the PDFs of the case table of what reading a PDF comes to, and its binary as it starts, refuses to start and stops; the Smelter, over doubles of the record, the index and an embedding provider; and the Steward, against the case tables of what its rules ask for | The toolchain [`rust-toolchain.toml`](https://github.com/xynolog/sdk/blob/main/rust/rust-toolchain.toml) names; for the Worker's reader and engine, the PDFium images' `packages/rust/pdfium/pdfium.json` pins and the `tesseract` program with its English data, which images' `make test-rust` runs them with in an Alpine container; for the Worker's PDFs, the `typst` program, which images' `make test-rust` takes from the image the worker's Dockerfile copies it from |
-| Go | cli, and sdk's `go/` | The launcher driving a fake runtime through real start and stop lifecycles; the Go bus client's wire contract | The Go toolchain each `go.mod` names |
-| Kotlin | sdk's `kotlin/sdk` (`./gradlew check`) | The Kotlin SDK: its transport, sign-in and session, its client, cache and live queries, its state units, a worker's claims, the shared case tables, and the programs its README shows, in Kotlin and in Java; the tests under `src/javaTest` call it as a Java program does, and `src/refusals` holds programs that must not compile | Nothing but a container runtime: the JDK image its `.java-version` names |
-| Swift | sdk's `swift/sdk` | SDK and generator tests, shared state cases, and compile-failure checks | The pinned Swift toolchain in a Linux container or on the native macOS runner |
-| Python | sdk's `python/sdk` (`uv run pytest`) | The Python SDK: its transport, sign-in and session, its client, cache and live queries, the shared case tables, and the programs its README shows, under `mypy` and `pyright`, both strict | Python 3.12 or later and `uv` |
-| Rust | images' `packages/rust/graph-drivers` (`make test-neo4j-live` and `make test-janusgraph-live`) | The stores the Weaver writes the graph through, and the readers the Librarian reads it by, each against a real server: a neo4j, over Bolt and over its Query API, and a JanusGraph | A container runtime, in which each starts its servers |
-| Rust | images' `packages/rust/vectors-drivers` (`make test-qdrant-live`) | The vector index's Qdrant store and reader against a real Qdrant, run as the launcher runs one, with an API key and its access control on: the store to the contract every store is, and both to what only a Qdrant shows | A container runtime, in which it starts its Qdrant |
-| Gateway conformance | [`protocol/conformance/ocaml/gateway`](https://github.com/xynolog/protocol/blob/main/conformance/ocaml/gateway/README.md) | A running gateway, black-box, against `protocol/definitions/`: every declared operation, every response and stream message, and hand-written protocol cases, on both signal planes | A manifest naming a gateway; `nats-server` 2.10 or later on `PATH` |
-| Dispatcher conformance | [`protocol/conformance/ocaml/dispatcher`](https://github.com/xynolog/protocol/blob/main/conformance/ocaml/dispatcher/README.md) | A running dispatcher, black-box, behind a real gateway on a real JetStream broker, against [JOBS.md](https://github.com/xynolog/protocol/blob/main/contract/JOBS.md) and every channel's schema | A manifest naming a gateway and a dispatcher; `nats-server` |
-| Steward conformance | [`protocol/conformance/ocaml/steward`](https://github.com/xynolog/protocol/blob/main/conformance/ocaml/steward/README.md) | The program that holds a Steward, which is the dispatcher's, black-box, behind a real gateway on a real JetStream broker, with the suite playing the record, against [STEWARD.md](https://github.com/xynolog/protocol/blob/main/contract/STEWARD.md) | A manifest naming a gateway and a dispatcher; `nats-server` |
-| Archivist conformance | [`protocol/conformance/ocaml/archivist`](https://github.com/xynolog/protocol/blob/main/conformance/ocaml/archivist/README.md) | A running Archivist, black-box, on the bus through a real gateway, at its HTTP surface and in the files it keeps, against [ARCHIVIST.md](https://github.com/xynolog/protocol/blob/main/contract/ARCHIVIST.md) | A manifest naming a gateway and an Archivist; `git`; `nats-server` |
-| SDK conformance | [`protocol/conformance/sdk`](https://github.com/xynolog/protocol/blob/main/conformance/sdk/README.md) | Every SDK, through a driver, as a client of a real gateway: one corpus of cases, on the wire and in live queries | A manifest naming a gateway and each SDK's driver; `nats-server` |
-| Worker conformance | [`protocol/conformance/worker`](https://github.com/xynolog/protocol/blob/main/conformance/worker/README.md) | A worker written on each SDK, through a driver, with the suite playing the dispatcher, against [WORKER-CONTRACT.md](https://github.com/xynolog/protocol/blob/main/contract/WORKER-CONTRACT.md) | A manifest naming a gateway and each SDK's worker driver; `nats-server` |
-| Worker-service conformance | [`protocol/conformance/ocaml/worker_service`](https://github.com/xynolog/protocol/blob/main/conformance/ocaml/worker_service/README.md) | The Worker service as a running process, black-box, behind a real gateway, with the suite playing the dispatcher, the record, the Smelter and the model's provider, against [WORKER-SERVICE.md](https://github.com/xynolog/protocol/blob/main/contract/WORKER-SERVICE.md) | A manifest naming a gateway and a Worker service; what that service runs, `typst`, `tesseract` with its English data and `xynolog-pdfium`, where its image has them; `nats-server` |
-| Weaver conformance | [`protocol/conformance/ocaml/weaver`](https://github.com/xynolog/protocol/blob/main/conformance/ocaml/weaver/README.md) | The Weaver as a running process, black-box, behind a real gateway and a real Archivist, writing a real neo4j that the suite reads back with a reader of its own, and exporting telemetry the suite receives, against [WEAVER.md](https://github.com/xynolog/protocol/blob/main/contract/WEAVER.md) | A manifest naming a gateway, an Archivist and a Weaver; `git`; `nats-server`; a Neo4j of its own, named in `NEO4J_HOST` and `NEO4J_PASSWORD` |
-| Smelter conformance | [`protocol/conformance/ocaml/smelter`](https://github.com/xynolog/protocol/blob/main/conformance/ocaml/smelter/README.md) | The Smelter as a running process, black-box, behind a real gateway and a real Archivist, with an embedding provider the suite plays, writing a real Qdrant that the suite reads back, and exporting telemetry the suite receives, against [SMELTER.md](https://github.com/xynolog/protocol/blob/main/contract/SMELTER.md) | A manifest naming a gateway, an Archivist and a Smelter; `git`; `nats-server`; a Qdrant of its own, named in `QDRANT_HOST` and `QDRANT_API_KEY` |
-| Librarian conformance | [`protocol/conformance/ocaml/librarian`](https://github.com/xynolog/protocol/blob/main/conformance/ocaml/librarian/README.md) | The Librarian as a running process, black-box, behind a real gateway and a real Archivist, reading a neo4j a real Weaver writes and a Qdrant a real Smelter writes, with an embedding provider and two models the suite plays, and exporting telemetry the suite receives, against [LIBRARIAN.md](https://github.com/xynolog/protocol/blob/main/contract/LIBRARIAN.md) | Everything the Weaver's and the Smelter's suites need, since it starts both, and a Librarian in its manifest: a Neo4j and a Qdrant of its own, named in `NEO4J_HOST`, `NEO4J_PASSWORD`, `QDRANT_HOST` and `QDRANT_API_KEY` |
-| End-to-end | [`images/e2e`](https://github.com/xynolog/images/blob/main/e2e/README.md) | A running stack, driven through its gateway with the Python SDK | A running stack and a user at its issuer |
+| TypeScript | every npm workspace of `typescript/` with a `test` script | Units and in-process integration: components, hooks and SDK namespaces, over test doubles | Nothing running |
+| Python | `python/sdk` (`uv run pytest`) | Its transport, sign-in and session, its client, cache and live queries, and the programs its README shows, under `mypy` and `pyright`, both strict | Python 3.12 or later and `uv` |
+| Rust | the Cargo workspace of `rust/` (`cargo test --workspace`) | Its session, cache, bus and live queries, its transport, and its telemetry | The toolchain [`rust-toolchain.toml`](https://github.com/xynolog/sdk/blob/main/rust/rust-toolchain.toml) names |
+| Go | `go/` | Its client, cache and live queries, its transport and sign-in, a worker's claims, and the programs its README shows | The Go toolchain its `go.mod` names |
+| C# | `csharp/sdk` | The xUnit suite, an analyzer that takes part in every build, and the programs under `refusals` that must not compile | The .NET SDK its `global.json` pins |
+| Kotlin | `kotlin/sdk` (`./gradlew check`) | Its transport, sign-in and session, its client, cache and live queries, its state units, a worker's claims, and the programs its README shows, in Kotlin and in Java; the tests under `src/fromJava` call it as a Java program does, and `src/refusals` holds programs that must not compile | The JDK its `.java-version` names |
+| Haskell | `haskell/sdk` | JSON round trips of what the schemas allow, its state units, cache, session and issuer requests, and the programs under `test/refusals` that must not compile | The GHC its `cabal.project` names |
+| OCaml | `ocaml/sdk` | Its client, cache, session and state units | The toolchain that `make test-ocaml` builds in a container |
+| Swift | `swift/sdk` | Its tests, and the programs under `Refusals` that must not compile | The Swift toolchain its `.swift-version` names, in a Linux container or on macOS |
 
-The conformance suites import nothing from what they check. A run names the implementations it tests in a file of its own ([the implementation manifest](https://github.com/xynolog/protocol/blob/main/conformance/README.md#implementation-manifest)), so the same cases judge any implementation of the same spec.
+[sdk's CONTRIBUTING.md](https://github.com/xynolog/sdk/blob/main/CONTRIBUTING.md#the-sdks) says what each language's checks cover.
 
-Every conformance suite runs on one OCaml harness, [`protocol/conformance/ocaml`](https://github.com/xynolog/protocol/blob/main/conformance/ocaml/README.md), built with `dune build --root conformance/ocaml` from protocol's root.
+## The conformance suites
 
-The tools: **Vitest** runs every TypeScript suite; **React Testing Library**, with the `jest-dom` and `jest-axe` matchers, tests components under jsdom; the conformance suites run under **testo**, on their OCaml harness; Go's `testing` package, Cargo's test harness and **pytest** cover the rest.
+Protocol's black-box suites hold an implementation, in any language, to one of its contracts. They import nothing from what they check. A run names the implementations it tests in a file of its own ([the implementation manifest](https://github.com/xynolog/protocol/blob/main/conformance/README.md#implementation-manifest)), so the same cases judge any implementation of the same spec.
+
+| Suite | What it holds | To |
+|---|---|---|
+| [sdk](https://github.com/xynolog/protocol/blob/main/conformance/sdk/README.md) | Every SDK, through a driver, as a client of a real gateway: one corpus of cases, on the wire and in live queries | [TRANSPORT-CONTRACT.md](https://github.com/xynolog/protocol/blob/main/contract/TRANSPORT-CONTRACT.md) and [CACHE-SEMANTICS.md](https://github.com/xynolog/protocol/blob/main/contract/CACHE-SEMANTICS.md) |
+| [worker](https://github.com/xynolog/protocol/blob/main/conformance/worker/README.md) | A worker written on each SDK, through a driver, with the suite playing the dispatcher | [WORKER-CONTRACT.md](https://github.com/xynolog/protocol/blob/main/contract/WORKER-CONTRACT.md) |
+| [gateway](https://github.com/xynolog/protocol/blob/main/conformance/ocaml/gateway/README.md) | A running gateway: every declared operation, every response and stream message, and hand-written protocol cases | [TRANSPORT-HTTP.md](https://github.com/xynolog/protocol/blob/main/contract/TRANSPORT-HTTP.md) and `protocol/definitions/` |
+| [dispatcher](https://github.com/xynolog/protocol/blob/main/conformance/ocaml/dispatcher/README.md) | A running dispatcher, behind a real gateway | [JOBS.md](https://github.com/xynolog/protocol/blob/main/contract/JOBS.md) |
+| [steward](https://github.com/xynolog/protocol/blob/main/conformance/ocaml/steward/README.md) | The program that holds a Steward, behind a real gateway, with the suite playing the record | [STEWARD.md](https://github.com/xynolog/protocol/blob/main/contract/STEWARD.md) |
+| [archivist](https://github.com/xynolog/protocol/blob/main/conformance/ocaml/archivist/README.md) | A running Archivist, on the bus, at its HTTP surface and in the files it keeps | [ARCHIVIST.md](https://github.com/xynolog/protocol/blob/main/contract/ARCHIVIST.md) |
+| [worker-service](https://github.com/xynolog/protocol/blob/main/conformance/ocaml/worker_service/README.md) | A running Worker service, with the suite playing the dispatcher, the record, the Smelter and the model's provider | [WORKER-SERVICE.md](https://github.com/xynolog/protocol/blob/main/contract/WORKER-SERVICE.md) |
+| [weaver](https://github.com/xynolog/protocol/blob/main/conformance/ocaml/weaver/README.md) | A running Weaver, writing a real graph that the suite reads back | [WEAVER.md](https://github.com/xynolog/protocol/blob/main/contract/WEAVER.md) |
+| [smelter](https://github.com/xynolog/protocol/blob/main/conformance/ocaml/smelter/README.md) | A running Smelter, writing a real vector index that the suite reads back | [SMELTER.md](https://github.com/xynolog/protocol/blob/main/contract/SMELTER.md) |
+| [librarian](https://github.com/xynolog/protocol/blob/main/conformance/ocaml/librarian/README.md) | A running Librarian, reading the graph a real Weaver writes and the index a real Smelter writes | [LIBRARIAN.md](https://github.com/xynolog/protocol/blob/main/contract/LIBRARIAN.md) |
+
+Each suite's README says what it checks and what it needs.
+
+The tools: **Vitest** runs every TypeScript suite; **React Testing Library**, with the `jest-dom` and `jest-axe` matchers, tests components under jsdom; every other SDK's suite runs under its own language's test tool; and the conformance suites run under **testo**, on one OCaml harness.
 
 ## How suites are configured
 
@@ -78,30 +87,25 @@ Workspace suites run with nothing listening. CI's package matrix starts no datab
 - **React.** `@xynolog/react-ui/test-utils` assembles those doubles into providers: `renderWithProviders` renders inside a real `XynologBrowser` whose active session runs on them.
 - **Property axioms.** `@xynolog/core/testing/axioms` holds the StateUnit and liveness axiom harnesses. It needs `fast-check` 5.0.1 or later in the importing package's devDependencies.
 - **An identity provider.** `@xynolog/core/testing/issuer` is an in-process OIDC issuer: signing keys, signed tokens, and the discovery and JWKS documents. It serves nothing; the consumer answers the two URLs.
-- **A real broker where a mock would prove nothing.** The conformance harness's NATS plane spawns `nats-server` from `PATH`. A missing binary fails the run; it never skips.
 
 ### How the conformance suites are configured
 
-Every suite is part of the harness's one program, `xynolog-conformance`. It runs from protocol's root, where `contract/` and the harness's fixtures are, and names its suite and the run's manifest: `./conformance/ocaml/_build/default/bin/main.exe <suite> --implementations <manifest>`. testo's own arguments follow the manifest: `-s <text>` selects cases and `-j <n>` sets the workers. The gateway, dispatcher, sdk and worker suites run four workers unless `-j` says otherwise.
+Every suite is part of the harness's one program, `xynolog-conformance`, which is built and run from protocol's root. [The conformance README](https://github.com/xynolog/protocol/blob/main/conformance/README.md) says how, what a manifest holds, and what a run needs, and [the harness's](https://github.com/xynolog/protocol/blob/main/conformance/ocaml/README.md) has the options that select cases and set the workers.
 
 Each service the harness starts gets its configuration document, held to its schema, at the path its `--config` flag names, and an environment of `PATH` and the variables that [`tables/service_environment/variables.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/service_environment/variables.ml) lists for it or its document names. The harness refuses to start a service with any other variable. Nothing else from your shell reaches it.
 
 ## Running tests
 
-Each repository runs its own suites, in containers, from its `Makefile`; `make help` lists them, and its README says what each needs:
+Each repository runs its own suites, in containers, from its `Makefile`; `make help` lists them:
 
 | Repository | Its suites |
 |---|---|
-| [sdk](https://github.com/xynolog/sdk/blob/main/CONTRIBUTING.md#building-and-testing) | Every SDK's, each in its language's container |
-| [images](https://github.com/xynolog/images) | The Rust workspace's and its Python tooling's |
+| [sdk](https://github.com/xynolog/sdk/blob/main/CONTRIBUTING.md#building-and-testing) | Every SDK's, each in its language's container, and with `make conformance` the sdk and worker conformance suites against every SDK's drivers |
 | [protocol](https://github.com/xynolog/protocol/blob/main/conformance/README.md) | The conformance suites, against the implementations a run names |
-| [cli](https://github.com/xynolog/cli/blob/main/README.md#development) | The launcher's, which takes minutes |
 
-react-ui's own guide is [TESTING.md](https://github.com/xynolog/sdk/blob/main/typescript/react-ui/docs/TESTING.md), and the gateway's is [TESTING.md](https://github.com/xynolog/images/blob/main/gateway/docs/TESTING.md).
+react-ui's own guide is [TESTING.md](https://github.com/xynolog/sdk/blob/main/typescript/react-ui/docs/TESTING.md).
 
 **`node_modules` holds native binaries for the platform that installed it** (rolldown, lightningcss). Run tests in the same image family you installed with. An install made under the Alpine image (`node:<version>-alpine`) fails under the glibc one (`node:<version>`) with a `*.linux-<arch>-gnu.node` module-not-found, and the reverse fails the other way.
-
-**The conformance suites need `nats-server`** on `PATH`. A missing binary fails the run; it never skips.
 
 ## Writing tests
 
@@ -166,49 +170,6 @@ This stays invisible until the mock is given a throwing implementation. Then the
 
 `transport.requestLog` lists every request a `FaultyTransport` saw, in order, with the action its schedule applied.
 
-## End-to-end tests
-
-The suite at [`images/e2e/`](https://github.com/xynolog/images/tree/main/e2e) drives a real stack through its gateway with the Python SDK, as an app does; pytest runs it. It exists for what no in-process test can see: timing on the event stream, round-trips through every service, and a job that reports success and stored nothing.
-
-It is deliberately small. A spec earns its place by guarding a path that has broken before and that a unit or integration test cannot catch.
-
-- **Not in CI.** No workflow runs it. Run it against a stack you brought up, usually one built from your tree ([Local Development](LOCAL-DEVELOPMENT.md)).
-- **The SDK the images are built with.** It is built from the SDK commit images pins, and doesn't come from PyPI.
-- **Own documents.** A test uploads its own copy of what it works on, so nothing an earlier run left changes what it finds.
-- **Real sign-in.** Each test signs in at the stack's Keycloak. The suite fills in the login page itself, with no web browser.
-- **One at a time, no retries.** A flake is diagnosed, not retried away.
-- **Slow specs opt in.** A spec marked `slow` runs only when you ask for it, with `-m slow`.
-- **Some specs need a capable model.** They are marked `model`. `make e2e` leaves them out unless you ask for them.
-- **A few specs need two workers.** They are marked `workers`. `make e2e-workers` runs each one after the step it needs, such as killing the second worker.
-- **Asserts on what was stored.** A job can complete and have stored nothing, so a spec reads back what it made, over a second session.
-
-It reads three variables, which have no defaults: `E2E_GATEWAY_URL`, `E2E_EMAIL` and `E2E_PASSWORD`. The specs write to the knowledge base at that address, and what they write stays in it.
-
-In a checkout of images, with one of sdk beside it at the commit images pins:
-
-```bash
-export SDK_REPO=../sdk
-export E2E_GATEWAY_URL=http://localhost:4000 E2E_EMAIL=admin@example.com E2E_PASSWORD=password
-e2e/run.sh                                  # every spec but the slow ones and those for two workers
-e2e/run.sh specs/test_02_open_resource.py   # one spec
-```
-
-`run.sh` runs the specs in a container that has all they need. `make e2e` runs them against a new knowledge base of its own, beside a stack started with `make stack-up`. In CI, `make test-python` checks the suite's types and layout, and runs the tests of what the specs share.
-
-Everything else is in the suite's own docs:
-
-| Doc | What it covers |
-|---|---|
-| [README](https://github.com/xynolog/images/blob/main/e2e/README.md) | Running from a container, reaching the stack from inside one, and the full flow against a freshly built stack |
-| [running.md](https://github.com/xynolog/images/blob/main/e2e/docs/running.md) | Invocation: one spec, `--count`, an environment on the host |
-| [writing.md](https://github.com/xynolog/images/blob/main/e2e/docs/writing.md) | The spec template, the fixtures, and waiting without sleeping |
-| [bus-logging.md](https://github.com/xynolog/images/blob/main/e2e/docs/bus-logging.md) | The bus log: turning it on, and reading it |
-| [debugging.md](https://github.com/xynolog/images/blob/main/e2e/docs/debugging.md) | A failed test's report, diagnostic specs |
-| [containers.md](https://github.com/xynolog/images/blob/main/e2e/docs/containers.md) | Rebuilding the stack after a code change |
-| [jaeger.md](https://github.com/xynolog/images/blob/main/e2e/docs/jaeger.md) | The traces that are kept of a failed test |
-| [live-monitoring.md](https://github.com/xynolog/images/blob/main/e2e/docs/live-monitoring.md) | Hunting a bug on a running stack, with no spec |
-| [gotchas.md](https://github.com/xynolog/images/blob/main/e2e/docs/gotchas.md) | The sharp edges |
-
 ## Coverage
 
 A repository that measures coverage measures its own code's and reports it to Codecov, under the flags its Codecov configuration names. No vitest config sets a threshold, so a coverage run fails exactly when the suite does.
@@ -225,7 +186,6 @@ Locally, run the suite for the code you changed. CI runs the whole matrix.
 
 ## Related
 
-- [Local Development](LOCAL-DEVELOPMENT.md): building a stack from your tree to test against
-- [react-ui testing](https://github.com/xynolog/sdk/blob/main/typescript/react-ui/docs/TESTING.md), [gateway testing](https://github.com/xynolog/images/blob/main/gateway/docs/TESTING.md): each part's own guide
+- [react-ui testing](https://github.com/xynolog/sdk/blob/main/typescript/react-ui/docs/TESTING.md): its own guide
 - [The conformance suites](https://github.com/xynolog/protocol/blob/main/conformance/README.md): what they are and how the harness works
 - [Testing with the SDK's doubles](../builder/react-ui/TESTING.md): for anyone building on the SDK

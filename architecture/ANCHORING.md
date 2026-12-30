@@ -98,7 +98,7 @@ drag      textUnder(map, rect) → [FragmentSelector, TextQuoteSelector]
 representation of it, whose `rel` is `anchored-text` and whose
 `contentChecksum` says which bytes it was read from. It belongs to the record:
 the Archivist files it in the working tree, [beside the resource's events and
-named by that checksum](../operator/PROJECT-LAYOUT.md#directory-structure), and
+named by that checksum](https://github.com/xynolog/protocol/blob/main/contract/ARCHIVIST.md#the-working-tree), and
 the log says who added it, when, and with which programs it was read. A
 resource shows the text of the bytes it has now, and no other. New bytes take
 the old text out of its description, and bytes that come back bring theirs with
@@ -119,11 +119,11 @@ now. Where there is none, the answer is a `406` whose `code` says why. With
 resource is of this type. `Accept: application/ld+json` at the same address
 gives the resource's description.
 
-**A rule asks for it, and a worker reads it.** The Steward, which runs in the
-dispatcher's container, follows the record. Where a resource's text has to be
+**A rule asks for it, and a worker reads it.** The Steward
+follows the record. Where a resource's text has to be
 read out of its bytes and nobody has done it, the Steward asks the queue for a
 job, for whoever made the resource. The worker asks no model for it. It opens
-the PDF with PDFium and reads a scanned page with `tesseract`, each in a
+the PDF, and reads a scanned page with `tesseract`, each in a
 process of its own, since the PDF is somebody else's file. A scanned page is
 read in the language the resource states, and in English where it states none.
 It adds what it read, or a decline that says why there is no text. One is
@@ -223,25 +223,29 @@ until somebody has read it.
 |---|---|
 | `AnchoredText`, `locate`, `textUnder`, the threshold | `@xynolog/core` — `pdf-anchoring.ts` |
 | Which file is a resource's text, and reading its bytes | `@xynolog/core` — `anchored-text.ts` |
-| Asking for a text that is not there | images' `packages/rust/steward`, by the rules in protocol's [`rules.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/steward/rules.ml) |
-| Reading a PDF (text layer, OCR, tables, forms) | images' `packages/rust/pdf-text` — `extraction.rs`, over `packages/rust/pdfium-reader` and `packages/rust/tesseract` |
-| The job that reads one and adds its text | images' `packages/rust/worker-jobs` — `text.rs` |
-| Taking a text in, and filing it | `images/archivist` — `src/anchored.rs` |
-| Indexing one | images' `packages/rust/smelter-follow` — `smelter/indexing.rs` |
 | Detection's geometry tail | `@xynolog/core` — `annotationOfSpan`, in `annotation-builders.ts` |
 | Holding the text for a viewer, and following it | `@xynolog/react-ui` — `hooks/useAnchoredText.ts` |
 | The PDF canvas | `@xynolog/react-ui` — `PdfAnnotationCanvas.tsx` |
 | The image canvas | `@xynolog/react-ui` — `SvgDrawingCanvas.tsx` |
 
-`@xynolog/core` holds what *reasons over* a map; the Worker, a Rust service
-([images/worker](https://github.com/xynolog/images/tree/main/worker)), holds what *produces* one. The split is
-not cosmetic: the browser needs `textUnder` at drag time, and producing a map
-takes PDFium, the `tesseract` program and a disk to hold the PDF.
+Those are the client's side. Protocol states what each service does with a text:
+
+| Concern | Service | Stated in |
+|---|---|---|
+| Asking for a text that is not there | the Steward | [`rules.ml`](https://github.com/xynolog/protocol/blob/main/definitions/tables/steward/rules.ml), and [STEWARD.md](https://github.com/xynolog/protocol/blob/main/contract/STEWARD.md) |
+| Reading a PDF, and adding its text | a Worker service | [WORKER-SERVICE.md](https://github.com/xynolog/protocol/blob/main/contract/WORKER-SERVICE.md#giving-a-resource-its-text) |
+| Taking a text in, and filing it | the Archivist | [ARCHIVIST.md](https://github.com/xynolog/protocol/blob/main/contract/ARCHIVIST.md#the-working-tree) |
+| Indexing one | the Smelter | [SMELTER.md](https://github.com/xynolog/protocol/blob/main/contract/SMELTER.md) |
+
+`@xynolog/core` holds what *reasons over* a map, and a Worker service what
+*produces* one. The split is not cosmetic: the browser needs `textUnder` at
+drag time, and producing a map takes a program that opens PDFs, the
+`tesseract` program and a disk to hold the PDF.
 
 ## Related
 
 - **[../../protocol/contract/W3C-SELECTORS.md](https://github.com/xynolog/protocol/blob/main/contract/W3C-SELECTORS.md)** — the selector types an annotation may carry, which apply to which media, and how a reader takes a resource's anchored text.
-- **[KNOWLEDGE-SYSTEM.md](KNOWLEDGE-SYSTEM.md)** — the actors, and the stores.
+- **[ACTOR-MODEL.md](ACTOR-MODEL.md)** — the actors.
 - **[../../protocol/contract/ARCHIVIST.md](https://github.com/xynolog/protocol/blob/main/contract/ARCHIVIST.md)** — how a text is added to a resource, and which one the resource shows.
 - **[../../protocol/contract/STEWARD.md](https://github.com/xynolog/protocol/blob/main/contract/STEWARD.md)** — how it is seen that a resource lacks its text, and what is asked for.
 - **[../../protocol/contract/WORKER-SERVICE.md](https://github.com/xynolog/protocol/blob/main/contract/WORKER-SERVICE.md#giving-a-resource-its-text)** — how a worker gives a resource its text.

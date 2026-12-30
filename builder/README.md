@@ -6,7 +6,7 @@ For people, and AI agents, writing software that works with a Xynolog knowledge 
 
 ## Choose your language
 
-There is one Xynolog SDK, in nine languages: TypeScript, Python, Rust, Go, Kotlin, C#, Swift, Haskell and OCaml. An application built on any of them plugs into the same portable knowledge layer: any knowledge base, on a laptop, a hosted machine or your own platform. Each generates its wire types from [Protocol](https://github.com/xynolog/protocol/blob/main/README.md)'s definitions, runs the same language-neutral case tables and conformance suites, and carries the same version as the other eight. The eight verbs are the same eight namespaces of a client in each, so code reads alike in every language, and a program in one works beside a worker or an agent written in another. [CONTRACTS.md](https://github.com/xynolog/sdk/blob/main/CONTRACTS.md) counts every contract Protocol states and how many of its items each SDK declares.
+There is one Xynolog SDK, in nine languages: TypeScript, Python, Rust, Go, Kotlin, C#, Swift, Haskell and OCaml. An application built on any of them works with any knowledge base. Each generates its wire types from [Protocol](https://github.com/xynolog/protocol/blob/main/README.md)'s definitions, runs the same language-neutral case tables and conformance suites, and carries the same version as the other eight. The eight verbs are the same eight namespaces of a client in each, so code reads alike in every language, and a program in one works beside a worker or an agent written in another. [CONTRACTS.md](https://github.com/xynolog/sdk/blob/main/CONTRACTS.md) counts every contract Protocol states and how many of its items each SDK declares.
 
 Java programs use the Kotlin SDK. The guides' examples are in TypeScript, and each SDK's README shows the same calls in its own language.
 
@@ -37,7 +37,7 @@ pip install xynolog
 
 ### Go
 
-The [Go SDK](https://github.com/xynolog/sdk/blob/main/go/README.md) reads over time with iterators and is stopped by a context. It has the client, live queries, sessions, the state units, a worker's claims, the annotation readers and builders, and a registry of several knowledge bases with a person's sign-in by a page redirect, and the launcher is built on it.
+The [Go SDK](https://github.com/xynolog/sdk/blob/main/go/README.md) reads over time with iterators and is stopped by a context. It has the client, live queries, sessions, the state units, a worker's claims, the annotation readers and builders, and a registry of several knowledge bases with a person's sign-in by a page redirect.
 
 ```bash
 go get github.com/xynolog/sdk/go
@@ -75,7 +75,7 @@ Build from source with Dune. See the [OCaml builder guide](./OCAML.md).
 
 **Go to the [Developer Guide](./DEVELOPER-GUIDE.md) next.** It is the way in: short recipes in the order you will need them. You connect, read, ingest a document, enrich it, gather context around it, generate from it, react to what other participants do, and test what you built.
 
-The client needs a knowledge base to talk to. The [Quick Start](./QUICK-START.md) gets one running on your machine.
+The client needs a knowledge base to talk to: the address of its gateway, and a way to sign in to it. [Signing in](./SIGN-IN.md) has each way.
 
 **What every SDK speaks is [the protocol](https://github.com/xynolog/protocol/blob/main/contract/README.md):** the eight verbs, the event bus they travel over, and the contract each SDK is held to, stated independently of any language.
 
@@ -87,7 +87,7 @@ The client needs a knowledge base to talk to. The [Quick Start](./QUICK-START.md
 - **People and AI agents are the same kind of participant.** They use the same client and the same verbs, and every annotation records who made it.
 - **Data is live.** A read is a query that stays current as others write. Work a model does is a job you start and watch.
 
-The [Introduction](./INTRODUCTION.md) explains these ideas. [Architecture](../architecture/README.md) is how Xynolog works behind the gateway.
+The [Introduction](./INTRODUCTION.md) explains these ideas. [Architecture](../architecture/README.md) is how the pieces fit together.
 
 ## Where the SDK goes
 
@@ -98,13 +98,10 @@ The SDK is a library, not a service. It runs no process of its own: you give a c
 - **A mobile app.** The same shape as a desktop app. Nothing in the SDK assumes a browser or a server around it, and where a session is kept is an interface, so the app keeps it in the platform's own secure store.
 - **An ingestion or enrichment pipeline.** A script or a scheduled job, in any of the SDKs' languages. It signs in once, yields documents, and annotates them itself or has a model do it with `mark.delegate` and follows the job.
 - **A service.** A long-running process that hears what happens in the knowledge base as it happens, and acts on it. It signs in with an account of its own. The [worker conformance suite](https://github.com/xynolog/protocol/blob/main/conformance/worker/README.md) drives a Java worker built with the Kotlin SDK. For .NET, see [Running a worker](https://github.com/xynolog/sdk/blob/main/csharp/sdk/README.md#running-a-worker).
-- **A command-line program.** The Go SDK in a single binary, as the [`xynolog` launcher](https://github.com/xynolog/cli/blob/main/README.md) has it. It builds its session over the sign-in `xynolog login` keeps, so a person who has signed in approves nothing more.
+- **A command-line program.** The Go SDK in a single binary. It can build its session over the [sign-in store](./SIGN-IN.md#the-sign-in-store), so a person whose sign-in is kept there approves nothing more.
 - **An agent.** The same client a person's application uses. The [agent skills](./skills/README.md) are ready-made definitions for AI coding assistants, one per task.
-- **An AI application, with no code at all.** `xynolog mcp`, the launcher's MCP server, gives Claude and any other MCP client the knowledge bases you have signed in to, as you: `claude mcp add xynolog -- xynolog mcp`. [Connecting an AI application](./AI-APPLICATIONS.md) has the rest.
 
 How a program signs in follows from which of these it is, and no password passes through your code in any of them. [Signing in](./SIGN-IN.md) has each way side by side, and each SDK's README shows the forms it has.
-
-From a shell, the [`xynolog` launcher](https://github.com/xynolog/cli/blob/main/README.md#login-and-upload) speaks the same eight verbs: `xynolog yield`, `xynolog browse` and the rest, each with `--help`.
 
 ## The docs
 
@@ -112,11 +109,9 @@ Read in this order. Most people need only the first three.
 
 | Doc | What it is for |
 |---|---|
-| [Quick Start](./QUICK-START.md) | A knowledge base running on your machine, to build against |
 | [Introduction](./INTRODUCTION.md) | The ideas, once: one wire, annotations as data, AI work as jobs, live data, and where your code sits |
 | **[Developer Guide](./DEVELOPER-GUIDE.md)** | **How to build: the recipes, with the exact lines** |
 | [Signing in](./SIGN-IN.md) | Each way a program signs in, by who is signing in, in TypeScript, Python, Rust, Go, Kotlin, C#, Swift, Haskell, and OCaml |
-| [Connecting an AI application](./AI-APPLICATIONS.md) | `xynolog mcp`: the knowledge bases you have signed in to, as tools in Claude and any other MCP client |
 | [Usage](./Usage.md) | The reference: every method of every namespace, its options, what it returns, and the errors |
 | [Reactive model](./REACTIVE-MODEL.md) | The return shapes the SDKs share and why each method uses its shape |
 | [State units](./STATE-UNITS.md) | The pattern for coordinated page and flow state in an application |
@@ -128,4 +123,4 @@ Read in this order. Most people need only the first three.
 
 ## Other readers
 
-Running a knowledge base is in the [operator docs](../operator/README.md). Changing Xynolog itself, these docs and the SDK included, is in the [contributor docs](../contributor/README.md).
+Writing an SDK or a service of your own, and holding it to Protocol, is in [Implementer](../README.md#implementer). Changing Protocol, the SDK or these docs is in the [contributor docs](../contributor/README.md).

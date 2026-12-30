@@ -18,10 +18,9 @@ A knowledge base is built up in layers, each one made from the layers under it. 
 
 In verbs: [yield](https://github.com/xynolog/protocol/blob/main/contract/flows/YIELD.md) the documents, [mark](https://github.com/xynolog/protocol/blob/main/contract/flows/MARK.md) them, [gather](https://github.com/xynolog/protocol/blob/main/contract/flows/GATHER.md), [match](https://github.com/xynolog/protocol/blob/main/contract/flows/MATCH.md) and [bind](https://github.com/xynolog/protocol/blob/main/contract/flows/BIND.md) each mention to its node, and yield again what the knowledge base can now say. [Frame](https://github.com/xynolog/protocol/blob/main/contract/flows/FRAME.md) declares the vocabulary every layer uses.
 
-## Running Xynolog, and scripts that stay up
+## Scripts that stay up
 
 | Skill | For |
 |---|---|
-| [`xynolog-local`](xynolog-local/SKILL.md) | Installing the launcher and running a knowledge base on your own machine |
 | [`xynolog-session`](xynolog-session/SKILL.md) | A script that keeps running: token renewal, bus subscriptions, shutdown |
 | [`xynolog-worker`](https://github.com/xynolog/sdk/blob/main/skills/xynolog-worker/SKILL.md) | A daemon that claims jobs from the queue, does each one, and says how it went |

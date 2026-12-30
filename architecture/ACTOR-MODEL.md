@@ -2,7 +2,7 @@
 
 Xynolog's architecture is organized around **actors** communicating through a central **event bus**. This page explains who the actors are, how they relate, and why this shape was chosen.
 
-For how a person's application connects, see [HUMAN-UI.md](HUMAN-UI.md). For the read/write actors that mediate the knowledge base, see [KNOWLEDGE-SYSTEM.md](KNOWLEDGE-SYSTEM.md). For the deployment layout that hosts these actors, see [CONTAINER-TOPOLOGY.md](../operator/CONTAINER-TOPOLOGY.md).
+For how a person's application connects, see [HUMAN-UI.md](HUMAN-UI.md). What the services behind the bus must do is in [Protocol's contracts](https://github.com/xynolog/protocol/blob/main/contract/README.md).
 
 ## Topology
 
@@ -60,7 +60,7 @@ graph TD
 Two kinds of actor:
 
 1. **Intelligent actors** — humans or AI agents that read, interpret, and annotate content. They produce events that carry semantic intent: writing (yield, mark, bind, frame), reading (browse, match, gather) and directing attention (beckon).
-2. **The knowledge base** — a passive actor that listens to events and materializes durable state. It has no intelligence; it simply records what the intelligent actors decide. Seven reactive sub-actors serve it: five access actors that mediate every read and write (Stower, Browser, Gatherer, Matcher, CloneTokenManager) and two projection pipelines that follow the event log (Weaver → graph, Smelter → vectors). See [KNOWLEDGE-SYSTEM.md](KNOWLEDGE-SYSTEM.md).
+2. **The knowledge base** — a passive actor that listens to events and materializes durable state. It has no intelligence; it simply records what the intelligent actors decide. Seven reactive sub-actors serve it: five access actors that mediate every read and write (Stower, Browser, Gatherer, Matcher, CloneTokenManager) and two projection pipelines that follow the event log (Weaver → graph, Smelter → vectors). Each has its contract: the Stower, the Browser and the CloneTokenManager are the [Archivist's](https://github.com/xynolog/protocol/blob/main/contract/ARCHIVIST.md), the Gatherer and the Matcher the [Librarian's](https://github.com/xynolog/protocol/blob/main/contract/LIBRARIAN.md), and the pipelines are the [Weaver](https://github.com/xynolog/protocol/blob/main/contract/WEAVER.md) and the [Smelter](https://github.com/xynolog/protocol/blob/main/contract/SMELTER.md).
 
 The event bus is the only coupling between actors. An actor does not know who else is listening.
 
@@ -78,13 +78,13 @@ The event bus is the only coupling between actors. An actor does not know who el
 
 AI actors connect to the event bus over the same `/bus/emit` + `/bus/subscribe` endpoints human actors use. Each signs in at the knowledge base's identity provider: a person through a browser, a script by the device grant, a service with its own account. The knowledge base describes a human's act and an AI's act the same way: every event carries the verified DID of its emitter, and an annotation's `creator`, `generator` and `wasAttributedTo` are derived from that by the knowledge base — never asserted by whoever wrote it.
 
-In a running stack the AI actors are jobs: the dispatcher queues them and the worker runs them. An agent built on the SDK is one in the same sense, from outside the stack.
+Work that is asked of an AI actor is a [job](https://github.com/xynolog/protocol/blob/main/contract/JOBS.md): the dispatcher queues it, and a worker takes it and does it. An agent built on the SDK is an AI actor in the same sense, whether or not it takes jobs.
 
 ## How content enters
 
 A new resource enters as a **yield**, emitted by an actor like any other event, and the Stower records it. There is no separate intake path:
 
-- **A person** uploads a file, with `xynolog yield --upload` or in an application.
+- **A person** uploads a file in an application.
 - **A Feeder** finds content elsewhere and uploads it through the SDK. It is a client like any other, with no path of its own. The [ingest skill](../builder/skills/xynolog-ingest/SKILL.md) and the Developer Guide's [ingest recipe](../builder/DEVELOPER-GUIDE.md#5-ingest-a-document) show how to write one.
 - **A Generator Agent** writes one from gathered context.
 

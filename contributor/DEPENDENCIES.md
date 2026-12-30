@@ -1,14 +1,14 @@
 # Dependencies
 
-How Xynolog's dependencies are kept current, how a vulnerable one is fixed, and how the SDK's packages depend on each other.
+How the SDK's dependencies are kept current, how a vulnerable one is fixed, and how the SDK's packages depend on each other.
 
 ## Dependabot
 
-Each repository's `.github/dependabot.yml` names the ecosystems Dependabot updates there, and every Dependabot pull request is labelled `dependencies`. [sdk's CONTRIBUTING.md](https://github.com/xynolog/sdk/blob/main/CONTRIBUTING.md#building-and-testing) lists the manifests it covers, and which it cannot.
+sdk's [`.github/dependabot.yml`](https://github.com/xynolog/sdk/blob/main/.github/dependabot.yml) names the ecosystems Dependabot updates there, and every Dependabot pull request is labelled `dependencies`. [sdk's CONTRIBUTING.md](https://github.com/xynolog/sdk/blob/main/CONTRIBUTING.md#building-and-testing) lists the manifests it covers, and which it cannot.
 
 ## Advisories
 
-sdk, images and cli check every lockfile they track, and each one CI resolves where they commit none, against the OSV database with [`advisories.py`](https://github.com/xynolog/build-tools/blob/main/advisories.py) from build-tools. A finding fails the run unless the repository's `advisories.toml` ignores it with the reason it cannot reach what the repository ships, and an ignore that matches no finding fails it too, so none outlives what it was about.
+sdk checks every lockfile it tracks, and each one CI resolves where it commits none, against the OSV database with [`advisories.py`](https://github.com/xynolog/build-tools/blob/main/advisories.py) from build-tools. A finding fails the run unless [`advisories.toml`](https://github.com/xynolog/sdk/blob/main/advisories.toml) ignores it with the reason it cannot reach what sdk ships, and an ignore that matches no finding fails it too, so none outlives what it was about.
 
 ## Reviewing a dependency pull request
 
@@ -40,12 +40,7 @@ If any nested copy is below the advisory's patched version, the override is stil
 
 **Every import must be declared.** The workspace hoists, so a package can import something it never declared and work there, then fail for anyone who installs it from npm.
 
-## Licences
-
-The service images pass a licence policy before they are published. [`scripts/check-image-crates.mjs`](https://github.com/xynolog/images/blob/main/scripts/check-image-crates.mjs) reads the crates each binary links, and the publish workflow reads each image's bill of materials for packages installed from npm or PyPI, of which they have none. [`.github/licenses/exceptions.txt`](https://github.com/xynolog/images/blob/main/.github/licenses/exceptions.txt) records what a person read where the scanner could not say: the licence of a package that states none, and a licence a package states under a name SPDX does not have. It answers for nothing the scanner did name, and what it supplies is held to the same allowlist.
-
 ## Related
 
-- [Release](RELEASE.md): what is published, and the gates an image passes first
+- [Releasing](https://github.com/xynolog/sdk/blob/main/CONTRIBUTING.md#releasing): how the SDK is released
 - [Testing](TESTING.md#continuous-integration): what CI checks
-- [Container Images](../operator/administration/IMAGES.md): verifying a published image

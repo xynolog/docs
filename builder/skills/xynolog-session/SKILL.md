@@ -12,8 +12,8 @@ A watcher listens to the bus and reacts. A daemon that claims queued jobs and do
 
 ## What a session does
 
-- **Keeps the token fresh.** An access token is short-lived (five minutes from the Keycloak a launcher stack runs). The session renews it before it expires, half its lifetime ahead and never more than five minutes, and writes the new token where the transport reads it. A request the gateway refuses is answered with one renewal as well. Your calls never see the change.
-- **Keeps the sign-in where you say.** The access and refresh tokens are read, renewed into and forgotten through the `SignInKept` you build it over: a `MemorySignIn` for the life of the process, `keptIn(storage, kb.id)` for a `SessionStorage` you supply, or an entry of the `SignInStore` that `xynolog login` keeps.
+- **Keeps the token fresh.** An access token is short-lived. The session renews it before it expires, half its lifetime ahead and never more than five minutes, and writes the new token where the transport reads it. A request the gateway refuses is answered with one renewal as well. Your calls never see the change.
+- **Keeps the sign-in where you say.** The access and refresh tokens are read, renewed into and forgotten through the `SignInKept` you build it over: a `MemorySignIn` for the life of the process, `keptIn(storage, kb.id)` for a `SessionStorage` you supply, or an entry of the `SignInStore`, the [file of sign-ins](../../SIGN-IN.md#the-sign-in-store) that a person's programs share.
 - **Reads the bus through its client.** `session.client.bus.on(channel)` is an `Observable` of one channel's payloads: subscribe to listen, unsubscribe to stop. Channels are typed: each value is that channel's payload, or, in place of one that is not, a `FrameRefusal` naming the channel, the frame's first fault (`member`, the way to it from the frame, as `payload.resourceId`, and `reason`, `'lacks'` or `'malformed'`) and the payload as it came. A channel of one resource's events reaches the script only while it holds that resource's scope (below).
 - **Reports its own state.** `session.token$`, `session.user$`, `session.streamState$` (the event stream's connection: `connecting`, `open`, `reconnecting`, `degraded`, `unauthenticated`, `closed`) and `session.errors$` (each transport error, just before it is thrown to its caller).
 
@@ -132,7 +132,7 @@ const opened = await XynologSession.fromKept({
 
 The file holds a refresh token, so keep it readable by its owner only. `update` changes a value as one step: `change` is given what is stored and says what is stored next, so no other writer's change falls between the read and the write. `subscribe` tells a registry that another process changed the file, and answers null where nothing else writes it, as here. Several processes sharing one file would read it afresh in `update`, under a lock.
 
-A person who has run `xynolog login` has a sign-in kept already: `new SignInStore(signInFiles).entry(stackKey)` is where, and `fromKept` opens a session over it with nothing to approve.
+A person may have a sign-in in the [sign-in store](../../SIGN-IN.md#the-sign-in-store) already: `new SignInStore(signInFiles).entry(stackKey)` is where, and `fromKept` opens a session over it with nothing to approve.
 
 To sign out, `signOut(kept)` revokes the refresh token at the issuer, when the issuer says where, and forgets the sign-in whatever the issuer answers.
 
@@ -274,7 +274,6 @@ main().catch((e) => {
 - **A watcher hears its own writes.** A daemon that creates resources in response to `yield:created` hears those too. Decide what stops the loop: an entity type it skips, or a check on who created the resource.
 - **Nothing awaits a handler.** Start the work, attach a `.catch`, and return. A rejection from an `async` handler goes unhandled.
 - **`fromKept` handles renewal.** Write a `refresh` callback only when the token comes from somewhere other than a kept sign-in, and then open the session with `fromHttp`.
-- **Choose where the sign-in is kept by what a restart should do.** In a `MemorySignIn`, the script signs in again at every start. In a storage on disk (`keptIn`), or the sign-in store `xynolog login` keeps, it resumes.
+- **Choose where the sign-in is kept by what a restart should do.** In a `MemorySignIn`, the script signs in again at every start. In a storage on disk (`keptIn`), or in the sign-in store, it resumes.
 - **Prefer a namespace method to a channel.** `mark.delegate` and `yield.delegate` follow their own jobs, and the others their own replies. Subscribe to a channel only for what no method covers.
 - **Two kinds of error.** A call rejects with a `XynologError`: catch it and route on its `code`, narrowing to `BusRequestError` or `JobFailedError` where that helps. A failure of the session itself (`session.refresh-exhausted`, `session.credential-refused`, `session.keep-failed`, `session.save-refused`) is a `XynologSessionError` the session says on its `errors$`, beside its transport's failures, and the session's end reaches `onAuthFailed`. See [Error Handling](../../Usage.md#error-handling).
-- **From the command line.** `xynolog listen --channel <name>` prints a channel's events, and `--scope <resourceId>` joins a resource's scope. Use it to see what a channel carries before writing the handler.
