@@ -75,9 +75,7 @@ xynolog login          # approve in a browser; only tokens come back
 
 The command prints an address and a code. Open the address in a web browser, approve the code, and sign in with the email and password you just created. Sign-in happens at the identity provider, not at Xynolog, so no password reaches the launcher. The first time, it asks for your name.
 
-The session renews itself, and `xynolog logout` ends it. It is the launcher's own session: an application built on the SDK signs in separately.
-
-For the other ways to work in a knowledge base, see the **[analyst docs](../analyst/README.md)**.
+The session renews itself, and `xynolog logout` ends it. See the **[analyst docs](../analyst/README.md)** for how an AI application uses the launcher's sign-in.
 
 ## 7. Ingest content
 

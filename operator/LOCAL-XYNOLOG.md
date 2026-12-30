@@ -77,7 +77,7 @@ xynolog start --dry-run             # print what a start would run, and run noth
 
 ## Work in it
 
-`xynolog login` signs you in, and the launcher's commands then find, read, annotate and link what the knowledge base holds. [Working in a knowledge base](../analyst/README.md) has the other ways to work in one: the desktop app, and an AI application.
+`xynolog login` signs you in, and the launcher's commands then find, read, annotate and link what the knowledge base holds. An AI application can use the same sign-in through `xynolog mcp`. See [Working in a knowledge base](../analyst/README.md).
 
 ## Ports
 

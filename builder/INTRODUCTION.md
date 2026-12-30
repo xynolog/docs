@@ -260,10 +260,9 @@ can produce quickly is a demo that *gestures* at the shape — a documents
 table, a comments field, a websocket. Xynolog's actual shape is another
 matter. The protocol registry alone defines some two hundred bus channels and
 more than forty correlated request/reply operations; the wire carries more than
-two hundred and fifty schemas; around them sit a launcher that runs the fleet in containers
-and codespaces, desktop apps full of painstaking interface decisions, and a
-deliberate split between the framework-free SDK and the react-ui binding
-above it. Any one app exercises a fraction of that surface — but *which*
+two hundred and fifty schemas. The launcher runs the fleet in containers and
+codespaces. The SDK works independently of the react-ui binding above it.
+Any one app exercises a fraction of that surface — but *which*
 fraction is something you learn by building, and the expensive parts run
 through every fraction. An agent can generate any one of those decisions
 cheaply; it cannot make them *cohere* — and incoherent decisions are exactly

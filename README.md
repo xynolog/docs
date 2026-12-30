@@ -40,9 +40,9 @@ Three things are for every reader:
 
 ## Analyst
 
-You work in a knowledge base: in Xynolog Desktop, in the terminal, or through an AI application.
+Use the launcher in a terminal or connect an AI application to your knowledge base.
 
-- [Working in a knowledge base](analyst/README.md): the three ways to work, and signing in
+- [Working in a knowledge base](analyst/README.md): how the terminal and AI applications share a sign-in
 - [What an analyst does](analyst/FEATURES.md): finding and adding resources, annotating, references, generation
 - [A knowledge base to try](KNOWLEDGE-BASES.md)
 

@@ -127,9 +127,9 @@ JSON view per resource in its state directory.
 
 ## Writing to it
 
-Writes go through the SDK, and through everything built on it: the desktop app, the launcher's
-verbs and the tools it serves to AI applications. Each reaches the knowledge base's Archivist. The Archivist checks each one against the record before appending it, and every derived
-store follows what it appends.
+The launcher's commands and the tools it serves to AI applications write through the SDK.
+The knowledge base's Archivist checks each write against the record before appending it.
+Every derived store follows what the Archivist appends.
 
 ## The same files, from one laptop to an organization
 
