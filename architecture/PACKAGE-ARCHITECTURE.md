@@ -1,6 +1,6 @@
 # Package Architecture
 
-The SDK's packages, in each of its nine languages, and what each depends on. All are in [sdk](https://github.com/xynolog/sdk), and all are published at the same version.
+The SDK's packages, in each of its nine languages, and what each depends on. All are in [sdk](https://github.com/xynolog/sdk), and a release has all of them at the same version.
 
 No language's packages depend on another's. What they share is [`protocol/definitions/`](https://github.com/xynolog/protocol/tree/main/definitions). [One generator](https://github.com/xynolog/sdk/blob/main/CODEGEN.md) writes each language's types and tables from it. What it writes is committed, `make check-generated` holds it to the generator, and no package's build runs a generator.
 

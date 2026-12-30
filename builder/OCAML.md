@@ -1,6 +1,16 @@
 # Build with the OCaml SDK
 
-Start with the [OCaml SDK README](https://github.com/xynolog/sdk/blob/main/ocaml/sdk/README.md) to build and install the library. The examples use `Xynolog.Client` from an Eio application.
+The [OCaml SDK README](https://github.com/xynolog/sdk/blob/main/ocaml/sdk/README.md) is the reference. The examples here use `Xynolog.Client` from an Eio application.
+
+## Install
+
+`xynolog` is not in opam's repository yet. Each [release of the SDK](https://github.com/xynolog/sdk/releases/latest) has its source as a file of its own, which opam installs by its address, where `<version>` is the release's:
+
+```sh
+opam pin add xynolog https://github.com/xynolog/sdk/releases/download/v<version>/xynolog.<version>.tar.gz
+```
+
+Then add `xynolog` to your application's Dune `libraries` stanza. It needs OCaml 5.5 or later.
 
 ## Connect and manage lifetimes
 

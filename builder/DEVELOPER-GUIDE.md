@@ -10,7 +10,7 @@ The same namespaces and methods are available in [Rust](https://github.com/xynol
 and [Swift](https://github.com/xynolog/sdk/blob/main/swift/sdk/README.md). Each SDK's README has examples in its own language.
 
 The [Haskell SDK](https://github.com/xynolog/sdk/blob/main/haskell/sdk/README.md) follows the same contract
-with `IO`, STM and scoped streams. Its README covers local Cabal setup, sign-in,
+with `IO`, STM and scoped streams. Its README covers sign-in,
 delegation, live queries, state units, workers and a registry.
 
 This is the **how-to** doc. For the exhaustive per-namespace surface see

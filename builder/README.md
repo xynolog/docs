@@ -53,7 +53,12 @@ The [Kotlin SDK](https://github.com/xynolog/sdk/blob/main/kotlin/sdk/README.md) 
 
 The [C# SDK](https://github.com/xynolog/sdk/blob/main/csharp/sdk/README.md) uses tasks and async enumerables. Its README has runnable examples for delegation, workers, and live queries.
 
-Use a [project reference](https://github.com/xynolog/sdk/blob/main/csharp/sdk/README.md#install) until the NuGet package is published.
+It is not on NuGet yet. Take the package from a [release of the SDK](https://github.com/xynolog/sdk/releases/latest): the archive `xynolog-sdk-artifacts-v<version>.tar.gz` has it at `csharp/Xynolog.<version>.nupkg`. Name the folder you put it in as a package source, then add the package to your project:
+
+```sh
+dotnet nuget add source /path/to/that/folder --name xynolog
+dotnet add package Xynolog --version <version>
+```
 
 ### Swift
 
@@ -65,11 +70,16 @@ Use the [local Swift package in a Xynolog checkout](https://github.com/xynolog/s
 
 The [Haskell SDK](https://github.com/xynolog/sdk/blob/main/haskell/sdk/README.md) uses `IO`, STM observations and scoped `streaming` readers. Its README covers sign-in, kept sessions, live queries and persistence, typed delegation, [claims and held jobs](https://github.com/xynolog/sdk/blob/main/haskell/sdk/README.md#running-a-worker), the state units, and a registry of knowledge bases.
 
-Use the [local Cabal package in a Xynolog checkout](https://github.com/xynolog/sdk/blob/main/haskell/sdk/README.md#install) until it is published.
+It is not on Hackage yet. Take the package from a [release of the SDK](https://github.com/xynolog/sdk/releases/latest): the archive `xynolog-sdk-artifacts-v<version>.tar.gz` has it at `haskell/xynolog-<version>.tar.gz`. Name that file beside your own package in `cabal.project`, and add `xynolog` to your package's `build-depends`:
+
+```cabal
+packages: .
+          /path/to/xynolog-<version>.tar.gz
+```
 
 ### OCaml
 
-Build from source with Dune. See the [OCaml builder guide](./OCAML.md).
+The [OCaml SDK](https://github.com/xynolog/sdk/blob/main/ocaml/sdk/README.md) is for Eio programs. It is not in opam's repository yet, and opam installs it from a release of the SDK. The [OCaml builder guide](./OCAML.md#install) has the command, and how the client fits into an application.
 
 ## Where to start
 
