@@ -17,16 +17,16 @@ TypeScript's is `MEDIA_TYPES` in sdk's `typescript/core/src/media-types.ts`, Rus
 `xynolog::media_types`, Python's is `MEDIA_TYPES` in
 `xynolog.media_types_table`, and Go's is `mediatypes.Rows` in
 sdk's `go/mediatypes`. TypeScript's and Rust's tables carry every
-column. Python's carries a type's extension, its `textSource`, and whether it
-is `authorable` and `generatable`; Go's carries the extension alone. A row, as
+column. Python's and Go's carry a type's extension, its `textSource`, its `anchoring` and
+whether it is `authorable`; Python's says whether it is `generatable` too. A row, as
 TypeScript reads it:
 
 ```ts
 interface MediaTypeCapabilities {
-  extension: `.${string}`;
+  extension: string;
   label: string;
-  render:      'text' | 'image' | 'pdf' | 'none';
-  anchoring:   'text-selector' | 'spatial' | 'none';
+  render:      'text' | 'image' | 'pdf' | 'audio' | 'video' | 'none';
+  anchoring:   'text-selector' | 'spatial' | 'media-fragment' | 'none';
   textSource: 'decode' | 'derived' | 'none';
   authorable: boolean;
   uploadable: boolean;
@@ -49,9 +49,11 @@ and each SDK runs them.
 | `text/markdown`, `text/plain`, `text/html` | `text` | `text-selector` | `decode` |
 | `application/json` | `text` | `text-selector` | `decode` |
 | `application/pdf` | `pdf` | `spatial` | `derived` |
-| `image/png`, `image/jpeg` | `image` | `spatial` | `none` |
+| Images (`image/png`, `image/jpeg`, `image/svg+xml`, …) | `image` | `spatial` | `none` |
+| Audio (`audio/mpeg`, `audio/mp4`, `audio/wav`, …) | `audio` | `media-fragment` | `none` |
+| Video (`video/mp4`, `video/webm`, `video/quicktime`, …) | `video` | `media-fragment` | `none` |
 | Stored text (`text/css`, `text/csv`, …) | `none` | `none` | `decode` |
-| Stored binary (archives, `audio/*`, `video/*`) | `none` | `none` | `none` |
+| Stored binary (archives, fonts, …) | `none` | `none` | `none` |
 
 Three axes, and they are genuinely independent. A type can be rendered but not
 anchored, embedded but not rendered, or anchored spatially while yielding no text
@@ -64,8 +66,12 @@ at all. Three booleans sit alongside them — `uploadable`, `authorable`,
 
 Selects the viewer component and nothing else. `text` renders through the
 markdown/prose pipeline, `pdf` mounts the PDF canvas, `image` an image surface,
-`none` shows metadata and a download affordance. A type with `render: 'none'` is
+`audio` and `video` the browser's own player,
+`none` shows the media type and a download. A type with `render: 'none'` is
 catalogued and retrievable but never displayed.
+
+A row says which viewer a type gets, not that every browser can show the file.
+A recording or a picture that the browser does not take shows what `none` shows.
 
 ### `anchoring` — what a selector is allowed to be
 
@@ -86,15 +92,24 @@ choice is permanent for every annotation ever created against the type.
   follows it finds another rectangle. **Never a `TextPositionSelector`** — an
   offset is not a durable anchor into a document whose text is
   recovered rather than stored.
+- **`media-fragment`** — time is the anchor. An annotation of a recording
+  carries a `FragmentSelector` whose value is a fragment of W3C's
+  [Media Fragments](https://www.w3.org/TR/media-frags/): `t=12.5,17`, a start and
+  an end in seconds. It carries no quote, since a recording has no text. On a
+  video the value may name a rectangle of the picture as well, `xywh=`. How to
+  read a rectangle is settled, and nothing writes one yet. Protocol has
+  [the rules of the time and of the rectangle](https://github.com/xynolog/protocol/blob/main/contract/W3C-SELECTORS.md#audio-and-video-selectors),
+  with the cases that hold a reader and a writer to them.
 - **`none`** — not annotatable.
 
 That single distinction is why the PDF flow below has stages the Markdown flow
 does not. It is not incidental complexity; it is what "position is the anchor"
 costs.
 
-Note that these three values enumerate the anchoring models in use, not the
-space of possible ones. Time-based media needs a fourth, and video needs a
-*combination* rather than a fourth — see
+Note that these values enumerate the anchoring models in use, not the
+space of possible ones. Audio and video share one, because its value *combines*
+time with a place on the picture. A value for time alone would do for audio and
+fail on video — see
 [Time-based media](#time-based-media-what-the-model-must-absorb) below before
 extending this axis.
 
@@ -382,14 +397,25 @@ given at once: the type has no text. The viewer then holds a text that is
 empty, so the image opens for annotating when that answer arrives, and a
 shape over it has geometry and no quote.
 
+**A recording** (`media-fragment`, `none`) takes neither half. Its player is
+given an address that is good for that one file and for an hour, and a new one
+before that ends. It reads the file a range at a time, so a long film starts
+without being fetched whole. A span
+of it is annotated with a time and no quote, and with no text to wait for.
+`@xynolog/react-ui` plays a recording and has no timeline: it neither shows a span
+nor marks one. An application that shows or marks spans gives `ResourceViewer` a player of its
+own, in `browseRenderers` to show spans and in `annotateRenderers` to mark them.
+The Swift SDK writes the selector of a span and reads one (`mediaFragment` and
+`mediaPart`), and no other SDK has a function for either.
+
 **Stored types** (`none`, `none`) are catalogued, named and downloadable.
 Stored text types additionally decode, so they are embedded and searchable while
 never being rendered or annotated: a deliberate combination, not an oversight.
 
 ## Time-based media: what the model must absorb
 
-`audio/*` and `video/*` are stored binaries: catalogued, downloadable, neither
-rendered nor annotated. Transcripts would change that, and they are a harder
+`audio/*` and `video/*` can be played and annotated, and have no text: nothing they
+say is embedded, searched or quoted. Transcripts would change that, and they are a harder
 case than PDF, not an easier one. This section says which parts of the model
 carry over unchanged and which parts are genuinely load-bearing decisions, so
 that the first person to implement it does not discover them one at a time.
@@ -397,7 +423,7 @@ that the first person to implement it does not discover them one at a time.
 The anchoring mechanism is settled by standards rather than by us: **W3C Media
 Fragments** gives `#t=start,end` for time and `#xywh=` for space, and the two
 **combine** — which is what a video annotation needs, since a region on screen
-exists only during an interval.
+exists only during an interval. That is the `media-fragment` model.
 
 ### What carries over unchanged
 
@@ -419,8 +445,9 @@ exists only during an interval.
   its anchored text, named by the bytes it was read from; read from there by
   everybody else; replaced by a person where it is wrong. ASR on a three-hour
   recording makes this *more* necessary than OCR did, not less.
-- **Annotating that waits for the text.** A place in
-  time is annotatable once the viewer holds the transcript, as a rectangle on
+- **Annotating that waits for the text.** With no text to wait for, a viewer
+  that has a timeline can annotate a recording as soon as it is open. With a transcript, a place in
+  time would be annotatable once the viewer holds it, as a rectangle on
   a PDF is once it holds the text: a quote is captured when the annotation is
   made. An embedded caption track is readable in the browser through
   `TextTrack`, as a PDF's text layer is through pdf.js — and the PDF path
@@ -432,13 +459,14 @@ exists only during an interval.
 ### What does not carry over
 
 These are the real decisions. Each one is a place where the PDF model gives no
-answer.
+answer. The first is made, and the other four come with transcripts.
 
-1. **`anchoring` cannot stay a flat enum.** Audio is temporal. Video is temporal
-   *and* spatial at once — a rectangle on a frame during an interval. Adding
+1. **`anchoring` cannot name one dimension at a time.** Audio is temporal. Video is temporal
+   *and* spatial at once — a rectangle on a frame during an interval. A
    `'temporal'` alongside `'spatial'` handles audio and fails on video. Media
    Fragments composes its two dimensions rather than enumerating their
-   combinations, and this axis should follow it.
+   combinations, and this axis follows it: `media-fragment` is the one value for
+   both, and what an annotation's own value holds says which dimensions it uses.
 
 2. **"One text for the bytes" breaks.** The bytes of a display have one anchored
    text, and a corrected one takes its place. A recording can have several
@@ -479,9 +507,8 @@ decide each axis knowingly:
 - **`anchoring` is the irreversible one.** Every annotation created against the
   type inherits it, and selectors are fixed at birth. Choosing `spatial` commits
   you to geometry-first anchoring and to a text-recovery story if quotes are
-  wanted; choosing `text-selector` commits you to the text being the bytes. If
-  the type is time-based, read the section above first — the axis needs
-  extending before the row can be written honestly, and a row that understates
+  wanted; choosing `text-selector` commits you to the text being the bytes. A
+  time-based type takes `media-fragment`. A row that understates
   its anchoring model is not something later annotations can be migrated off.
 - **`textSource: 'none'` is a valid destination**, not a placeholder. It means
   no embedding, no search, and no AI detection for that type.

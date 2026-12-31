@@ -20,8 +20,8 @@ All components are framework-agnostic. Components that need routing accept a `Li
 
 ### ResourceViewer
 
-Displays a resource with its annotation overlay (highlights, references, comments, tags) for
-any media type. **Bring-your-own-session:** it takes your `XynologSession` directly — no
+Displays a resource, with an annotation overlay (highlights, references, comments, tags) on a
+text, an image or a PDF. **Bring-your-own-session:** it takes your `XynologSession` directly — no
 `XynologProvider`, cache or translation context. Its language is a required prop, a `locale` of
 react-ui's own or your `translationManager`, and it mounts its own `TranslationProvider` from it.
 

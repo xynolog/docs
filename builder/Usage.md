@@ -19,6 +19,7 @@
 - [Auth — Authentication](#auth)
 - [System — health and status](#system)
 - [Job — Asking, Taking and Ending](#job)
+- [Conversation — Turns, and a Model's Runs](#conversation)
 - [Bus Connection](#bus-connection)
 - [Debugging the bus](#debugging-the-bus)
 - [Error Handling](#error-handling)
@@ -328,6 +329,8 @@ await xynolog.yield.createFromToken({
 });
 ```
 
+A message of a conversation is a resource too, and is made by `yield.message`: see [Conversation](#conversation).
+
 What the files of a resource are, and which one is its content, is in Protocol's [ARCHIVIST.md § What each event changes](https://github.com/xynolog/protocol/blob/main/contract/ARCHIVIST.md#what-each-event-changes).
 
 ## Mark
@@ -510,8 +513,8 @@ console.log(highlighted.instrument?.map(({ name }) => name));
 
 | Takes one | Calls |
 |---|---|
-| Last, after the call's other arguments | `mark.annotation`, `mark.delete`, `mark.archive`, `mark.unarchive`, `mark.updateEntityTypes`, `bind.body`, `frame.addEntityType`, `frame.addEntityTypes`, `frame.addTagSchema`, `job.take`, `job.complete`, `job.release`, `job.cancel` |
-| In its request | `yield.resource` and each of its `representations`, `yield.representation`, `yield.createFromToken` |
+| Last, after the call's other arguments | `mark.annotation`, `mark.delete`, `mark.archive`, `mark.unarchive`, `mark.updateEntityTypes`, `mark.nameConversation`, `bind.body`, `frame.addEntityType`, `frame.addEntityTypes`, `frame.addTagSchema`, `yield.turn`, `conversation.startRun`, `conversation.callTools`, `conversation.returnTool`, `conversation.endRun`, `job.take`, `job.complete`, `job.release`, `job.cancel` |
+| In its request | `yield.resource` and each of its `representations`, `yield.representation`, `yield.anchoredText`, `yield.createFromToken`, `yield.message` |
 | Last, on a job a worker holds | `commit`, `complete`, `fail`, `release`: see the [worker skill](https://github.com/xynolog/sdk/blob/main/skills/xynolog-worker/SKILL.md#doing-a-job) |
 
 - **It is the caller's own word.** The knowledge base records it beside who acted, and never checks it.
@@ -526,7 +529,7 @@ Browse methods read from materialized views. Live queries return `CacheObservabl
 
 ### Streams vs live queries
 
-Streaming methods (`gather.annotation`, `match.search`) return `StreamObservable<T>` — thenable, so `await` resolves the final value. Delegated jobs (`mark.delegate`, `yield.delegate`, `yield.delegateAnchoredText`) return `DelegationObservable` — thenable too: `await` resolves the job once it is complete (`JobComplete`). Live-query methods (`browse.resource`, `browse.resources`, `browse.annotations`, `browse.annotation`, `browse.events`, `browse.entityTypes`, `browse.tagSchemas`, `browse.engines`, `match.resources`, `gather.referencedBy`) return `CacheObservable<T>` — NOT thenable; subscribe for the live view or call `.fresh()` for a fresh value. `.pipe(...)` composes with RxJS operators on either (and loses the stream thenable). See [REACTIVE-MODEL.md](./REACTIVE-MODEL.md) for the design rationale and method-by-method assignment.
+Streaming methods (`gather.annotation`, `match.search`) return `StreamObservable<T>` — thenable, so `await` resolves the final value. Delegated jobs (`mark.delegate`, `yield.delegate`, `yield.delegateAnchoredText`) return `DelegationObservable` — thenable too: `await` resolves the job once it is complete (`JobComplete`). Live-query methods (`browse.resource`, `browse.resources`, `browse.annotations`, `browse.annotation`, `browse.events`, `browse.entityTypes`, `browse.tagSchemas`, `browse.engines`, `browse.conversations`, `browse.conversation`, `browse.conversationRun`, `match.resources`, `gather.referencedBy`) return `CacheObservable<T>` — NOT thenable; subscribe for the live view or call `.fresh()` for a fresh value. `.pipe(...)` composes with RxJS operators on either (and loses the stream thenable). See [REACTIVE-MODEL.md](./REACTIVE-MODEL.md) for the design rationale and method-by-method assignment.
 
 ### Live Queries (subscribe)
 
@@ -755,6 +758,29 @@ const watching = queue.state$.subscribe(({ jobs }) => {
 watching.unsubscribe();
 queue.dispose();
 ```
+
+## Conversation
+
+A conversation is turns, each a message and the turn it comes after. Its calls are in four namespaces, since a message is a resource, a title is a mark, and reading is Browse's. `conversation` itself has what is recorded of a model's run, and is no ninth verb: like `job`, it is machinery. [Developer Guide § Hold a conversation](./DEVELOPER-GUIDE.md#hold-a-conversation) puts the calls together, and [the Yield flow](https://github.com/xynolog/protocol/blob/main/contract/flows/YIELD.md#conversations) has the rules.
+
+| Call | What it does | Gives |
+|---|---|---|
+| `yield.message(conversationId, turnId, { name, file, format, priorTurnId?, runId?, instrument? })` | Uploads a message and adds it as a turn. The first turn begins the conversation. With a `runId` it is that run's answer, and ends it | an upload: awaited, `{ resourceId }` |
+| `yield.turn(conversationId, turnId, resourceId, priorTurnId?, runId?, instrument?)` | Adds a turn whose message is a resource that is there already | nothing |
+| `mark.nameConversation(conversationId, name, instrument?)` | Names it. Until then its title is the name of its first turn's message | nothing |
+| `browse.conversations({ conversationIds?, offset?, limit? })` | The conversations, the one with the latest turn first, a page at a time: 50, or as many as `limit` says, 200 at most | a live query: `{ conversations, total, offset, limit }` |
+| `browse.conversation(conversationId)` | Its turns and its runs, without the words of the messages | a live query |
+| `browse.conversationRun(conversationId, runId)` | One run: what the model was given, each tool it called, and what came of each call | a live query |
+| `yield.givenText({ madeAs, file })` | Keeps a text a model is given: its `'instructions'` or its `'tool-definitions'`. The same text is one resource, however often it is given | an upload: awaited, `{ resourceId }` |
+| `conversation.startRun(conversationId, runId, answersTurnId, shownFromTurnId, givenResourceIds, callsShownFromTurnId?, instrument?)` | Says that a model is about to be asked: the turn it answers, the turn it is shown the conversation from, and the texts it is given. `callsShownFromTurnId` is the turn from which it is shown the tool calls of earlier answers too | nothing |
+| `conversation.callTools(conversationId, runId, calls, said?, instrument?)` | Says which tools the model called at once, before any of them is run, and what it `said` beside them | nothing |
+| `conversation.returnTool(conversationId, runId, callId, outcome, told, instrument?)` | Says what came of one call, `'returned'`, `'failed'` or `'declined'`, and what the model was `told` | nothing |
+| `conversation.endRun(conversationId, runId, outcome, reason?, instrument?)` | Ends a run that gives no answer: it `'failed'`, or somebody `'stopped'` it | nothing |
+
+- **You choose the ids,** with `conversationId`, `turnId`, `runId` and `callId`. What is sent again under its ids is recorded once, and something else under an id that is taken is refused. A conversation's id is in lower case, as `crypto.randomUUID()` gives one.
+- **A call that gives nothing resolves once the knowledge base has recorded it,** and rejects where it was refused. Do not make a tool call whose recording was refused.
+- **A tool call is refused where an argument has a name that a credential goes by,** such as `apiKey`. What is recorded stays in the event log, so put no secret under any other name.
+- **`browse.conversationRun` is read again when its run starts and when it ends.** No client is told of the calls in between: whoever runs the model knows them.
 
 ## Bus Connection
 
