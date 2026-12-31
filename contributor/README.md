@@ -1,4 +1,4 @@
-# Contributing to Xynolog
+# Contributing to Xynos Logos
 
 Start with [CONTRIBUTING.md](https://github.com/xynolog/.github/blob/main/CONTRIBUTING.md) for branches, pull requests and review.
 The [architecture](../architecture/README.md) explains the system; the
@@ -6,7 +6,7 @@ The [architecture](../architecture/README.md) explains the system; the
 
 ## Where the code lives
 
-Each part of Xynolog is a repository of its own, with its own CI ending in `CI Gate`. protocol and sdk have a `Makefile` whose `make help` lists its targets; their language toolchains run in containers.
+Each part of Xynos Logos is a repository of its own, with its own CI ending in `CI Gate`. protocol and sdk have a `Makefile` whose `make help` lists its targets; their language toolchains run in containers.
 
 | Repository | What it holds |
 |---|---|

@@ -1,9 +1,12 @@
-# Xynolog documentation
+# Xynos Logos documentation
 
 **One protocol for knowledge work: any app, any worker, over a record you own.**
 
-Xynolog is a protocol for knowledge bases that people and AI agents build together, and an SDK for
-building on them. It is three things:
+The name Xynos Logos draws on Heraclitus’ Fragment B2, where the *logos* is common even as people live as if they had private understanding. The project carries that idea into knowledge work: people and AI agents build a shared, source-grounded record together.
+
+Xynos Logos is a protocol for knowledge bases that people and AI agents build together, and an SDK
+for building on them. In code, commands, package names and API symbols, the compact form remains
+`xynolog`. It is three things:
 
 - **[Protocol](https://github.com/xynolog/protocol/blob/main/README.md)** says what everyone in a knowledge base can rely on: the eight verbs,
   the event bus they travel over, the record they leave, and what each service, SDK and worker is
@@ -15,8 +18,8 @@ building on them. It is three things:
   written in: an SDK, a worker, or any of the services behind the bus.
 
 What a knowledge base holds is files you own. It is a git repository: your sources, and the record
-of everything done with them as JSON lines and W3C Web Annotations, readable with no Xynolog running. See
-[Your knowledge base is files you own](FILES-YOU-OWN.md).
+of everything done with them as JSON lines and W3C Web Annotations, readable with no Xynos Logos
+running. See [Your knowledge base is files you own](FILES-YOU-OWN.md).
 
 The docs are organized by who is reading. A reader may be a person or an AI agent: nothing here is
 written for one and not the other.
@@ -34,14 +37,14 @@ the bus, anchoring, media types, and the SDK's packages.
 
 You write code against a knowledge base, in TypeScript, Python, Rust, Go, Kotlin, Java, C#, Swift, Haskell or OCaml. You need the address of its gateway and a way to sign in.
 
-- [Building with the Xynolog SDK](builder/README.md): install, where the SDK goes, the guides, the reference
+- [Building with the Xynos Logos SDK](builder/README.md): install, where the SDK goes, the guides, the reference
 - [Developer Guide](builder/DEVELOPER-GUIDE.md): the recipes, in the order you will need them
 - [Embedding the React components](https://github.com/xynolog/sdk/blob/main/typescript/react-ui/README.md)
 - [Agent skills](builder/skills/README.md), one ready-made definition per task
 
 ## Implementer
 
-You write a part of Xynolog yourself, in any language. Protocol says what it must do, and a conformance suite says whether it does.
+You write a part of Xynos Logos yourself, in any language. Protocol says what it must do, and a conformance suite says whether it does.
 
 - [Implement the protocol](https://github.com/xynolog/protocol/blob/main/README.md#implement-the-protocol): the steps, from the contract to the suites
 - [The contract](https://github.com/xynolog/protocol/blob/main/contract/README.md): the verbs, the bus, and a document for each part

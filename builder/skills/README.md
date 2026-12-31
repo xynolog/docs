@@ -1,6 +1,6 @@
 # Agent skills
 
-A skill is a definition an AI coding assistant loads to do one job with Xynolog: a `SKILL.md` that says when the skill applies, what to ask the user, and the script to write. Each one here stands alone, so copy the directories you want into your assistant's skills directory (`.claude/skills/` for Claude Code), or into a knowledge base's own repository beside the skills written for its corpus.
+A skill is a definition an AI coding assistant loads to do one job with Xynos Logos: a `SKILL.md` that says when the skill applies, what to ask the user, and the script to write. Each one here stands alone, so copy the directories you want into your assistant's skills directory (`.claude/skills/` for Claude Code), or into a knowledge base's own repository beside the skills written for its corpus.
 
 The scripts are TypeScript on `@xynolog/sdk`, and every code fence in them is type-checked against the built SDK with the rest of the builder docs. The guide to a worker, [`xynolog-worker`](https://github.com/xynolog/sdk/blob/main/skills/xynolog-worker/SKILL.md), is in the `sdk` repository, beside the code it describes. It shows its worker in TypeScript, in Rust and in Python, and each of the three is, word for word, a program its SDK's own tests compile and run. See [the SDK guide](../Usage.md) for the calls they use.
 

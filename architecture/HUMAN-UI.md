@@ -37,7 +37,7 @@ graph TB
     class BUS1,BUS2,BUSN bus
 ```
 
-An application connects to one or more knowledge bases, each a separate gateway. What a person does in it becomes bus commands, through the same `/bus/emit` and `/bus/subscribe` endpoints every other Xynolog actor uses. The user interface runs in the application. The gateway exposes the bus and serves the resources the application displays.
+An application connects to one or more knowledge bases, each a separate gateway. What a person does in it becomes bus commands, through the same `/bus/emit` and `/bus/subscribe` endpoints every other Xynos Logos actor uses. The user interface runs in the application. The gateway exposes the bus and serves the resources the application displays.
 
 For building an application, see **[../builder/](../builder/)**.
 

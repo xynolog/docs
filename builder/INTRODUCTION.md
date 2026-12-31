@@ -1,4 +1,4 @@
-# Introduction: Xynolog for builders
+# Introduction: Xynos Logos for builders
 
 This is the orientation chapter — read it before any other doc in this
 directory. It installs the mental model and the map, then points you at the
@@ -6,16 +6,16 @@ directory. It installs the mental model and the map, then points you at the
 web apps for a living; it does not assume you've built AI apps, or that
 "annotation" and "knowledge graph" mean anything to you yet.
 
-## What Xynolog is
+## What Xynos Logos is
 
-Xynolog is a knowledge base: a server that holds documents *and everything
-anyone has noticed about them* — where "anyone" includes both the humans on a
-project and the AI agents working alongside them. Highlights, comments,
-cross-references, AI-proposed links, generated answers: all first-class data,
-all live, all shared between every connected client.
+Xynos Logos gives you a protocol and SDK for knowledge bases: servers that hold
+documents *and everything anyone has noticed about them* — where "anyone"
+includes both the humans on a project and the AI agents working alongside them.
+Highlights, comments, cross-references, AI-proposed links, generated answers:
+all first-class data, all live, all shared between every connected client.
 
 The problem it exists to solve: AI that answers from your documents is easy to
-demo and hard to trust. Xynolog's answer is structural — every generated claim
+demo and hard to trust. The answer is structural — every generated claim
 is grounded in material the system can point back to, and the pointing is a
 thing you can click. Not "sources: [1] [2]" at the bottom of a blob of text;
 each claim anchored to the exact passage that supports it, as data your app can
@@ -26,7 +26,7 @@ render, traverse, and audit.
 ### One wire, not many endpoints
 
 A typical web app calls a REST endpoint per action and re-fetches to learn what
-changed. A Xynolog client opens one persistent connection to an **event bus**.
+changed. A Xynos Logos client opens one persistent connection to an **event bus**.
 Requests are messages with correlated replies; changes — yours, another user's,
 an AI job's — arrive as events on the same wire. This is the idea to *unlearn
 around*: everything that looks unusual downstream (live data without polling,
@@ -39,7 +39,7 @@ text — think of a GitHub PR review comment promoted to first-class data. It ha
 a standard shape: a *target* (which document, which character range, the quoted
 text), a *motivation* (`commenting`, `highlighting`, `linking`, …), and a
 *body* (for a link, a pointer to another document). The shape follows the W3C
-Web Annotation model, so it isn't a Xynolog invention you have to trust.
+Web Annotation model, so it isn't a Xynos Logos invention you have to trust.
 
 Once spans in one document link to other documents, your pile of files is a
 **graph**. That's all "knowledge graph" means here: documents are nodes,
@@ -257,7 +257,7 @@ DEVELOPER-GUIDE's testing section.
 
 A fair question to ask before adopting anything. What a coding agent
 can produce quickly is a demo that *gestures* at the shape — a documents
-table, a comments field, a websocket. Xynolog's actual shape is another
+table, a comments field, a websocket. The actual Xynos Logos system is another
 matter. The protocol registry alone defines some two hundred bus channels and
 more than forty correlated request/reply operations; the wire carries more than
 two hundred and fifty schemas. The SDK works independently of the react-ui binding above it.
@@ -277,12 +277,12 @@ inventing one. Nearly every clause of those contracts answers a
 subtle bug or a hard design call. A scaffolded lookalike meets them
 one production incident at a time.
 
-That's the trade Xynolog offers a team building a custom AI or knowledge
+That's the trade Xynos Logos offers a team building a custom AI or knowledge
 application: the plumbing — transport, caching, live collaboration, grounding,
 job lifecycle — arrives designed, contracted, and tested, which is months you
 don't spend before your product exists. And the decisions that make your
 product *yours* stay open: your domain model, your UX, your framework above
-the SDK, which verbs your app leans on and how. Xynolog is deliberately
+the SDK, which verbs your app leans on and how. Xynos Logos is deliberately
 unopinionated exactly where product teams need to differ.
 
 To be fair about the easy case: if all you need is one user asking questions
@@ -301,7 +301,7 @@ For some teams, that trajectory isn't optional. In work where every claim
 must trace to its source — regulated filings, evidence-backed research, legal
 and policy analysis — grounding isn't a feature, it's the job, and today it's
 enforced by process: review passes, citation checks, humans auditing humans.
-Xynolog's bet is that the discipline belongs in the substrate. When
+Xynos Logos bets that the discipline belongs in the substrate. When
 provenance is recorded by construction, the oversight that's heroic today
 becomes ordinary review.
 
@@ -310,7 +310,7 @@ good raw material *for* AI coding tools. Typed verb namespaces, discriminated-un
 behavioral contracts, and a real test double are precisely the context a
 coding agent needs to write correct consumer code — and honest tests — on the
 first pass. Point your agent at these docs and build fast. The short version:
-vibe-code your app on Xynolog; don't vibe-code your own Xynolog.
+vibe-code your app on Xynos Logos; don't vibe-code your own Xynos Logos.
 
 ## What you need, and where to go next
 

@@ -1,6 +1,6 @@
 # Media Types and the Flow
 
-Every resource in Xynolog travels the same path: **yield → smelt → weave →
+Every resource in Xynos Logos travels the same path: **yield → smelt → weave →
 annotate**. What differs between a Markdown note and a scanned PDF is not the
 path but what each stage is *able to do* — and that is declared in one place, as
 data, not scattered through the code that consumes it.
@@ -164,7 +164,7 @@ media-type table of exactly the kind this registry exists to prevent.
 
 ## Authored PDFs: geometry chosen, not recovered
 
-`application/pdf` is the one type Xynolog both **reads** and **writes**, and the
+`application/pdf` is the one type Xynos Logos both **reads** and **writes**, and the
 two directions differ in a way worth stating, because the axes above describe
 the reading direction only.
 

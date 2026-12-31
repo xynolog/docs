@@ -1,12 +1,12 @@
-# Building with the Xynolog SDK
+# Building with the Xynos Logos SDK
 
 > ⚠️ **Alpha.** API and package surface are not yet stable; breaking changes between 0.x releases are expected.
 
-For people, and AI agents, writing software that works with a Xynolog knowledge base: a web, desktop or mobile application, an ingestion or enrichment pipeline, a service, an agent.
+For people, and AI agents, writing software that works with a Xynos Logos knowledge base: a web, desktop or mobile application, an ingestion or enrichment pipeline, a service, an agent.
 
 ## Choose your language
 
-There is one Xynolog SDK, in nine languages: TypeScript, Python, Rust, Go, Kotlin, C#, Swift, Haskell and OCaml. An application built on any of them works with any knowledge base. Each generates its wire types from [Protocol](https://github.com/xynolog/protocol/blob/main/README.md)'s definitions, runs the same language-neutral case tables and conformance suites, and carries the same version as the other eight. The eight verbs are the same eight namespaces of a client in each, so code reads alike in every language, and a program in one works beside a worker or an agent written in another. [CONTRACTS.md](https://github.com/xynolog/sdk/blob/main/CONTRACTS.md) counts every contract Protocol states and how many of its items each SDK declares.
+There is one Xynos Logos SDK, in nine languages: TypeScript, Python, Rust, Go, Kotlin, C#, Swift, Haskell and OCaml. An application built on any of them works with any knowledge base. Each generates its wire types from [Protocol](https://github.com/xynolog/protocol/blob/main/README.md)'s definitions, runs the same language-neutral case tables and conformance suites, and carries the same version as the other eight. The eight verbs are the same eight namespaces of a client in each, so code reads alike in every language, and a program in one works beside a worker or an agent written in another. [CONTRACTS.md](https://github.com/xynolog/sdk/blob/main/CONTRACTS.md) counts every contract Protocol states and how many of its items each SDK declares.
 
 Java programs use the Kotlin SDK. The guides' examples are in TypeScript, and each SDK's README shows the same calls in its own language.
 

@@ -6,13 +6,13 @@ own formats. Every change that anyone, person or agent, makes to it is a line of
 every annotation, link and tag, every entity type, every generated document, and who did each and
 when.
 
-Xynolog's services read and write those files, and the graph, the vector index and the views they
-keep are rebuilt from them.
+Xynos Logos services read and write those files, and the graph, the vector index
+and the views they keep are rebuilt from them.
 
 ## What you keep
 
-- **Your sources, where they are.** Each file of a resource is in the repository, and Xynolog
-  reads it in place. Nothing is copied into a store of Xynolog's own.
+- **Your sources, where they are.** Each file of a resource is in the repository, and Xynos Logos
+  reads it in place. Nothing is copied into a store owned by Xynos Logos.
 - **The record.** The event log is append-only JSON lines in that folder: a stream for each
   resource, one for the knowledge base's vocabulary, one for each person and agent, which says
   what they are called, and one for each conversation, with its messages as files beside it ([where each is](https://github.com/xynolog/protocol/blob/main/contract/ARCHIVIST.md#the-event-log)). Each event names who sent it, by a
@@ -85,7 +85,7 @@ whose whole record can be read on GitHub: its resources are in `kb/`, and what a
 in its own folder is in `folder/`. The Archivist's specification states the log's layout in
 full: [The event log](https://github.com/xynolog/protocol/blob/main/contract/ARCHIVIST.md#the-event-log).
 
-## Reading it with no Xynolog running
+## Reading it with no Xynos Logos running
 
 The record needs nothing but a JSON reader. Each recipe runs from the knowledge base's root
 with [`jq`](https://jqlang.org/), and names a path and a resource of the small knowledge base

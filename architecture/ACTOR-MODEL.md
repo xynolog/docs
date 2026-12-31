@@ -1,6 +1,6 @@
 # Actor Model
 
-Xynolog's architecture is organized around **actors** communicating through a central **event bus**. This page explains who the actors are, how they relate, and why this shape was chosen.
+The Xynos Logos architecture is organized around **actors** communicating through a central **event bus**. This page explains who the actors are, how they relate, and why this shape was chosen.
 
 For how a person's application connects, see [HUMAN-UI.md](HUMAN-UI.md). What the services behind the bus must do is in [Protocol's contracts](https://github.com/xynolog/protocol/blob/main/contract/README.md).
 

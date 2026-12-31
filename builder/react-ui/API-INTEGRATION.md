@@ -1,6 +1,6 @@
 # API Integration
 
-Guide to working with the Xynolog API from `@xynolog/react-ui`.
+Guide to working with the Xynos Logos API from `@xynolog/react-ui`.
 
 ## Overview
 

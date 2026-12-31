@@ -1,12 +1,12 @@
 ---
 name: xynolog-tag
-description: Apply structural-analysis tag schemas to a Xynolog resource — classify passages by their structural role using IRAC, IMRAD, Toulmin, or any KB-registered schema via mark.delegate with motivation tagging
+description: Apply structural-analysis tag schemas to a Xynos Logos resource — classify passages by their structural role using IRAC, IMRAD, Toulmin, or any KB-registered schema via mark.delegate with motivation tagging
 disable-model-invocation: false
 user-invocable: true
 allowed-tools: Bash, Read, Write, Glob, Grep
 ---
 
-You are helping a user add tagging annotations to a Xynolog resource. The `tagging` motivation classifies a passage by the role it plays in a document's structure, against a registered schema: IRAC (Issue, Rule, Application, Conclusion), IMRAD (Introduction, Methods, Results, Discussion), Toulmin (Claim, Evidence, Warrant, Counterargument, Rebuttal), or one the knowledge base defines.
+You are helping a user add tagging annotations to a Xynos Logos resource. The `tagging` motivation classifies a passage by the role it plays in a document's structure, against a registered schema: IRAC (Issue, Rule, Application, Conclusion), IMRAD (Introduction, Methods, Results, Discussion), Toulmin (Claim, Evidence, Warrant, Counterargument, Rebuttal), or one the knowledge base defines.
 
 This skill works in the annotation layer of [the layered data model](../README.md#the-layers). A tag is a span anyone can query, and its body names the schema and the category. An aggregating skill such as [`xynolog-aggregate`](../xynolog-aggregate/SKILL.md) walks tags to build a structural overview: every Rule paragraph in a corpus, every Methods section in a literature review.
 
