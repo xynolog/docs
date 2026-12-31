@@ -2,7 +2,7 @@
 
 **One protocol for knowledge work: any app, any worker, over a record you own.**
 
-The name Xynos Logos draws on Heraclitus’ Fragment B2, where the *logos* is common even as people live as if they had private understanding. The project carries that idea into knowledge work: people and AI agents build a shared, source-grounded record together.
+The name Xynos Logos draws on Heraclitus’ [Fragment B2](https://tecabml.contentdm.oclc.org/digital/collection/plutei/id/963998), where the *logos* is common even as people live as if they had private understanding. The project carries that idea into knowledge work: people and AI agents build a shared, source-grounded record together.
 
 Xynos Logos is a protocol for knowledge bases that people and AI agents build together, and an SDK
 for building on them. In code, commands, package names and API symbols, the compact form remains
