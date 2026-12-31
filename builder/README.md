@@ -64,7 +64,13 @@ dotnet add package Xynolog --version <version>
 
 The [Swift SDK](https://github.com/xynolog/sdk/blob/main/swift/sdk/README.md) uses async functions and sequences in Apple apps and Linux services. Its README shows device sign-in, resource reads, delegation, and live queries.
 
-Use the [local Swift package in a Xynolog checkout](https://github.com/xynolog/sdk/blob/main/swift/sdk/README.md#install).
+It is not in the Swift Package Index yet. Take the package from a [release of the SDK](https://github.com/xynolog/sdk/releases/latest): the archive `xynolog-sdk-artifacts-v<version>.tar.gz` has it at `swift/sdk-swift-<version>.zip`. Unzip that, and add the folder `sdk-swift` it holds to your `Package.swift`:
+
+```swift
+.package(path: "/path/to/sdk-swift")
+```
+
+[Its README](https://github.com/xynolog/sdk/blob/main/swift/sdk/README.md#install) has the product to depend on, and the steps in Xcode.
 
 ### Haskell
 

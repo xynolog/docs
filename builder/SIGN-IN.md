@@ -97,7 +97,7 @@ A person's programs can share one sign-in for each knowledge base, kept in one f
 
 A program on any of the SDKs builds its session over an entry, so a person whose sign-in is there approves nothing more. Each program reads the entry, renews it, and writes it back under the lock. A renewal another program made meanwhile stands, and an entry signed out meanwhile stays signed out.
 
-The TypeScript SDK reaches no file itself: a TypeScript program gives its `SignInStore` the files it reads, writes and locks (`SignInFiles`), and the store tells them which file and mode to use. The [TypeScript SDK guide](https://github.com/xynolog/sdk/blob/main/typescript/sdk/README.md#the-sign-in-xynolog-login-keeps) says what those files must do to share the store with other programs.
+The TypeScript SDK reaches no file itself: a TypeScript program gives its `SignInStore` the files it reads, writes and locks (`SignInFiles`), and the store tells them which file and mode to use. The [TypeScript SDK guide](https://github.com/xynolog/sdk/blob/main/typescript/sdk/README.md#the-sign-in-store) says what those files must do to share the store with other programs.
 
 A program in a container sees the store only if the directory it is in is mounted into the container.
 
