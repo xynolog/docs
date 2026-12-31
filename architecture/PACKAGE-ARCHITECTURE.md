@@ -107,7 +107,7 @@ Its `conformance` source set is the three programs the conformance suites drive 
 
 ## The Swift package
 
-`swift/sdk` is the Swift SDK for Apple apps and Linux services, a SwiftPM package that a release writes to a repository of its own, `xynolog/sdk-swift`. The `Xynolog` library includes the client and its HTTP transport, live queries, sign-in and the registry, state units, and worker claims. `XynologTesting` is a separate product with scripted transports and sessions, shared storage, and fault and delivery assertions. An instrumented driver for Linux serves the wire, live and worker conformance suites. The package depends on `swift-crypto`, `swift-nio`, `async-http-client` and the OpenTelemetry API.
+`swift/sdk` is the Swift SDK for Apple apps and Linux services, a SwiftPM package that each release has in its archive, as `sdk-swift`. The `Xynolog` library includes the client and its HTTP transport, live queries, sign-in and the registry, state units, and worker claims. `XynologTesting` is a separate product with scripted transports and sessions, shared storage, and fault and delivery assertions. An instrumented driver for Linux serves the wire, live and worker conformance suites. The package depends on `swift-crypto`, `swift-nio`, `async-http-client` and the OpenTelemetry API.
 
 ## The Haskell package
 
