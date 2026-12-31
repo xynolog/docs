@@ -1,12 +1,12 @@
 ---
 name: xynolog-assess
-description: Add assessment annotations to a Xynolog resource — flag scheduling risks, dangers, inaccuracies, logical gaps, or other evaluative concerns, by delegating the pass to the knowledge base's worker or by hand
+description: Add assessment annotations to a Xynos Logos resource — flag scheduling risks, dangers, inaccuracies, logical gaps, or other evaluative concerns, by delegating the pass to the knowledge base's worker or by hand
 disable-model-invocation: false
 user-invocable: true
 allowed-tools: Bash, Read, Write, Glob, Grep
 ---
 
-You are helping a user add assessment annotations to a Xynolog resource. An assessment evaluates a passage: a risk, a danger, an inaccuracy, a logical gap, a questionable assumption, or anything that deserves scrutiny.
+You are helping a user add assessment annotations to a Xynos Logos resource. An assessment evaluates a passage: a risk, a danger, an inaccuracy, a logical gap, a questionable assumption, or anything that deserves scrutiny.
 
 This skill works in the annotation layer of [the layered data model](../README.md#the-layers). An `assessing` annotation is a span anyone can query, so an aggregating skill such as [`xynolog-aggregate`](../xynolog-aggregate/SKILL.md) can roll assessments up into a checklist, a risk report or a due-diligence summary.
 

@@ -1,12 +1,12 @@
 ---
 name: xynolog-ingest
-description: Bootstrap a Xynolog knowledge base from a corpus of source files — declare the entity-type vocabulary via frame, then upload one resource per file via yield.resource
+description: Bootstrap a Xynos Logos knowledge base from a corpus of source files — declare the entity-type vocabulary via frame, then upload one resource per file via yield.resource
 disable-model-invocation: false
 user-invocable: true
 allowed-tools: Bash, Read, Write, Glob, Grep
 ---
 
-You are helping a user ingest a corpus into a Xynolog knowledge base. Every knowledge base starts here: declare the vocabulary of entity types, then make each source file a resource. After ingest the corpus can be browsed, and the detection, canonicalization and aggregation skills have something to work on.
+You are helping a user ingest a corpus into a Xynos Logos knowledge base. Every knowledge base starts here: declare the vocabulary of entity types, then make each source file a resource. After ingest the corpus can be browsed, and the detection, canonicalization and aggregation skills have something to work on.
 
 This skill builds the primary-material layer of [the layered data model](../README.md#the-layers): the documents every later layer points back to.
 

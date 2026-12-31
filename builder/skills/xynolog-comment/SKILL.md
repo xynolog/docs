@@ -1,12 +1,12 @@
 ---
 name: xynolog-comment
-description: Add commenting annotations to a Xynolog resource — suggest edits, ask questions of the author, or point things out to readers, by delegating the pass to the knowledge base's worker or by hand
+description: Add commenting annotations to a Xynos Logos resource — suggest edits, ask questions of the author, or point things out to readers, by delegating the pass to the knowledge base's worker or by hand
 disable-model-invocation: false
 user-invocable: true
 allowed-tools: Bash, Read, Write, Glob, Grep
 ---
 
-You are helping a user add commenting annotations to a Xynolog resource. A comment is attached to a passage and says something about it: an editorial suggestion, a question for the author, a clarification for readers, or an observation that is neither an assessment nor a highlight.
+You are helping a user add commenting annotations to a Xynos Logos resource. A comment is attached to a passage and says something about it: an editorial suggestion, a question for the author, a clarification for readers, or an observation that is neither an assessment nor a highlight.
 
 This skill works in the annotation layer of [the layered data model](../README.md#the-layers). A `commenting` annotation is a span anyone can query, and its body is the comment's text.
 

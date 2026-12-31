@@ -1,12 +1,12 @@
 ---
 name: xynolog-highlight
-description: Add highlighting annotations to a Xynolog resource — mark key passages, important claims, or noteworthy content, by delegating the pass to the knowledge base's worker or by hand
+description: Add highlighting annotations to a Xynos Logos resource — mark key passages, important claims, or noteworthy content, by delegating the pass to the knowledge base's worker or by hand
 disable-model-invocation: false
 user-invocable: true
 allowed-tools: Bash, Read, Write, Glob, Grep
 ---
 
-You are helping a user add highlighting annotations to a Xynolog resource. Highlights mark passages worth a reader's attention: key claims, important evidence, surprising findings, or anything the user wants to surface.
+You are helping a user add highlighting annotations to a Xynos Logos resource. Highlights mark passages worth a reader's attention: key claims, important evidence, surprising findings, or anything the user wants to surface.
 
 This skill works in the annotation layer of [the layered data model](../README.md#the-layers). A `highlighting` annotation is a span anyone can query, so a later skill or an application can surface what was marked.
 

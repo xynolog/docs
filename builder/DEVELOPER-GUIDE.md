@@ -1,4 +1,4 @@
-# Developer Guide — building with the Xynolog SDK
+# Developer Guide — building with the Xynos Logos SDK
 
 Task-oriented recipes for building a real system on `@xynolog/sdk`, in roughly the order
 you'll need them. Each recipe is a short description of the capability followed by the

@@ -6,13 +6,13 @@ user-invocable: true
 allowed-tools: Bash, Read, Write, Glob, Grep
 ---
 
-You are helping a user record how the entities in a Xynolog knowledge base relate. After [`xynolog-wiki`](../xynolog-wiki/SKILL.md) has given each entity a resource of its own (a character, a party, a place, a case), the next step is the relationships between them: who is whose parent, which party is the counterparty under a contract, where a character was exiled to, which judge wrote which opinion.
+You are helping a user record how the entities in a Xynos Logos knowledge base relate. After [`xynolog-wiki`](../xynolog-wiki/SKILL.md) has given each entity a resource of its own (a character, a party, a place, a case), the next step is the relationships between them: who is whose parent, which party is the counterparty under a contract, where a character was exiled to, which judge wrote which opinion.
 
 This skill builds the edge layer of [the layered data model](../README.md#the-layers).
 
 ## What an edge is
 
-A reference in Xynolog leads to one resource: an annotation on a passage, bound to the resource the passage mentions. A relationship has two ends, so it is recorded as a resource of its own:
+A reference in Xynos Logos leads to one resource: an annotation on a passage, bound to the resource the passage mentions. A relationship has two ends, so it is recorded as a resource of its own:
 
 - A **Relationship resource** for each related pair, with entity types `['Relationship', '<type>']`. Its text names the two nodes, and a reference on each name is bound to that node.
 - A **reference on the passage** that establishes the relationship, bound to the Relationship resource and tagged with the relationship's type.

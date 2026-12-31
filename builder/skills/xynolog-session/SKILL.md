@@ -6,7 +6,7 @@ user-invocable: true
 allowed-tools: Bash, Read, Write, Glob, Grep
 ---
 
-You are helping a user build a long-running Xynolog script: a watcher or a daemon, anything that stays up and reacts to what happens in a knowledge base. The other skills sign in the same way and run to completion. This one covers what a `XynologSession` gives a script that keeps running.
+You are helping a user build a long-running Xynos Logos script: a watcher or a daemon, anything that stays up and reacts to what happens in a knowledge base. The other skills sign in the same way and run to completion. This one covers what a `XynologSession` gives a script that keeps running.
 
 A watcher listens to the bus and reacts. A daemon that claims queued jobs and does them is a worker, which is [`xynolog-worker`](https://github.com/xynolog/sdk/blob/main/skills/xynolog-worker/SKILL.md).
 

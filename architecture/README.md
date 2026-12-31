@@ -1,11 +1,11 @@
-# Xynolog architecture
+# Xynos Logos architecture
 
-How a knowledge base and what reaches it work together: who the actors are, how they communicate, and how the SDK is laid out. Read it to understand why Xynolog behaves as it does; a contributor will want all of it.
+How a knowledge base and what reaches it work together: who the actors are, how they communicate, and how the SDK is laid out. Read it to understand why Xynos Logos behaves as it does; a contributor will want all of it.
 
 For the contract between the pieces (channels, flows, W3C compliance), see **[../../protocol/contract/](https://github.com/xynolog/protocol/tree/main/contract)**.
 For contributor workflow, see **[../contributor/](../contributor/)**.
 
-Xynolog transforms unstructured text into a queryable knowledge graph using W3C Web Annotations as the semantic layer. The architecture is organized around **actors** communicating through a central **event bus**. Every meaningful action is an event on the bus; an actor never knows who else is listening. Humans and AI agents are the same kind of actor, and the knowledge base records what they decide.
+Xynos Logos transforms unstructured text into a queryable knowledge graph using W3C Web Annotations as the semantic layer. The architecture is organized around **actors** communicating through a central **event bus**. Every meaningful action is an event on the bus; an actor never knows who else is listening. Humans and AI agents are the same kind of actor, and the knowledge base records what they decide.
 
 Start with the actor model. The rest can be read in any order.
 

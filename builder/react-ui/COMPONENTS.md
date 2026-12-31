@@ -357,7 +357,7 @@ import { CommentEntry, ReferenceEntry } from '@xynolog/react-ui';
 
 **The shared contract:**
 - `session`, the annotation (prop named by motivation: `highlight` / `reference` / `comment` / `assessment` / `tag`), and `isFocused` are required; `isHovered?` pulses the row, `ref?` reaches the row element.
-- Click emits `browse:click` via `session.client.browse.click(id)` — the same event `ResourceViewerPage` routes to panel focus, so a host-composed list and any Xynolog surface on the same session stay in sync for free.
+- Click emits `browse:click` via `session.client.browse.click(id)` — the same event `ResourceViewerPage` routes to panel focus, so a host-composed list and any Xynos Logos surface on the same session stay in sync for free.
 - Hover (debounced) emits the beckon hover signal that highlights the annotation in an open viewer on the same session.
 - The row names the annotation's author. Where somebody else made it, or its maker said what with, a line says so: `Via my-highlighter, with gemma3:27b`.
 - `ReferenceEntry` extras: `onOpenResource?` (host navigation when the resolved reference is followed; called with its `ResourceId`), `annotateMode?` (resolve / unlink affordances), `isGenerating?`.
@@ -565,7 +565,7 @@ import { MainContent } from '@xynolog/react-ui';
 
 ### XynologBranding
 
-Xynolog logo + tagline. Takes a translation function `t` for the tagline text.
+Xynos Logos logo + tagline. Takes a translation function `t` for the tagline text.
 
 ```tsx
 import { XynologBranding } from '@xynolog/react-ui';

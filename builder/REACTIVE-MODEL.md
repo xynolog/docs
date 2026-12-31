@@ -1,6 +1,6 @@
 # Reactive Model
 
-The Xynolog SDKs are for collaborative **knowledge work** — humans and AI agents working as peers on a shared corpus across one or many machines. That collaboration shapes their design: live queries, progress streams, and cross-participant attention signals are all first-class, not data-API afterthoughts.
+The Xynos Logos SDKs are for collaborative **knowledge work** — humans and AI agents working as peers on a shared corpus across one or many machines. That collaboration shapes their design: live queries, progress streams, and cross-participant attention signals are all first-class, not data-API afterthoughts.
 
 So a client's methods do not all return the same kind of thing. Some are asked once and answered once. Others have values over time. Every SDK sorts its methods into the same nine shapes, and differs only in how its language says "later": Promises and RxJS Observables in TypeScript; futures, streams and `watch` receivers in Rust; coroutines, async iterators and `async with` in Python; iterators and contexts in Go; `suspend` functions and `Flow`s in Kotlin, futures and publishers where Java calls the Kotlin client, tasks and async enumerables in C#, async functions and `AsyncSequence`s in Swift, and `IO` actions, STM reads and scoped `streaming` readers in Haskell. This doc states the shapes first, then each language's form of them.
 
