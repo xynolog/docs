@@ -297,9 +297,10 @@ const ann = await session.client.gather.annotation(resourceId, annotationId, { c
 ```
 
 `excludeEntityTypes` keys on the entity types **stamped on a resource** — the `entityTypes` you
-pass to `yield.resource(...)` at creation (recipe 5), drawn from the vocabulary you registered
-with `frame.addEntityTypes` (recipe 4). So a resource becomes a "Question" by being *created*
-with `entityTypes: ['Question']`; excluding `'Question'` here then keeps prior questions out of a
+pass to `yield.resource(...)` at creation (recipe 5), or give it later with
+`mark.updateEntityTypes`, drawn from the vocabulary you registered
+with `frame.addEntityTypes` (recipe 4). So a resource is a "Question" once it has that type;
+excluding `'Question'` here then keeps prior questions out of a
 new answer's recall. (This is the resource's own stamped type — distinct from the *tag
 annotations* a delegated `'tagging'` pass writes, which `excludeEntityTypes` does not touch.)
 
@@ -570,12 +571,120 @@ Disposal is terminal, in both directions:
   silently doing nothing. That throw is a lifecycle bug in the caller made visible: keep
   UI handlers and timers from outliving the session they capture.
 
+## Hold a conversation
+
+A conversation is turns, and each turn is a message: what is asked, what is answered, by
+people and by models. The knowledge base keeps it, so your app needs no store of its own, and
+another app can read it and go on with it. ([The idea](./INTRODUCTION.md#a-chat-turn-in-one-page),
+with an answer that a worker writes.)
+
+**Add a turn.** `yield.message` uploads a message and adds it in one request. The first turn
+of an id nobody has used begins the conversation. You choose the ids, and what is sent again
+under them is recorded once, so a call that got no answer is safe to repeat with the same ids.
+
+```typescript
+import { conversationId, turnId } from '@xynolog/sdk';
+
+const talk = conversationId(crypto.randomUUID());
+const asked = turnId(crypto.randomUUID());
+await session.client.yield.message(talk, asked, {
+  name: question,                      // the conversation's title, until you name it
+  file: new File([question], 'question.md'),
+  format: 'text/markdown',
+});
+
+// A document that is there already can be a turn too: a generated answer, say.
+const answered = turnId(crypto.randomUUID());
+await session.client.yield.turn(talk, answered, resourceId, asked);
+
+await session.client.mark.nameConversation(talk, 'The harbour');
+```
+
+A turn says which turn it comes after, as `priorTurnId` in `yield.message` and as the fourth
+argument of `yield.turn`. To ask again, add another turn after the same one: the two are branches, and
+neither replaces the other. A message that `yield.message` uploaded is never rewritten.
+
+**Run a model yourself, and record the run.** A *run* is one time a model is given the
+conversation to answer. Record each step before you take it: what the model is given before you
+ask it, and the tools it calls before you run them. Then what happened can be read later, also
+where the run failed or your app stopped.
+
+```typescript
+import { ToolArgument, ToolArguments, callId, runId, turnId } from '@xynolog/sdk';
+
+// The texts it is given beside the conversation. The same text is kept once.
+const { resourceId: instructions } = await session.client.yield.givenText({
+  madeAs: 'instructions',
+  file: new File(['Answer in one sentence.'], 'instructions.txt'),
+});
+const { resourceId: tools } = await session.client.yield.givenText({
+  madeAs: 'tool-definitions',
+  file: new File([JSON.stringify(toolDefinitions)], 'tools.json'),
+});
+
+// Which turn it answers, and from which turn on it is shown the conversation.
+const run = runId(crypto.randomUUID());
+const instrument = [{ name: 'gemma3:27b', provider: 'ollama', settings: { temperature: 0.2 } }];
+await session.client.conversation.startRun(talk, run, asked, asked, [instructions, tools], undefined, instrument);
+
+// Each tool it calls, and then what came of the call: 'returned', 'failed', or
+// 'declined' where the person said no.
+const call = {
+  callId: callId('call-1'),
+  tool: 'search',
+  arguments: ToolArguments({ text: ToolArgument('harbour') }),
+};
+await session.client.conversation.callTools(talk, run, [call]);
+await session.client.conversation.returnTool(talk, run, call.callId, 'returned', await runTool(call));
+
+// The turn that is its answer ends the run.
+const concluded = turnId(crypto.randomUUID());
+await session.client.yield.message(talk, concluded, {
+  name: 'Where the harbour is',
+  file: new File([answer], 'answer.md'),
+  format: 'text/markdown',
+  priorTurnId: asked,
+  runId: run,
+  instrument,
+});
+```
+
+A run that gives no answer is ended with `conversation.endRun(talk, run, 'failed', reason)`, or
+`'stopped'` where a person stopped it. Nothing else ends one, so an app that starts again
+ends the runs it left open. `browse.conversation` gives a run that has not ended with the `state`
+`'open'`. That may be another app's, still under way, so keep the ids of your own.
+
+**Show it.** The list begins with the conversation that has the latest turn. A conversation gives its turns,
+in the order they were recorded, and not their words: read each message as the document it is.
+
+```typescript
+const list = session.client.browse.conversations({ limit: 20 }).subscribe((st) => {
+  if (st.status === 'ready') render(st.value.conversations.map(({ title }) => title));
+});
+
+// The way back from the newest turn to where the conversation began.
+const { turns } = await session.client.browse.conversation(talk).fresh();
+for (let turn = turns.at(-1); turn; turn = turns.find((one) => one.turnId === turn?.priorTurnId)) {
+  log(turn.by.name, await session.client.browse.resourceContent(turn.message.resourceId));
+}
+// teardown: list.unsubscribe();
+```
+
+A message is in every list and search of documents, too. `browse.resources({ madeForConversation: false })`
+leaves out what was made for a conversation: the messages uploaded to one, and the texts that models
+were given. `gather` has no such switch. Add an entity type of your own to the vocabulary with
+`frame.addEntityType('Message')`, give it to each message and each given text with
+`mark.updateEntityTypes(id, [], ['Message'])`, and exclude it (recipe 7). What is linked to the
+resource you gather around comes along all the same.
+
+→ [Usage § Conversation](./Usage.md#conversation) for each call.
+
 ## Render a resource in the browser — the embeddable viewer (`@xynolog/react-ui`)
 
 Everything above is transport- and UI-agnostic SDK. When the host *is* a browser app,
 `@xynolog/react-ui` ships a **bring-your-own-session** `ResourceViewer`: it renders a
-resource's content plus its annotation overlay (highlights, references, comments, tags) for
-any media type, and routes reference clicks back to your own navigation. No `XynologProvider`,
+resource's content, with an annotation overlay (highlights, references, comments, tags) on a
+text, an image or a PDF, and routes reference clicks back to your own navigation. No `XynologProvider`,
 no cache or translation context — it consumes the same `XynologSession` you built in recipe 1.
 
 Three hooks load from that session's client (each takes the bare `session.client`, not a
@@ -646,8 +755,8 @@ so an edit made elsewhere updates the open document live, with no refetch (recip
 overridable browse-renderer registry, and the batteries-included provider-based variant
 (`ResourceViewerPage`), see `@xynolog/react-ui`.
 
-**Mounting many viewers on one session** (a chat log where every message is a resource, a
-split-pane comparison) works on this same seam: in annotate mode each viewer emits its
+**Mounting many viewers on one session** (a [conversation](#hold-a-conversation), whose messages
+are each a resource, or a split-pane comparison) works on this same seam: in annotate mode each viewer emits its
 creation signals scoped by `source` — the resource `'@id'` of the viewer the selection was
 made in — so a host with N viewers routes each `mark:requested` to the right one by
 `event.source === rid`, as data, not DOM heuristics.

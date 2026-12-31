@@ -38,7 +38,9 @@ them is in the repository. Backing up the repository backs up the knowledge base
 
 Each line is one event: its `type`, the `resourceId` of the stream it belongs to, the `userId` of
 whoever sent it, a `timestamp`, and a `payload`. One in any stream but a
-resource's has no `resourceId`. A `mark:added` event's payload is the annotation
+resource's has no `resourceId`. One whose sender said what they did it with has an `instrument` too:
+a model and its settings, a text extractor, an application, a pen. That is the sender's own word,
+which nothing checks. A `mark:added` event's payload is the annotation
 itself:
 
 ```json
@@ -63,6 +65,7 @@ itself:
       "created": "2026-10-06T00:22:25.698Z",
       "modified": "2026-10-06T00:22:25.698Z",
       "creator": { "@type": "Person", "@id": "did:web:example.org:test-kb:users:ada" },
+      "generator": { "@type": "Person", "@id": "did:web:example.org:test-kb:users:ada" },
       "wasAttributedTo": [{ "@type": "Person", "@id": "did:web:example.org:test-kb:users:ada" }]
     }
   },
@@ -72,7 +75,9 @@ itself:
 }
 ```
 
-The annotation's `target.source` is the resource the stream belongs to. The stream's first event,
+The annotation's `target.source` is the resource the stream belongs to. Its `creator` is whom it was
+made for, and its `generator` who made it, a person or software alike. They differ when somebody
+asked for the work and somebody else did it. The stream's first event,
 `yield:created` or `yield:cloned`, names the file that is the resource's content as its
 `storageUri`, `file://` and its path in the repository. A `yield:representation-added` names a
 further file of the resource, such as the drawing a picture was made from, as the `storageUri` of
@@ -101,17 +106,18 @@ find .xyno/resources -name '*.jsonl' -exec cat {} + |
   sort -u
 ```
 
-Every annotation added to a resource, with its motivation, the passage it quotes, who created it
-and the software that generated it:
+Every annotation added to a resource, with its motivation, the passage it quotes, whom it was made
+for, who made it, and what they said they made it with:
 
 ```sh
 cat .xyno/resources/*/*/75cac8fed07641da9a9423a65108a2ce/events-*.jsonl |
-  jq -c 'select(.type == "mark:added") | .payload.annotation |
+  jq -c 'select(.type == "mark:added") | .instrument as $instrument | .payload.annotation |
     { id, motivation,
       quote: ([.target | objects | .selector | if type == "array" then .[] else . end
                | select(.type? == "TextQuoteSelector") | .exact] | first),
       creator: .creator["@id"],
-      generator: .generator["@id"] }'
+      generator: .generator["@id"],
+      instrument: [$instrument[]?.name] }'
 ```
 
 Everyone who has written to the knowledge base, people and agents, with how many events each sent:

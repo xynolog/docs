@@ -124,8 +124,9 @@ attention, as in [`protocol/contract/flows/`](https://github.com/xynolog/protoco
 | reads | `gather` | assemble the context that grounds generation and search, and list what refers to a document |
 | directs attention | `beckon` | point other participants at a passage or a document |
 
-Plus `job` for long-running work — asking for it, taking it, following it — and
-`auth` / `system` when the client is built against an HTTP gateway. Learn all
+Plus `job` for long-running work — asking for it, taking it, following it —
+`conversation` for the record of a model's run, and `auth` / `system` when the client is
+built against an HTTP gateway. Learn all
 eight once and the surface stays small — but you only need three in your first
 hour: `yield` to put a document in, `gather` to collect what's related, `browse`
 to read it all back.
@@ -167,49 +168,65 @@ to get wrong. The full behavioral contract, numbered and test-cited, is
 
 ## A chat turn in one page
 
-The heart of a document-grounded chat app, abridged from a real one. Watch the
-verbs compose:
+The heart of a document-grounded chat app, abridged from a real one.
+
+A **conversation** is turns. Each turn is a message, and says which turn it comes
+after, so two that come after one are two branches. The knowledge base keeps it,
+not your app: every app that opens the knowledge base can read it and add to it,
+and so can a person or an agent. And a message is a document like any other, to be
+annotated, linked and searched for.
+
+Watch the verbs compose:
 
 ```ts
-import { MemorySignIn, XynologSession } from '@xynolog/sdk';
+import { MemorySignIn, XynologSession, conversationId, turnId } from '@xynolog/sdk';
 
 const kept = new MemorySignIn();
 await XynologSession.signInDevice({ kb, kept, onCode, transportTiming });
 const opened = await XynologSession.fromKept({ kb, kept, clientTiming, transportTiming });
 const { client } = opened.session;
 
-// 1. Persist the question as a document in its own right.
-const { resourceId: questionId } = await client.yield.resource({
+// 1. Ask: the question is the first turn of a new conversation. The ids are
+//    yours to choose, and what is sent again under them is recorded once.
+const talk = conversationId(crypto.randomUUID());
+const asked = turnId('question-1');
+const { resourceId: questionId } = await client.yield.message(talk, asked, {
   name: question,
   file: new File([question], 'question.md', { type: 'text/markdown' }),
   format: 'text/markdown',
-  storageUri: 'file://questions/question.md',
-  entityTypes: ['Question'],
 });
 
 // 2. Gather context: assemble material around the question — graph
-//    traversal plus vector similarity — excluding prior questions so
-//    they never ground an answer.
+//    traversal plus vector similarity. A message is found as any document
+//    is, so give each message an entity type of your own, and leave
+//    that type out: no earlier message is then found by what it says. One
+//    that is linked from the question is gathered all the same.
+await client.frame.addEntityType('Message');
+await client.mark.updateEntityTypes(questionId, [], ['Message']);
 const context = await client.gather.resource(questionId, {
-  excludeEntityTypes: ['Question'],
+  excludeEntityTypes: ['Message'],
 });
 
 // 3. Generate the answer as a new document — a job you can watch.
 //    The gathered context IS the argument: the job's ids derive from its
 //    focus, and `cite: true` grounds each claim as it's written — the
 //    worker mints linking annotations from claim spans to their sources.
-const generation = client.yield.delegate({
+const done = await client.yield.delegate({
   yields: 'resource',
   title: question,
-  storageUri: 'file://generated/answer.md',
+  storageUri: `file://generated/${talk}.md`,   // a place that nothing holds yet
   context,
   task: 'answer',
   structure: 'prose',
   cite: true,
   prompt: 'Be direct and concise.',
 });
-// Subscribe for the job each time it changes, or just await it. The complete
-// job says which resource was made for it, as `made.resourceId`.
+
+// 4. Answer: the document that was made is the turn after the question.
+if (done.made && 'resourceId' in done.made) {
+  await client.yield.turn(talk, turnId('answer-1'), done.made.resourceId, asked);
+  await client.mark.updateEntityTypes(done.made.resourceId, [], ['Message']);
+}
 ```
 
 Rendering the answer is react-ui's half: its viewer takes the same `session`
@@ -219,6 +236,10 @@ navigation back to your app through callbacks (`onOpenResource`,
 `onLinkClick`) instead of hijacking your router. The hard UI you'd never want
 to build ships as components; your app keeps the routing and the product
 logic.
+
+Here a worker runs the model. An app that runs one itself records what the model
+was given and which tools it called, in the same conversation:
+[Hold a conversation](./DEVELOPER-GUIDE.md#hold-a-conversation).
 
 Every step here is a recipe in the [DEVELOPER-GUIDE](./DEVELOPER-GUIDE.md);
 every method's options are in [Usage](./Usage.md).

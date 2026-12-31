@@ -26,6 +26,8 @@ import type {
   Watched as _Watched,
   JobId as _JobId,
   UserId as _UserId,
+  ConversationId as _ConversationId,
+  TurnId as _TurnId,
   DeviceCode as _DeviceCode,
   AgentSession as _AgentSession,
   SignInFiles as _SignInFiles,
@@ -93,6 +95,8 @@ declare global {
   const refId: _AnnotationId;
   const jobId: _JobId;
   const userId: _UserId;
+  const talk: _ConversationId;
+  const asked: _TurnId;
   const resource: _ResourceDescriptor;
   const annotation: _Annotation;
   const context: _GatheredContext;
@@ -122,6 +126,8 @@ declare global {
 
   // ── plain scalars snippets pass around ───────────────────────────────
   const question: string;
+  const answer: string;
+  const toolDefinitions: readonly object[];
   const text: string;
   const email: string;
   const password: string;
@@ -144,6 +150,8 @@ declare global {
    * thing a reader of that snippet needs to know the shape of.
    */
   const onCode: (code: _DeviceCode) => void;
+  /** Runs the tool a model called, and gives what the model is told of it. */
+  const runTool: (call: _components['schemas']['ToolCall']) => Promise<string>;
   /** Stand-ins for "your app's UI reacts here" — shape deliberately loose. */
   const render: (...args: unknown[]) => void;
   const highlight: (...args: unknown[]) => void;

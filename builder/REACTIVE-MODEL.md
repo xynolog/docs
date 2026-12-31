@@ -98,7 +98,7 @@ The asymmetric semantics are deliberate — and the asymmetry in SURFACE is too:
 
 The subclass name documents which semantics apply. `.subscribe(...)` works on both — yields the full sequence including loading states or progress events. `.pipe(...)` returns a plain `Observable<T>` (and, for StreamObservable, loses the thenable); once you compose with operators you've explicitly opted into RxJS, and `lastValueFrom` from `rxjs` is the right bridge.
 
-A third subclass — `UploadObservable<T>` — is what `yield.resource` and `yield.representation` return. Subscribers see the full upload-progress lifecycle (`started` → optional `progress` → `finished`); awaiting resolves to `T`, what the upload was answered with, which no event carries: `{ resourceId }` from `yield.resource`, and `{ representation }`, the file as the resource holds it, from `yield.representation`.
+A third subclass — `UploadObservable<T>` — is what an upload returns, such as `yield.resource` or `yield.representation`. Subscribers see the full upload-progress lifecycle (`started` → optional `progress` → `finished`); awaiting resolves to `T`, what the upload was answered with, which no event carries: `{ resourceId }` from `yield.resource`, and `{ representation }`, the file as the resource holds it, from `yield.representation`.
 
 A fourth — `DelegationObservable` — is what `mark.delegate`, `yield.delegate` and `yield.delegateAnchoredText` return. Subscribers are given the job itself, a `Job`, each time it changes. The first is the queue's answer to the job's creation, whose `metadata.id` is what `job.cancel` takes. After that the job's `status` says how it stands: `pending` while it waits, and again when a try failed and another is to be made, with how that try ended in `lastAttempt`; `running` while somebody has it, with who that is (`holder`) and how far they are (`progress`); then `complete`, `failed` or `cancelled`. Awaiting resolves to the job once it is complete, a `JobComplete`. Its `made` is what the knowledge base has recorded for the job: how many annotations, the resource, or the anchored text. Its `result` is what whoever did the job says of it. A job that failed or was cancelled is given as it ended, and then errors the stream, as `JobFailedError` or `JobCancelledError`.
 
@@ -107,7 +107,7 @@ A fourth — `DelegationObservable` — is what `mark.delegate`, `yield.delegate
 Namespace methods return one of exactly seven shapes:
 
 - **`Promise<T>`** — atomic gateway ops (CRUD, auth, admin reads).
-- **`StreamObservable<T>`** (or **`UploadObservable<T>`** for an upload: `yield.resource` and `yield.representation`) — long-running operations with progress events plus a final value.
+- **`StreamObservable<T>`** (or **`UploadObservable<T>`** for an upload, such as `yield.resource`) — long-running operations with progress events plus a final value.
 - **`DelegationObservable`** — a job somebody else does: the job each time it changes, the last of them complete.
 - **`ClaimsObservable`** — a worker's claims, from `job.claim`: each job the worker comes to hold, one at a time. It is read once, and a job it hands out says how it goes and ends once.
 - **`CacheObservable<T>`** — live queries with stale-while-revalidate semantics.
@@ -212,7 +212,8 @@ The authority for this list is Protocol's client surface, written in [`protocol/
 **`UploadObservable<T>`** (special-case bounded stream for binary upload; `then` resolves to the upload's answer, a `T`):
 
 - `yield.resource`, with `CreateResourceResponse`: `{ resourceId }`
-- `yield.representation`, with `AddRepresentationResponse`: `{ representation }`
+- `yield.representation` and `yield.anchoredText`, with `AddRepresentationResponse`: `{ representation }`
+- `yield.message` and `yield.givenText`, with `CreateResourceResponse`: `{ resourceId }`
 
 **`CacheObservable<T>`** (multicast SWR cache emitting `CacheState<T>` for `.subscribe`; `.fresh()` fetches fresh and rejects on failure):
 
@@ -224,6 +225,9 @@ The authority for this list is Protocol's client surface, written in [`protocol/
 - `browse.entityTypes`
 - `browse.tagSchemas`
 - `browse.engines`
+- `browse.conversations`
+- `browse.conversation`
+- `browse.conversationRun`
 - `match.resources`
 - `gather.referencedBy`
 
